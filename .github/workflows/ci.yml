@@ -131,17 +131,22 @@ jobs:
           # Deleting those lists by name does not work: the filenames and the
           # format vary by image, `rm -f` says nothing when it matches nothing,
           # and a first attempt at exactly that silently changed nothing while
-          # looking like a fix. So instead the update is pointed at an empty
-          # sources.list.d. The image keeps Ubuntu's own mirrorlist in
-          # /etc/apt/sources.list, which is still read, and every package these
-          # steps install comes from there. List-Cleanup=0 stops apt discarding
-          # the cached indexes belonging to the sources it was told to skip.
+          # looking like a fix. So instead the update is pointed at a
+          # sources.list.d holding only Ubuntu's own sources. Newer images
+          # keep those in sources.list.d/ubuntu.sources rather than
+          # /etc/apt/sources.list, so an empty directory skipped Ubuntu too and
+          # installs failed against a stale index. Every package these steps
+          # install comes from Ubuntu. List-Cleanup=0 stops apt discarding the
+          # cached indexes belonging to the sources it was told to skip.
           #
           # The listing is deliberate: if this ever breaks again, the log names
           # the files that were skipped instead of leaving it to guesswork.
           ls -1 /etc/apt/sources.list.d/ || true
-          sudo mkdir -p /tmp/apt-sources-none
-          sudo apt-get update -o Dir::Etc::sourceparts=/tmp/apt-sources-none -o APT::Get::List-Cleanup=0
+          sudo mkdir -p /tmp/apt-sources-ubuntu
+          if [ -f /etc/apt/sources.list.d/ubuntu.sources ]; then
+            sudo cp /etc/apt/sources.list.d/ubuntu.sources /tmp/apt-sources-ubuntu/
+          fi
+          sudo apt-get update -o Dir::Etc::sourceparts=/tmp/apt-sources-ubuntu -o APT::Get::List-Cleanup=0
           sudo apt-get install -y --no-install-recommends vim-nox nano htop tmux less
       # tests/packaging_deb.rs runs packaging/deb/build.sh, which derives
       # Depends by asking dpkg which package ships each library the binary
