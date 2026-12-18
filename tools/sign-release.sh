@@ -12,7 +12,8 @@
 # on the machine that holds that key. It must run in a terminal: gpg asks for
 # the key's passphrase there (or in the desktop's pinentry window).
 #
-# It downloads the release's tarball, deb, CycloneDX SBOM and install.sh,
+# It downloads the release's tarball, deb, rpm, AppImage, CycloneDX SBOM and
+# install.sh (whichever of the packages the release has),
 # checks each against its .sha256 and the tarball's version against the tag,
 # writes SHA256SUMS over them, signs it, and verifies the signature with a keyring holding only the
 # published release key before uploading SHA256SUMS and SHA256SUMS.asc to the
@@ -55,6 +56,8 @@ trap 'rm -rf -- "$work"' EXIT
 tarball="openxterm-$version-linux-x86_64.tar.gz"
 deb="openxterm_${version}_amd64.deb"
 sbom="openxterm-$version.cdx.json"
+rpm="openxterm-${version}-1.x86_64.rpm"
+appimage="OpenXterm-${version}-x86_64.AppImage"
 
 # An expired key signs nothing anyone can verify; one close to expiry needs
 # extending (gpg --quick-set-expire) and republishing first.
@@ -71,30 +74,31 @@ fi
 
 printf '==> Fetching %s\n' "$tag"
 if [[ -n "$from_dir" ]]; then
-    for file in "$tarball" "$tarball.sha256" "$deb" "$deb.sha256" "$sbom" "$sbom.sha256" install.sh; do
+    for file in "$tarball" "$tarball.sha256" "$deb" "$deb.sha256" "$sbom" "$sbom.sha256" \
+        "$rpm" "$rpm.sha256" "$appimage" "$appimage.sha256" install.sh; do
         [[ -f "$from_dir/$file" ]] && cp -- "$from_dir/$file" "$work/"
     done
 else
     gh release download "$tag" --repo "$REPOSITORY" --dir "$work" \
         --pattern "$tarball" --pattern "$tarball.sha256" \
         --pattern "$deb" --pattern "$deb.sha256" \
-        --pattern "$sbom" --pattern "$sbom.sha256" --pattern install.sh
+        --pattern "$sbom" --pattern "$sbom.sha256" \
+        --pattern "$rpm" --pattern "$rpm.sha256" \
+        --pattern "$appimage" --pattern "$appimage.sha256" --pattern install.sh
 fi
 [[ -f "$work/$tarball" && -f "$work/$tarball.sha256" ]] || die "$tag has no $tarball with its .sha256"
 
 printf '==> Checking what will be signed\n'
 signed_files=("$tarball")
 (cd "$work" && sha256sum -c "$tarball.sha256")
-if [[ -f "$work/$deb" ]]; then
-    [[ -f "$work/$deb.sha256" ]] || die "$deb has no .sha256"
-    (cd "$work" && sha256sum -c "$deb.sha256")
-    signed_files+=("$deb")
-fi
-if [[ -f "$work/$sbom" ]]; then
-    [[ -f "$work/$sbom.sha256" ]] || die "$sbom has no .sha256"
-    (cd "$work" && sha256sum -c "$sbom.sha256")
-    signed_files+=("$sbom")
-fi
+# Each optional artifact is signed when present, and only with its checksum:
+# releases before 0.3.2 have no .rpm or AppImage.
+for artifact in "$deb" "$sbom" "$rpm" "$appimage"; do
+    [[ -f "$work/$artifact" ]] || continue
+    [[ -f "$work/$artifact.sha256" ]] || die "$artifact has no .sha256"
+    (cd "$work" && sha256sum -c "$artifact.sha256")
+    signed_files+=("$artifact")
+done
 [[ -f "$work/install.sh" ]] && signed_files+=(install.sh)
 inner=$(tar -xOzf "$work/$tarball" openxterm/VERSION 2>/dev/null | tr -d '\n' || true)
 [[ "$inner" == "$version" ]] || die "$tarball contains version '$inner', not $version"

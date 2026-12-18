@@ -8,7 +8,7 @@
 #   tools/release-check.sh --quick      the same without the tests: what the
 #                                       pre-push hook runs (tools/git-hooks)
 #   tools/release-check.sh --artifacts  also the changelog section, the
-#                                       tarball and deb, an SBOM, SHA256SUMS
+#                                       tarball, deb, rpm, AppImage, an SBOM, SHA256SUMS
 #                                       and, given a key, its signature
 #
 # The release workflow runs the same gates on GitHub, but a release must not
@@ -177,6 +177,16 @@ if [[ $ARTIFACTS -eq 1 ]]; then
     else
         missing "Debian package" dpkg-deb "install dpkg-dev"
     fi
+    if have rpmbuild; then
+        run "RPM package" bash packaging/rpm/build.sh
+    else
+        missing "RPM package" rpmbuild "install rpm"
+    fi
+    if have mksquashfs; then
+        run "AppImage" bash packaging/appimage/build.sh
+    else
+        missing "AppImage" mksquashfs "install squashfs-tools"
+    fi
     if have cargo-cyclonedx; then
         sbom() {
             cargo cyclonedx --format json --spec-version 1.5 \
@@ -192,7 +202,8 @@ if [[ $ARTIFACTS -eq 1 ]]; then
         (
             cd "$OUT_DIR" &&
                 shopt -s nullglob &&
-                files=(openxterm-"$VERSION"-*.tar.gz openxterm_"$VERSION"_*.deb openxterm-"$VERSION".cdx.json) &&
+                files=(openxterm-"$VERSION"-*.tar.gz openxterm_"$VERSION"_*.deb openxterm-"$VERSION"-1.*.rpm \
+                    OpenXterm-"$VERSION"-*.AppImage openxterm-"$VERSION".cdx.json) &&
                 [[ ${#files[@]} -gt 0 ]] &&
                 sha256sum -- "${files[@]}" >SHA256SUMS &&
                 cat SHA256SUMS

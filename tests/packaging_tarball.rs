@@ -340,7 +340,10 @@ fn the_artifact_is_kept_whenever_a_release_will_consume_it() {
             index + 1
         );
     }
-    assert_eq!(uploads, 2, "expected the tarball and the deb upload");
+    assert_eq!(
+        uploads, 3,
+        "expected the tarball, the deb, and the rpm and AppImage uploads"
+    );
 
     // And the consumer is gated on the same predicate, so the two cannot drift
     // into a release that expects an artifact nobody produced.

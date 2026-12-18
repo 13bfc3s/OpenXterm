@@ -24,6 +24,25 @@ Compare the key's fingerprint with the one in
 This installs `/usr/bin/openxterm` and a desktop entry, so OpenXterm appears
 in your application menu.
 
+**Fedora, RHEL-compatible or openSUSE package.** The same checks, then the
+`.rpm`:
+
+```bash
+sudo dnf install ./openxterm-<version>-1.x86_64.rpm      # openSUSE: sudo zypper install ./openxterm-…rpm
+```
+
+**AppImage (any distribution with glibc 2.39 or newer, no install).** One
+file that runs where it is. Check it the same way, then:
+
+```bash
+chmod +x OpenXterm-<version>-x86_64.AppImage
+./OpenXterm-<version>-x86_64.AppImage
+```
+
+It needs FUSE to mount itself (`fusermount`, present on most desktops); without
+it, run it with `--appimage-extract-and-run`. It adds nothing to your
+application menu unless you use a tool such as Gear Lever or AppImageLauncher.
+
 **Installer (any distribution with glibc 2.39 or newer, no root).** Download
 the release's `install.sh`, read it (it is short and commented), and run it:
 
@@ -67,6 +86,8 @@ rebuilds and installs it. Help › Check for updates does the same.
 | --- | --- | --- | --- |
 | `install.sh` | `openxterm --check-update` | `openxterm --update` | `bash ~/.local/share/openxterm/install.sh --uninstall` |
 | the `.deb` | your package manager | install the newer `.deb` | `sudo apt remove openxterm` |
+| the `.rpm` | your package manager | install the newer `.rpm` | `sudo dnf remove openxterm` |
+| the AppImage | Help › Check for updates says where to look | download the newer AppImage and replace the file | delete the file |
 | `cargo install` | `openxterm --check-update` | `openxterm --update` | `cargo uninstall openxterm --root ~/.local` |
 
 For an `install.sh` installation, **Help › Check for updates** does it in the

@@ -8,6 +8,8 @@ for the GitHub release, and refuses to publish if the section is missing.
 
 ## Unreleased
 
+- **Releases ship an `.rpm` and an AppImage.** Fedora and openSUSE users install the `.rpm` with dnf or zypper, which pulls in every library it needs. On any other distribution with glibc 2.39 or newer, the AppImage runs as a single file with nothing to install. Both are built from the same binary as the tarball and `.deb`, listed in the signed `SHA256SUMS`, and installed and launched on a clean Fedora 44 before each release is published. Running from an AppImage, Help › Check for updates says to download the next AppImage instead of offering `install.sh`. There is no Flatpak: its sandbox would block the host `ssh`, the shells and the RDP and VNC viewers OpenXterm runs.
+
 ## 0.3.1
 
 - **CI installs its test fixtures on newer GitHub runner images.** To dodge broken third-party package lists, the fixture step read none of `sources.list.d`. Newer images keep Ubuntu's own sources there, so installs failed against a stale index. The step now reads Ubuntu's file and still skips the third-party ones.

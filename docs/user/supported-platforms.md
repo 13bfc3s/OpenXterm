@@ -21,7 +21,8 @@ With that floor:
 | --- | --- |
 | Ubuntu 24.04 LTS and newer | supported (`.deb` or tarball) |
 | Debian 13 (trixie) and newer | supported (`.deb` or tarball) |
-| Fedora 40+, Arch, openSUSE Tumbleweed and other glibc ≥ 2.39 distributions | tarball |
+| Fedora 40+, openSUSE Tumbleweed | supported (`.rpm`, AppImage or tarball) |
+| Arch and other glibc ≥ 2.39 distributions | AppImage or tarball |
 | Ubuntu 22.04, Debian 12 and other glibc < 2.39 | not supported by release builds; build from source |
 | musl distributions (Alpine) | not supported |
 
@@ -41,4 +42,8 @@ With that floor:
 
 The `.deb`'s `Depends` line is derived from the built binary and the
 libraries it loads, resolved to package names on the build machine, plus
-`openssh-client`; it is never written by hand.
+`openssh-client`; it is never written by hand. The `.rpm` requires the same
+libraries by soname (`libEGL.so.1()(64bit)` and so on) and `/usr/bin/ssh` by
+path, so one package resolves on Fedora and openSUSE alike. The AppImage
+bundles only OpenXterm itself: the libraries above come from the desktop, as
+they do for the tarball.

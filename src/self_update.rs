@@ -48,9 +48,12 @@ pub fn detect() -> Installation {
         let prefix = path.parent()?.parent()?.parent()?;
         crate::controllers::release_install::parse_manifest(&text, prefix)
     });
-    let kind = crate::controllers::release_install::classify(
-        detect_install_kind(&exe, checkout.as_deref(), cargo.is_some()),
-        release.as_ref(),
+    let kind = crate::updater::with_appimage(
+        crate::controllers::release_install::classify(
+            detect_install_kind(&exe, checkout.as_deref(), cargo.is_some()),
+            release.as_ref(),
+        ),
+        std::env::var_os("APPIMAGE").is_some(),
     );
     Installation {
         kind,

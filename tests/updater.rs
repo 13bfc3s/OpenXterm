@@ -2,8 +2,8 @@ use std::path::Path;
 
 use openxterm::updater::{
     build_progress, cargo_build_finished, cargo_compiling_crate, detect_install_kind,
-    lockfile_package_count, parse_commits_behind, update_commands, working_tree_is_clean,
-    InstallKind, UpdateStage,
+    lockfile_package_count, parse_commits_behind, update_commands, with_appimage,
+    working_tree_is_clean, InstallKind, UpdateStage,
 };
 
 #[test]
@@ -342,4 +342,23 @@ fn a_cargo_install_is_updatable_unless_a_package_manager_owns_the_path() {
         .label(),
         "A newer build is available: cc38ac358 (installed: dd3d859d6)."
     );
+}
+
+#[test]
+fn an_appimage_is_updated_by_replacing_the_file_never_in_place() {
+    // The runtime mounts the image under /tmp and sets APPIMAGE; the mounted
+    // path alone would read as a loose binary, or a package under /usr.
+    for kind in [
+        InstallKind::Standalone,
+        InstallKind::SystemPackage,
+        InstallKind::ReleaseInstall,
+    ] {
+        assert_eq!(with_appimage(kind, true), InstallKind::AppImage);
+        assert_eq!(with_appimage(kind, false), kind);
+    }
+    assert!(!InstallKind::AppImage.can_self_update());
+    assert!(!openxterm::controllers::update_flow::updates_in_window(
+        InstallKind::AppImage
+    ));
+    assert!(InstallKind::AppImage.advice().contains(".AppImage"));
 }
