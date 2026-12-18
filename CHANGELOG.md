@@ -8,6 +8,8 @@ for the GitHub release, and refuses to publish if the section is missing.
 
 ## Unreleased
 
+## 0.3.1
+
 - **OpenXterm is public, at github.com/13bfc3s/OpenXterm.** The repository starts from a single commit of the 0.3.0 code plus the fixes below. Security reports go through GitHub's private vulnerability reporting (Security › Report a vulnerability). Releases are published here, so the in-app updater and `install.sh` can find them without logging in.
 
 - **The live FTP tests reconnect after checking for leftovers.** Each test first lists its working folder in case an earlier run left one behind. Usually there is none, and over FTPS that failed listing sometimes left the connection unreadable, so the test's next step failed with "received corrupt message". The test now opens a fresh connection after a failed listing. The app was not affected, because it opens a new connection for every operation.
