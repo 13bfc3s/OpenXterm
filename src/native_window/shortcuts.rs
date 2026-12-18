@@ -1,0 +1,217 @@
+//! Workstation keyboard chords and OS window helpers.
+
+use super::*;
+
+/// Every chord the window takes from the keyboard before a terminal sees it.
+/// [`workstation_shortcut`] says what each one does; this says which keys to
+/// look for, and a test holds the two to each other, so a shortcut added to
+/// one cannot be dead because it was left out of the other.
+pub const WORKSTATION_CHORDS: [(eframe::egui::Key, eframe::egui::Modifiers); 33] = {
+    use eframe::egui::{Key, Modifiers};
+    // `Modifiers::CTRL | Modifiers::SHIFT`, spelled out because `|` is not
+    // const.
+    const CTRL_SHIFT: Modifiers = Modifiers {
+        alt: false,
+        ctrl: true,
+        shift: true,
+        mac_cmd: false,
+        command: false,
+    };
+    [
+        (Key::T, CTRL_SHIFT),
+        (Key::W, CTRL_SHIFT),
+        (Key::D, CTRL_SHIFT),
+        (Key::E, CTRL_SHIFT),
+        (Key::ArrowRight, CTRL_SHIFT),
+        (Key::ArrowLeft, CTRL_SHIFT),
+        (Key::F, CTRL_SHIFT),
+        (Key::Plus, Modifiers::CTRL),
+        (Key::Equals, Modifiers::CTRL),
+        (Key::Minus, Modifiers::CTRL),
+        (Key::Num0, Modifiers::CTRL),
+        (Key::PageDown, Modifiers::CTRL),
+        (Key::PageUp, Modifiers::CTRL),
+        (Key::PageDown, CTRL_SHIFT),
+        (Key::PageUp, CTRL_SHIFT),
+        (Key::F11, Modifiers::NONE),
+        (Key::B, CTRL_SHIFT),
+        (Key::O, CTRL_SHIFT),
+        (Key::Comma, Modifiers::CTRL),
+        (Key::Z, CTRL_SHIFT),
+        (Key::Q, CTRL_SHIFT),
+        (Key::M, CTRL_SHIFT),
+        (Key::Num1, Modifiers::ALT),
+        (Key::Num2, Modifiers::ALT),
+        (Key::Num3, Modifiers::ALT),
+        (Key::Num4, Modifiers::ALT),
+        (Key::Num5, Modifiers::ALT),
+        (Key::Num6, Modifiers::ALT),
+        (Key::Num7, Modifiers::ALT),
+        (Key::Num8, Modifiers::ALT),
+        (Key::Num9, Modifiers::ALT),
+        // Ctrl+Tab and Ctrl+Shift+Tab arrive through raw_input_hook, not
+        // here; listed so the coverage test sees every chord
+        // workstation_shortcut answers.
+        (Key::Tab, Modifiers::CTRL),
+        (Key::Tab, CTRL_SHIFT),
+    ]
+};
+
+/// Map global keyboard input to a workstation action. Exact modifier matching
+/// keeps terminal control sequences available unless a documented shortcut owns
+/// the combination.
+pub fn workstation_shortcut(
+    key: eframe::egui::Key,
+    modifiers: eframe::egui::Modifiers,
+) -> Option<WorkstationShortcut> {
+    let ctrl_shift = eframe::egui::Modifiers::CTRL | eframe::egui::Modifiers::SHIFT;
+    match (key, modifiers) {
+        (eframe::egui::Key::T, modifiers) if modifiers == ctrl_shift => {
+            Some(WorkstationShortcut::OpenLocalTerminal)
+        }
+        (eframe::egui::Key::W, modifiers) if modifiers == ctrl_shift => {
+            Some(WorkstationShortcut::CloseActiveTerminal)
+        }
+        (eframe::egui::Key::M, modifiers) if modifiers == ctrl_shift => {
+            Some(WorkstationShortcut::OpenMenuBar)
+        }
+        (eframe::egui::Key::D, modifiers) if modifiers == ctrl_shift => {
+            Some(WorkstationShortcut::SplitActiveTerminalPane)
+        }
+        (eframe::egui::Key::E, modifiers) if modifiers == ctrl_shift => {
+            Some(WorkstationShortcut::SplitActiveTerminalPaneDown)
+        }
+        (eframe::egui::Key::ArrowRight, modifiers) if modifiers == ctrl_shift => {
+            Some(WorkstationShortcut::NextTerminalPane)
+        }
+        (eframe::egui::Key::ArrowLeft, modifiers) if modifiers == ctrl_shift => {
+            Some(WorkstationShortcut::PreviousTerminalPane)
+        }
+        (eframe::egui::Key::F, modifiers) if modifiers == ctrl_shift => {
+            Some(WorkstationShortcut::FocusTerminalSearch)
+        }
+        (eframe::egui::Key::Plus | eframe::egui::Key::Equals, modifiers)
+            if modifiers == eframe::egui::Modifiers::CTRL =>
+        {
+            Some(WorkstationShortcut::IncreaseTerminalFontSize)
+        }
+        (eframe::egui::Key::Minus, modifiers) if modifiers == eframe::egui::Modifiers::CTRL => {
+            Some(WorkstationShortcut::DecreaseTerminalFontSize)
+        }
+        (eframe::egui::Key::Num0, modifiers) if modifiers == eframe::egui::Modifiers::CTRL => {
+            Some(WorkstationShortcut::ResetTerminalFontSize)
+        }
+        // Ctrl+Tab and Ctrl+Shift+Tab as well: the pair every tabbed program
+        // answers to. A shell gets nothing from Ctrl+Tab that plain Tab
+        // doesn't already send.
+        (eframe::egui::Key::PageDown | eframe::egui::Key::Tab, modifiers)
+            if modifiers == eframe::egui::Modifiers::CTRL =>
+        {
+            Some(WorkstationShortcut::NextTerminalTab)
+        }
+        (eframe::egui::Key::Tab, modifiers) if modifiers == ctrl_shift => {
+            Some(WorkstationShortcut::PreviousTerminalTab)
+        }
+        (eframe::egui::Key::PageUp, modifiers) if modifiers == eframe::egui::Modifiers::CTRL => {
+            Some(WorkstationShortcut::PreviousTerminalTab)
+        }
+        (eframe::egui::Key::PageUp, modifiers) if modifiers == ctrl_shift => {
+            Some(WorkstationShortcut::MoveTerminalTabLeft)
+        }
+        (eframe::egui::Key::PageDown, modifiers) if modifiers == ctrl_shift => {
+            Some(WorkstationShortcut::MoveTerminalTabRight)
+        }
+        (eframe::egui::Key::F11, modifiers) if modifiers == eframe::egui::Modifiers::NONE => {
+            Some(WorkstationShortcut::ToggleFullscreen)
+        }
+        (eframe::egui::Key::B, modifiers) if modifiers == ctrl_shift => {
+            Some(WorkstationShortcut::ToggleSidebar)
+        }
+        (eframe::egui::Key::O, modifiers) if modifiers == ctrl_shift => {
+            Some(WorkstationShortcut::FocusRemoteFiles)
+        }
+        // Ctrl+Comma is where GNOME apps, VS Code and most editors keep it;
+        // a terminal sends nothing for it, so no program loses a key.
+        (eframe::egui::Key::Comma, modifiers) if modifiers == eframe::egui::Modifiers::CTRL => {
+            Some(WorkstationShortcut::OpenSettings)
+        }
+        (eframe::egui::Key::Z, modifiers) if modifiers == ctrl_shift => {
+            Some(WorkstationShortcut::ToggleMaximizedPane)
+        }
+        (eframe::egui::Key::Q, modifiers) if modifiers == ctrl_shift => {
+            Some(WorkstationShortcut::Quit)
+        }
+        (key, modifiers) if modifiers == eframe::egui::Modifiers::ALT => {
+            tab_number_key(key).map(WorkstationShortcut::SelectTerminalTab)
+        }
+        _ => None,
+    }
+}
+
+/// The width of a terminal cell in points: the font's advance rounded to
+/// whole physical pixels, as egui's text layout places each glyph.
+pub fn terminal_cell_width(advance: f32, pixels_per_point: f32) -> f32 {
+    let pixels_per_point = if pixels_per_point > 0.0 {
+        pixels_per_point
+    } else {
+        1.0
+    };
+    ((advance * pixels_per_point).round() / pixels_per_point).max(1.0 / pixels_per_point)
+}
+
+/// Show `add_contents` in a window of its own on the desktop, and say whether
+/// it was closed this frame (its close button, or Escape while it has focus).
+///
+/// Settings, the keyboard shortcuts and the other tool windows used to be
+/// drawn inside the main window, so they could not be moved beside it or onto
+/// another screen, and the terminal underneath had to be told to ignore them.
+/// As desktop windows they are the window manager's to place. Where a backend
+/// cannot open a second window, egui draws it inside the main one instead.
+pub(super) fn show_os_window(
+    ctx: &eframe::egui::Context,
+    id: impl std::hash::Hash,
+    title: &str,
+    size: [f32; 2],
+    add_contents: impl FnOnce(&mut eframe::egui::Ui),
+) -> bool {
+    use eframe::egui::{ViewportBuilder, ViewportClass, ViewportId};
+
+    let builder = ViewportBuilder::default()
+        .with_title(title)
+        .with_inner_size(size)
+        .with_min_inner_size([320.0, 200.0]);
+    ctx.show_viewport_immediate(ViewportId::from_hash_of(id), builder, |ctx, class| {
+        if class == ViewportClass::Embedded {
+            let mut open = true;
+            eframe::egui::Window::new(title)
+                .collapsible(false)
+                .default_size(size)
+                .open(&mut open)
+                .show(ctx, add_contents);
+            return !open || ctx.input(|input| input.key_pressed(eframe::egui::Key::Escape));
+        }
+        eframe::egui::CentralPanel::default().show(ctx, add_contents);
+        // A key pressed here reaches this window's input, not the main
+        // window's, so the main window's shortcuts never see it. Quit is the
+        // one that must work from anywhere: it asks the main window to close,
+        // which runs the usual quit guard, and this window closes so the
+        // confirmation is not left hidden behind it.
+        // Matched as the main window matches it (`consume_key` compares
+        // modifiers logically: on Linux, egui reports Ctrl as `command` too).
+        let quit = ctx.input_mut(|input| {
+            WORKSTATION_CHORDS.into_iter().any(|(key, modifiers)| {
+                workstation_shortcut(key, modifiers) == Some(WorkstationShortcut::Quit)
+                    && input.consume_key(modifiers, key)
+            })
+        });
+        if quit {
+            ctx.send_viewport_cmd_to(
+                eframe::egui::ViewportId::ROOT,
+                eframe::egui::ViewportCommand::Close,
+            );
+        }
+        quit || ctx.input(|input| {
+            input.viewport().close_requested() || input.key_pressed(eframe::egui::Key::Escape)
+        })
+    })
+}

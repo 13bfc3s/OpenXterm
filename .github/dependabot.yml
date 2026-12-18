@@ -1,0 +1,23 @@
+# Dependency update proposals. The threat model names the build and release
+# pipeline as a trust boundary and asks for dependency update and audit checks
+# before stable releases; `cargo audit` in security.yml reports what is already
+# vulnerable, and this is what moves the graph forward.
+version: 2
+updates:
+  - package-ecosystem: cargo
+    directory: "/"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    # eframe/egui move together; a lone bump of one of them does not build.
+    groups:
+      egui:
+        patterns:
+          - "eframe"
+          - "egui*"
+
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5

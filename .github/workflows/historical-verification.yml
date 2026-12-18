@@ -1,0 +1,54 @@
+name: Historical PR verification
+
+on:
+  workflow_dispatch:
+    inputs:
+      targets:
+        description: "Exactly 77 merged PR heads, one per line as PR=40-character-SHA"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Verify merged PR heads (shard ${{ matrix.shard }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6]
+    env:
+      CARGO_INCREMENTAL: 0
+      CARGO_TERM_COLOR: always
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4 # stable
+        with:
+          components: clippy,rustfmt
+      - name: Preserve verifier outside the changing worktree
+        run: cp .github/scripts/verify-historical-prs.sh "$RUNNER_TEMP/verify-historical-prs.sh"
+      - name: Verify exact PR heads
+        # Seven shards cap the 77-target batch at 11 targets per job. The
+        # command deadlines plus kill grace total under this 330-minute bound.
+        timeout-minutes: 330
+        env:
+          CARGO_TARGET_DIR: ${{ runner.temp }}/historical-target-${{ matrix.shard }}
+          HISTORICAL_TARGETS: ${{ inputs.targets }}
+          PREFETCH_TOKEN: ${{ github.token }}
+          SHARD_INDEX: ${{ matrix.shard }}
+          SHARD_COUNT: 7
+        run: bash "$RUNNER_TEMP/verify-historical-prs.sh"
+      - name: Upload detailed verification logs
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: historical-pr-verification-${{ github.run_id }}-shard-${{ matrix.shard }}
+          path: ${{ runner.temp }}/historical-verification
+          if-no-files-found: error
+          retention-days: 30

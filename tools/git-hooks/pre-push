@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Quick release gates before anything leaves this machine: format, lint,
+# dependency policy and secret scan (tools/release-check.sh --quick). The full
+# test suite runs in CI. Enable once per clone with
+#   git config core.hooksPath tools/git-hooks
+# and bypass a single push with `git push --no-verify`.
+set -euo pipefail
+repo=$(git rev-parse --show-toplevel)
+exec bash "$repo/tools/release-check.sh" --quick

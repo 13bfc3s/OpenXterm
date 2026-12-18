@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=OpenXterm
+GenericName=Terminal and Remote Access Suite
+Comment=Terminal multiplexing, SSH sessions, SFTP browsing, tunnels, and network tools
+Exec=openxterm
+Icon=openxterm
+Terminal=false
+Categories=System;TerminalEmulator;
+Keywords=ssh;sftp;terminal;tunnel;remote;serial;
+StartupWMClass=openxterm

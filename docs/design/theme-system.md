@@ -1,0 +1,212 @@
+# Theme System
+
+OpenXterm should support readable defaults plus custom terminal and UI themes.
+
+## MVP Theme Requirements
+
+- Light and dark UI modes where supported by the toolkit.
+- Terminal color schemes.
+- Font family and size settings.
+- High-contrast accessibility considerations.
+
+## Later Theme Features
+
+- ~~Import/export terminal color schemes.~~ Done - see "Import and export" below.
+- ~~Per-session terminal profiles.~~ Done: `ui_prefs::TerminalProfileConfig`.
+- Syncable non-secret theme configuration.
+
+## How a scheme is picked
+
+Both pickers - application chrome and terminal colors - are **galleries of
+preview cards**, not lists of names. A name is not a preview, and at
+thirty-three chrome schemes and thirty-eight terminal ones a flat list is a
+haystack: `Dawn` and `Mostly Bright` sound alike and only one of them is light,
+and nothing short of selecting a scheme and looking at the window told you
+which.
+
+Each card previews the scheme in the scheme's own colors - a chrome card as a
+miniature window (panel band, widget, accent, text), a terminal card as its
+background carrying all sixteen ANSI slots and a line of sample text. Above the
+cards are a filter box (matching name, author *and* section, so typing
+`whatyouhide` or `ported` both work) and an **All / Dark / Light** filter. The
+line under them says what the filter did, and names the filter when nothing
+matched - a gallery that silently shows nothing is indistinguishable from one
+that failed.
+
+`controllers::theme_gallery` decides the contents, the filtering and that line;
+`native_window::ui_theme_cards` and `terminal_scheme_cards` build the cards, and
+`theme_card_ui` paints one. The card is *painted* rather than composed from
+widgets because every pixel in it has to be one of the scheme's colors - a
+`Frame` of `Label`s would inherit the running theme's text color, which is the
+one thing a preview must not do. The scheme's *name*, though, is drawn in the
+running theme's color: it is a label in this window, and a scheme whose
+foreground happens to match the gallery background must still be selectable.
+
+## Readability is measured, not guessed
+
+Every scheme gallery and both scheme editors show a **WCAG contrast readout**:
+the ratio of the scheme's text against each of the three surfaces most of the
+window is covered by (window, panels, widgets) for a chrome scheme, and
+text-on-background plus the ANSI slots that fall under 3:1 for a terminal
+scheme. Below AA it is drawn in the same warning amber a bad settings value
+uses, and the hover explains what the grade means.
+
+This exists because ten colors picked by eye is exactly where a 2.4:1 panel gets
+saved and selected without anyone noticing until they try to read something on
+it. It also surfaces a fact about the bundled set rather than hiding it:
+**`Mostly Bright` reaches 4.46:1 on the window and 3.79:1 on widgets**, which
+misses AA by a hair. It is an imported scheme and stays faithful to what its
+author published - `no_built_in_palette_is_illegible` in `tests/theme_palette.rs`
+holds the floor at "not `Fail`", not at AA, for that reason.
+
+`controllers::theme_palette` has the math: `relative_luminance` (WCAG's
+linearized luminance, deliberately distinct from the Rec. 601 `perceived_luma`
+used for light-or-dark and for label text), `contrast_ratio`, and
+`ContrastGrade`.
+
+## Customizing without building a scheme
+
+Three routes, in increasing order of effort:
+
+- **Accent override** (`UiPrefs::ui_accent`). Replaces the selected scheme's
+  highlight color and nothing else - "I like Nord but not that blue" was
+  otherwise a ten-picker job. The pressed-widget fill is pulled along with it,
+  because an accent that changed the selection and the links but not the button
+  you just pressed reads as a bug rather than a setting. Applied by
+  `native_window::with_accent_override` after the visuals are built, so it
+  reaches the three stock themes too, which have no palette to override.
+- **Derive a chrome scheme from a terminal scheme.** The derivation that builds
+  the nineteen imported schemes' chrome works on *any* scheme, so
+  **Appearance ▸ Custom chrome schemes ▸ Start from '<scheme>'** runs it on the
+  selected terminal scheme and loads the result into the editor - named after
+  its source, made unique, and not saved, so it can be adjusted first. There is
+  also **Start from the current window**, which loads the scheme on screen as a
+  base.
+- **The editors.** Ten pickers for chrome, eighteen for a terminal scheme, both
+  with the live contrast readout. **Terminal ▸ Custom color schemes ▸ Start
+  from '<scheme>'** copies a built-in into the form under a new name, so a
+  built-in can be used as a base without being changed.
+
+## Import and export
+
+**Terminal ▸ Custom color schemes ▸ Import or export a scheme** is a text area,
+not a file dialog: there is no file picker in this application, a scheme is
+almost always *pasted* from a web page or a dotfile, and one buffer serving both
+directions means the box that just showed you a scheme is the box you paste the
+next one into.
+
+`controllers::scheme_io` reads three formats, detected from the text rather than
+asked for:
+
+| Format | Shape | Why |
+| --- | --- | --- |
+| terminal.sexy JSON | `{"name", "author", "background", "foreground", "color": [16]}` | what the bundled collection is published in, and what export writes |
+| Windows Terminal JSON | named slots (`black`, `brightPurple`) | the other format schemes are commonly published in; `magenta` is accepted for `purple` |
+| Xresources | `*.color0: #073642` | every `.Xresources` and `.Xdefaults` on the internet |
+
+Colors are read as `#rrggbb`, `#rgb`, bare hex, and X11's own `rgb:rr/gg/bb`.
+Export writes terminal.sexy JSON, so export and import are inverses -
+`every_bundled_scheme_survives_a_round_trip` checks that against all nineteen -
+and an exported scheme can be pasted straight into terminal.sexy's own editor.
+
+Three decisions worth not re-litigating:
+
+- **A colliding name is renamed, never overwritten.** Half the schemes on the
+  internet are called Solarized Dark and one of them is already built in.
+  `unique_name` suffixes a counter, compares case-insensitively, and is checked
+  against the built-ins *and* the custom schemes - a custom scheme shadowing a
+  built-in name would make the built-in unreachable, since both pickers resolve
+  a scheme by name.
+- **Nothing is invented.** A format that carries no name imports with an empty
+  one for the caller to fill in; a scheme called `Untitled` that the user then
+  saves is worse than a field they have to complete.
+- **Errors are written for whoever pasted the text.** "A scheme needs 16 ANSI
+  colors; `color` has 8" rather than a parser state. An unparseable *line* in an
+  Xresources paste is skipped (`*background: black` is legal and not something
+  to guess at) but a missing slot fails the import and says which.
+
+## Finding a setting at all
+
+Six Settings pages fixed "the clipboard controls are midway down a twelve-row
+Terminal list". They did not fix having to guess *which* page, so the Settings
+window has a search box over `controllers::settings_catalog`: every setting on
+every page, with its description, the words people actually use for it
+(`right-click` finds Mouse paste), and the keyboard gesture that does the same
+thing (`ctrl+shift+b` finds the sidebar toggle). Clicking a result switches to
+its page and outlines the group holding it.
+
+The catalog also gives every group a sentence of context, drawn under its
+caption - so a group is introduced rather than being a bare border around some
+rows. Two tests hold the catalog's own tables together: every setting's group
+must exist for its page, and every group must have at least one setting under
+it. The last hop - the group titles the shell actually draws - is checked by
+diffing the two lists, because those titles are literals in a draw path no test
+can enter; the two `grep`s are in the doc comment on `settings_group`.
+
+## Bundled scheme credits
+
+The entire [terminal.sexy](https://terminal.sexy) collection
+([stayradiated/terminal.sexy](https://github.com/stayradiated/terminal.sexy),
+`dist/schemes/collection`) ships with OpenXterm, as **both** terminal color
+schemes and application UI themes. terminal.sexy is MIT licensed, Copyright (c)
+2014 George Czabania; each scheme is credited to the author it is published
+under.
+
+| Scheme | Author |
+| --- | --- |
+| Dawn | Escapist |
+| Gotham | whatyouhide |
+| hund | hund |
+| Hybrid | w0ng |
+| Invisibone | Baskerville |
+| jmbi | jmbi |
+| Kasugano | Kori Ayakashi |
+| Monokai | Cacodaimon |
+| Mostly Bright | m83 |
+| Navy and Ivory | hal |
+| Pretty and Pastel | IWAFU |
+| s3r0 modified | earsplit |
+| Sweet Love | Boroshlawa |
+| Trim Yer Beard | franksn |
+| Vacuous 2 | hal |
+| Visibone Alt. 2 | Gutterslob |
+| X::DotShare | crshd |
+| X::Erosion | earsplit |
+| Yousai | Kori |
+
+The theme picker shows the author beside the name, under a
+`terminal.sexy collection` heading.
+
+### How they are stored
+
+`src/collection_schemes.rs` holds each scheme exactly as published - name,
+author, background, foreground, sixteen ANSI slots - and nothing else. Both
+consumers derive from that one table:
+
+- **Terminal**: a direct copy. `CollectionScheme::term_theme` maps the scheme
+  onto a `TermTheme`, because a terminal theme *is* a background, a foreground
+  and sixteen ANSI slots. `term_render::builtin_themes()` is the full built-in
+  list; do not enumerate `BUILTIN_THEMES` directly, it is only the hand-written
+  few.
+- **UI chrome**: derived. `controllers::theme_palette::derive_chrome` lifts a
+  surface ramp from the scheme's background toward its foreground and takes the
+  accent from its most chromatic bright ANSI slot. See §9 of
+  `docs/development/ui-polish-handoff.md` for why the ramp is lifted rather than
+  read out of the scheme's own greys. `CollectionScheme::rgb_colors` is how it
+  reads a published scheme without naming a graphics type.
+
+**Adding a scheme** is a row in `COLLECTION_SCHEMES`, a `UiTheme` variant whose
+`label()` is the scheme's published name, and a row in the table above. Nothing
+else - do not hand-write a palette for a scheme that has a published one. Both
+pickers and the contrast readout pick it up from there.
+
+`Monokai` used to be a hand-written port in both places and now comes from the
+collection under the same name, so saved preferences naming it keep resolving.
+
+The remaining named UI schemes (Nord, Solarized, Gruvbox, Dracula, Tokyo Night,
+One Dark) are hand-written ports of their upstream published values and should
+stay faithful to them. `Espresso`, `OpenXterm Dark` and `High Contrast` are ours.
+Their palettes are `ChromePalette` literals in
+`controllers::theme_palette::palette_for`, not in the shell: adding one is a
+literal there plus the `UiTheme` bookkeeping in `ui_prefs`, and no drawing code
+changes.

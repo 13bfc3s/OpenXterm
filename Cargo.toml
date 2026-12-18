@@ -1,0 +1,87 @@
+[package]
+name = "openxterm"
+version = "0.3.0"
+edition = "2021"
+# The oldest compiler that builds this crate: the newest any dependency
+# requires (image, suppaftp). CI builds with exactly this version.
+rust-version = "1.88"
+description = "Linux-native terminal and remote-access suite"
+license = "MIT"
+repository = "https://github.com/13bfc3s/OpenXterm"
+
+[dependencies]
+eframe = { version = "0.28", default-features = true }
+portable-pty = "0.8"
+serde = { version = "1", features = ["derive"] }
+# A backend must be named. `keyring` declares no default features, and with
+# none of its store features enabled it resolves `keyring::default` to its own
+# in-memory `mock` module on Linux — no build error, no warning, and no secret
+# surviving exit. `tests/credentials.rs` guards this.
+#
+# `async-secret-service` is the pure-Rust path (zbus): it talks to the
+# freedesktop Secret Service over D-Bus without linking libdbus, so the binary
+# still links only libc, libgcc_s and libm and the Debian package's derived
+# `Depends` is unchanged. `sync-secret-service` would pull in the libdbus C
+# library and break that. `crypto-rust` keeps the session encryption pure Rust
+# too; `async-io` gives zbus an executor without dragging in tokio.
+#
+# `crypto-rust` is not optional: `secret-service` refuses to compile without a
+# crypto feature, and the alternative links OpenSSL. It does put `dbus`,
+# `libdbus-sys` and `dbus-secret-service` into Cargo.lock, because keyring's
+# `crypto-rust` names `dbus-secret-service?/crypto-rust`. Those are lock
+# entries only — nothing builds them, and `ldd` on the release binary shows no
+# libdbus.
+keyring = { version = "3", features = ["async-secret-service", "crypto-rust", "async-io"] }
+serde_json = "1"
+rustix = { version = "1", features = ["fs", "process"] }
+unicode-width = "0.1"
+vte = "0.13"
+egui-phosphor = "0.6"
+arboard = "3"
+# Already in the tree through eframe, at the same version; named here only to
+# reach its X11 event-loop option, which eframe does not re-export. Choosing
+# X11 on a Wayland desktop is what makes file drag-and-drop work (winit 0.29
+# delivers dropped files on X11 only); see `controllers::display_backend`.
+winit = { version = "0.29", default-features = false, features = ["x11"] }
+# Both already in the tree through winit/eframe, at these versions. While
+# files are dragged over the window winit reports no pointer position, so the
+# file panes ask the X server where the pointer is, to tell a drop onto a
+# folder from a drop onto the listing; see `x11_pointer`.
+x11rb = { version = "0.13", default-features = false }
+raw-window-handle = "0.6"
+# Already in the tree through keyring, at this version and with its blocking
+# API. Remote files dragged out of the window are saved where the desktop's
+# own folder picker says, which is asked over D-Bus through the XDG desktop
+# portal; see `folder_portal`.
+zbus = "4.4"
+# Also already in the tree through winit. When the drag comes from a Wayland
+# app through XWayland the X pointer stands still, so the position is read from
+# the drag's own XdndPosition messages, which only winit's Xlib connection
+# receives; `x11_pointer` hooks their decoding there.
+x11-dl = "2.21"
+# Already in the tree through portable-pty and rustix's dependents, at this
+# version. Session log markers carry the local time, and `localtime_r` is
+# what knows the system zone; see `terminal_history::local_now`.
+libc = "0.2"
+
+# FTP and FTPS for the Remote files pane (#162), in process so the password
+# never reaches an argv, an environment or a process listing. Its rustls
+# backend with ring: pure Rust TLS, so the binary still links only libc,
+# libgcc_s and libm and the deb's derived Depends is unchanged.
+# `rustls-native-certs` reads the system's CA store for verification.
+#
+# `no-log` compiles every `log` macro out of the build: suppaftp traces each
+# control command, `PASS` included. OpenXterm installs no `log` logger, so
+# nothing is recorded today; this keeps it that way if one is ever added.
+# `deprecated` is where suppaftp keeps implicit FTPS (port 990).
+suppaftp = { version = "12", default-features = false, features = ["rustls-ring", "no-log", "deprecated"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+rustls-native-certs = "0.8"
+sha2 = "0.10"
+
+[dev-dependencies]
+ttf-parser = "0.25"
+
+[[bench]]
+name = "term_feed"
+harness = false

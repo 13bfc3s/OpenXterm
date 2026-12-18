@@ -1,0 +1,225 @@
+name: CI
+
+# Where jobs run: GitHub's hosted runners, or, when the repository variable
+# OPENXTERM_RUNNER names a runner label (`openxterm-local`), a self-hosted
+# runner on a maintainer's machine. See docs/development/self-hosted-runner.md.
+# Steps that only make sense on a disposable hosted machine (freeing disk with
+# sudo, installing packages with apt, installing the built deb system-wide)
+# carry `if: runner.environment == 'github-hosted'`.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  # Called by release-artifacts.yml. A tag push does not match a branches
+  # filter, so before this a `v*` tag ran the release workflow and nothing
+  # else -- no fmt, no clippy, no tests -- and published from it. Exposing
+  # these gates as a callable workflow lets the publish job actually depend
+  # on them, which a cross-workflow trigger cannot express.
+  workflow_call:
+
+# A force-push should not leave two full builds racing.
+#
+# `github.workflow` is the *caller's* name when this runs as a called workflow,
+# so a tag's `gates` job sits in a group named after `release-artifacts.yml`
+# rather than after this file - shared with every other run of that workflow on
+# the same ref. That is why the release workflow declares a group that queues
+# tags instead of cancelling them; without it, two runs on one tag cancel each
+# other here.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  docs:
+    name: Documentation checks
+    runs-on: ${{ vars.OPENXTERM_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - name: Check required documentation exists
+        run: |
+          test -f README.md
+          test -f LICENSE
+          test -f CONTRIBUTING.md
+          test -f SECURITY.md
+          test -f docs/product/roadmap.md
+          test -f docs/product/mvp-scope.md
+          test -f docs/security/threat-model.md
+
+  rust:
+    name: Rust quality gates
+    runs-on: ${{ vars.OPENXTERM_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 60
+    env:
+      # Incremental artifacts are pure cost here: every run is a fresh
+      # checkout, so there is no previous build on this machine for them to
+      # speed up -- and `target/debug/incremental` reached 1.5 GB, all of which
+      # was being compiled and then archived into the cache below.
+      CARGO_INCREMENTAL: 0
+      # Line tables only, not full debuginfo, for the debug build and its test
+      # binaries. Each of the ~60 test binaries links the whole GUI stack, and
+      # with full debuginfo `target` outgrew the runner's disk even after the
+      # cleanup below: the link of the last few test binaries died with "No
+      # space left on device" (once as a linker bus error). Panics and
+      # backtraces still carry file and line numbers.
+      CARGO_PROFILE_DEV_DEBUG: line-tables-only
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      # `target` reaches ~14 GB here: a debug build with debuginfo, 49 test
+      # binaries, and the two --release builds nested inside `cargo test`. An
+      # ubuntu-latest runner has roughly that much free, and the cache step
+      # below has to write a tar+zstd of that tree onto the same disk -- so the
+      # save failed with "No space left on device" after every gate had passed,
+      # which reads as a red build with nothing wrong with the code.
+      #
+      # None of this is used by this repo. Removing it buys ~30 GB, which is
+      # headroom rather than a margin. `|| true` throughout: a path that moves
+      # in a future runner image must not fail the job, and the `df` is here so
+      # the next person to hit this can see the budget instead of inferring it.
+      - name: Free runner disk space
+        if: runner.environment == 'github-hosted'
+        run: |
+          df -h /
+          sudo rm -rf /usr/local/lib/android || true
+          sudo rm -rf /opt/hostedtoolcache/CodeQL || true
+          sudo rm -rf /usr/local/.ghcup || true
+          sudo rm -rf /opt/ghc || true
+          sudo rm -rf /usr/share/dotnet || true
+          sudo rm -rf /usr/share/swift || true
+          sudo rm -rf /usr/local/share/boost || true
+          df -h /
+      # Pinned by digest. Note the ref this came from is a *branch*, not a tag,
+      # so the channel no longer follows from the ref name and is stated here.
+      - uses: dtolnay/rust-toolchain@4360b52568e2003a75bf9bc1d59f33a8e3fc893c # stable branch
+        with:
+          toolchain: stable
+          components: rustfmt, clippy
+      # The suite runs two full --release builds nested inside cargo test
+      # (packaging_tarball, packaging_deb) on top of the debug build, so an
+      # uncached run compiles a 468-crate graph several times over. Keyed on
+      # the lockfile and the toolchain file, since either changing invalidates
+      # the compiled artifacts. registry/src is left out: it is re-extracted
+      # from registry/cache and only inflates the archive.
+      # A self-hosted runner keeps its workspace and ~/.cargo between runs.
+      - name: Cache cargo registry and build output
+        if: runner.environment == 'github-hosted'
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            target
+          key: ${{ runner.os }}-cargo-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-
+      # tests/terminal_apps.rs drives these for real through a pty. They are
+      # installed explicitly, and OPENXTERM_REQUIRE_COMPAT_TOOLS below turns a
+      # missing one into a failure, so the gate cannot quietly become a no-op.
+      - name: Install terminal compatibility fixtures
+        if: runner.environment == 'github-hosted'
+        run: |
+          # `apt-get update` exits non-zero when *any* configured repository
+          # serves a bad index, and the runner image ships third-party lists
+          # this build never installs from. On 2026-09-09 Google's Chrome
+          # repository published a Release file that disagreed with its own
+          # Packages.gz, and that alone failed this step - so with the gates
+          # running in order, fmt, lint, build and test never ran, on a change
+          # that touched none of it.
+          #
+          # Deleting those lists by name does not work: the filenames and the
+          # format vary by image, `rm -f` says nothing when it matches nothing,
+          # and a first attempt at exactly that silently changed nothing while
+          # looking like a fix. So instead the update is pointed at an empty
+          # sources.list.d. The image keeps Ubuntu's own mirrorlist in
+          # /etc/apt/sources.list, which is still read, and every package these
+          # steps install comes from there. List-Cleanup=0 stops apt discarding
+          # the cached indexes belonging to the sources it was told to skip.
+          #
+          # The listing is deliberate: if this ever breaks again, the log names
+          # the files that were skipped instead of leaving it to guesswork.
+          ls -1 /etc/apt/sources.list.d/ || true
+          sudo mkdir -p /tmp/apt-sources-none
+          sudo apt-get update -o Dir::Etc::sourceparts=/tmp/apt-sources-none -o APT::Get::List-Cleanup=0
+          sudo apt-get install -y --no-install-recommends vim-nox nano htop tmux less
+      # tests/packaging_deb.rs runs packaging/deb/build.sh, which derives
+      # Depends by asking dpkg which package ships each library the binary
+      # needs -- and fails rather than guess a name. Every GUI backend is
+      # dlopened rather than linked, so none of them arrives with the
+      # toolchain: without these the test fails on "Cannot resolve a package
+      # for: libEGL.so.1". Installing them is also what makes the derived
+      # Depends line something these gates actually verify. Kept in step with
+      # DLOPENED_SONAMES in that script and with release-artifacts.yml.
+      - name: Install the libraries the deb declares
+        if: runner.environment == 'github-hosted'
+        run: |
+          sudo apt-get install -y --no-install-recommends \
+            libegl1 libgl1 libx11-6 libx11-xcb1 \
+            libwayland-client0 libwayland-egl1 libxkbcommon0 libxkbcommon-x11-0 \
+            libxcursor1 libxi6
+      - name: Format check
+        run: cargo fmt --all -- --check
+      - name: Lint
+        run: cargo clippy --locked --all-targets -- -D warnings
+      - name: Build
+        run: cargo build --locked
+      # Hosted runners install vim, tmux and friends above and so require
+      # them; a self-hosted machine runs whichever of them it has.
+      - name: Test
+        run: |
+          if [ "${{ runner.environment }}" = github-hosted ]; then
+            export OPENXTERM_REQUIRE_COMPAT_TOOLS=1
+          fi
+          cargo test --locked
+      # The cache save is a post-job step, so it runs after this. Printing the
+      # budget here is what makes a future "No space left on device" during
+      # that save one line to diagnose rather than a puzzle.
+      - name: Report disk use before the cache is saved
+        if: always()
+        run: |
+          df -h /
+          du -sh target || true
+
+  # Cargo.toml's rust-version is a promise to anyone building from source
+  # with an older compiler. Checking with exactly that toolchain is what keeps
+  # it true: a newer std API or a dependency bump that raises the floor fails
+  # here instead of on someone's machine.
+  msrv:
+    name: Minimum Rust version (1.88)
+    runs-on: ${{ vars.OPENXTERM_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 30
+    env:
+      CARGO_INCREMENTAL: 0
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: dtolnay/rust-toolchain@4360b52568e2003a75bf9bc1d59f33a8e3fc893c # stable branch
+        with:
+          toolchain: "1.88"
+      - name: Check every target with the minimum version
+        run: cargo +1.88 check --all-targets --locked
+
+  # The live SSH tests (tests/live_ssh.rs) against a disposable OpenSSH server
+  # in a container: real ssh, sftp, ControlMaster, tunnels, host-key and
+  # credential failures, ProxyJump and connection loss, with nothing reaching
+  # a real server or the runner's own SSH setup. tools/live-ssh-local.sh makes
+  # the keys, the server and the config, and removes them afterwards.
+  live-ssh:
+    name: Live SSH (disposable sshd)
+    runs-on: ${{ vars.OPENXTERM_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 30
+    env:
+      CARGO_INCREMENTAL: 0
+      CARGO_PROFILE_DEV_DEBUG: line-tables-only
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: dtolnay/rust-toolchain@4360b52568e2003a75bf9bc1d59f33a8e3fc893c # stable branch
+        with:
+          toolchain: stable
+      - name: Live SSH tests
+        run: tools/live-ssh-local.sh
+      # The live FTP/FTPS tests (tests/live_ftp.rs) against a disposable
+      # vsftpd: login, listing, transfers, cancellation, connection loss, and
+      # certificate refusal with its pinned exception, against a throwaway CA.
+      - name: Live FTP tests
+        run: tools/live-ftp-local.sh

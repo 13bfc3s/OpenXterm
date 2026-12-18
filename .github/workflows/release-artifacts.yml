@@ -1,0 +1,198 @@
+name: Release artifacts
+
+# Where jobs run: GitHub's hosted runners, or, when the repository variable
+# OPENXTERM_RUNNER names a runner label (`openxterm-local`), a self-hosted
+# runner on a maintainer's machine. See docs/development/self-hosted-runner.md.
+# The packages are built and install-tested in containers either way, so no
+# step here changes the runner machine.
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/release-artifacts.yml"
+      - "packaging/**"
+      - "Cargo.lock"
+      - "Cargo.toml"
+      - "src/**"
+      - "tests/packaging_tarball.rs"
+      - "tests/packaging_deb.rs"
+      - "tests/packaging_architecture.rs"
+      - "tools/build-release-in-container.sh"
+      - "tools/install-smoke.sh"
+  push:
+    branches: [main]
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+# Two runs must never share a tag. This workflow had no group of its own, so
+# the only one in play was the one `ci.yml` declares - and because
+# `github.workflow` there resolves to the *calling* workflow's name, both runs'
+# `gates` jobs landed in one group with `cancel-in-progress: true`. Pushing
+# v0.1.0 twice in twelve seconds was enough: the second run's gates evicted the
+# first run's, which skipped `publish-release`, and a green build published
+# nothing. `release-process.md` tells you to re-tag when a publish fails, so
+# that is a manoeuvre this workflow has to survive rather than punish.
+#
+# A publish is therefore never interrupted: a second push of the same tag queues
+# behind the first, and when it finally reaches `gh release create` that step
+# fails because the release already exists. That failure is the right outcome -
+# once a release is published its version is spent, and `release-process.md`
+# says to cut a new one rather than move the tag - and it costs a red run
+# instead of a missing release. A superseded pull request or main build is still
+# cancelled, since there is nothing to lose by dropping a build whose commit has
+# moved on.
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+
+permissions:
+  contents: read
+
+jobs:
+  # Both packages come from one container build on Ubuntu 24.04 rather than
+  # from the runner itself. A Linux binary starts only where glibc is at least
+  # as new as the one it was built against, and the runner is whatever
+  # OPENXTERM_RUNNER names: on the self-hosted runner that is glibc 2.43, whose
+  # builds do not start on the distributions docs/user/supported-platforms.md
+  # promises. The container pins the floor (2.39) on every runner, hosted or
+  # not, and the script refuses a binary that needs more.
+  #
+  # Nothing is installed on the runner: the build tools live in the throwaway
+  # container and the toolchain in a docker volume, and the install test runs
+  # in fresh containers too. So the steps that used to differ between hosted and
+  # self-hosted runners (apt, installing the deb system-wide) are gone.
+  linux-packages:
+    name: Linux packages (built on the glibc floor)
+    runs-on: ${{ vars.OPENXTERM_RUNNER || 'ubuntu-latest' }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - name: Build tarball and deb in ubuntu:24.04
+        run: tools/build-release-in-container.sh
+      - name: Verify checksums
+        run: |
+          cd dist
+          sha256sum -c *.tar.gz.sha256 *.deb.sha256 *.cdx.json.sha256
+      - name: Verify package metadata
+        run: |
+          cd dist
+          dpkg-deb --info *.deb | grep -q "Package: openxterm"
+          dpkg-deb --contents *.deb > contents.txt
+          grep -q "./usr/bin/openxterm" contents.txt
+          rm contents.txt
+          test "$(dpkg-deb --field *.deb Architecture)" = amd64
+          dpkg-deb --field *.deb Depends
+      - name: Verify packaged executable architecture and glibc floor
+        run: |
+          extract_dir=$(mktemp -d)
+          trap 'rm -rf "$extract_dir"' EXIT
+          tar -xzf dist/*.tar.gz -C "$extract_dir"
+          dpkg-deb --extract dist/*.deb "$extract_dir/deb"
+          for bin in "$extract_dir/openxterm/bin/openxterm" "$extract_dir/deb/usr/bin/openxterm"; do
+            bash packaging/verify-x86_64.sh "$bin"
+            needed=$(objdump -T "$bin" | grep -o 'GLIBC_[0-9.]*' | sed 's/GLIBC_//' | sort -uV | tail -1)
+            echo "$bin needs glibc $needed"
+            test "$(printf '%s\n2.39\n' "$needed" | sort -V | tail -1)" = 2.39
+          done
+          "$extract_dir/openxterm/bin/openxterm" --version
+      # Fresh Ubuntu 24.04 and Debian 13 containers: install through apt (which
+      # is what validates the Depends line), upgrade and downgrade, open the
+      # window under Xvfb and end it with SIGTERM, uninstall, run the tarball.
+      # The deb used to be installed on the runner itself, and only on hosted
+      # runners; this is a clean machine on every runner and also launches the
+      # GUI, which --version never did (the GUI backends are dlopened).
+      - name: Clean-machine install test
+        run: tools/install-smoke.sh ubuntu:24.04 debian:trixie
+      # Only a release needs the artifacts kept: `publish-release` downloads
+      # them in the same run and attaches them to the release page, which is
+      # separate storage. On a pull request the steps above already build,
+      # install and run both packages, so an upload would prove nothing further
+      # while spending Actions artifact storage on every push, and once that
+      # quota is full the upload fails and a passing job reads as broken.
+      - name: Upload tarball and checksum
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: openxterm-linux-x86_64
+          path: |
+            dist/*.tar.gz
+            dist/*.tar.gz.sha256
+            dist/install.sh
+            dist/*.cdx.json
+            dist/*.cdx.json.sha256
+          if-no-files-found: error
+          # Long enough to re-run a failed publish, short enough not to hoard.
+          retention-days: 7
+      - name: Upload deb and checksum
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: openxterm-linux-deb
+          path: |
+            dist/*.deb
+            dist/*.deb.sha256
+          if-no-files-found: error
+          retention-days: 7
+
+  # The quality gates, run on the tag itself. Skipped on the pull-request and
+  # main-branch triggers above, where ci.yml already runs on its own, so this
+  # does not double the work on every PR.
+  gates:
+    name: Quality gates
+    if: startsWith(github.ref, 'refs/tags/v')
+    uses: ./.github/workflows/ci.yml
+
+  publish-release:
+    name: Publish GitHub release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [gates, linux-packages]
+    runs-on: ${{ vars.OPENXTERM_RUNNER || 'ubuntu-latest' }}
+    permissions:
+      contents: write
+      # Sigstore signs with a short-lived certificate issued against this
+      # workflow's OIDC identity, so there is no signing key to hold, rotate,
+      # or leak.
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          path: artifacts
+          merge-multiple: true
+      # A .sha256 beside its tarball on the same release page proves nothing
+      # about origin: whoever can replace one can replace the other. This binds
+      # each artifact's digest to the workflow, commit and repository that
+      # produced it, verifiable with `gh attestation verify`.
+      #
+      # GitHub does not offer it to a user-owned private repository. On the
+      # first tag, v0.1.0, `actions/attest` returned "Feature not available for
+      # user-owned private repositories", which failed this job and so skipped
+      # `gh release create` below - a green build published nothing at all. A
+      # release carrying checksums but no attestation is worth more than no
+      # release, so the step is now conditional rather than fatal. Making the
+      # repository public re-enables it with no other change, and the condition
+      # is on the repository's own visibility so nobody has to remember to.
+      - name: Attest build provenance
+        if: ${{ !github.event.repository.private }}
+        uses: actions/attest-build-provenance@977bb373ede98d70efdf65b84cb5f73e068dcc2a # v3
+        with:
+          subject-path: |
+            artifacts/*.tar.gz
+            artifacts/*.deb
+            artifacts/install.sh
+            artifacts/*.cdx.json
+      - name: Create release with artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="${GITHUB_REF#refs/tags/}"
+          # Extracts the section for this version and fails when there is
+          # none, so a tag cannot publish notes that do not describe it. Via a
+          # file rather than an argument, because a release body can be tens of
+          # kilobytes and does not belong on a command line.
+          tools/release-notes.sh "$tag" > release-notes.md
+          gh release create "$tag" artifacts/* \
+            --title "OpenXterm $tag" \
+            --notes-file release-notes.md \
+            --verify-tag

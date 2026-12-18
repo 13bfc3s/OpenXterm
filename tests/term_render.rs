@@ -1,0 +1,435 @@
+use eframe::egui::{Color32, FontId};
+use openxterm::term_render::{effective_colors, line_layout, url_at, TermTheme, BUILTIN_THEMES};
+use openxterm::term_screen::TerminalBuffer;
+
+#[test]
+fn url_at_finds_the_span_covering_a_column() {
+    let line = "see https://example.com/path for details";
+    let start = line.find("https").unwrap(); // char index == byte index here (ASCII)
+
+    // A column inside the URL returns the whole span up to whitespace.
+    assert_eq!(
+        url_at(line, start).as_deref(),
+        Some("https://example.com/path")
+    );
+    assert_eq!(
+        url_at(line, start + 5).as_deref(),
+        Some("https://example.com/path")
+    );
+
+    // Columns before and after the URL match nothing.
+    assert_eq!(url_at(line, 0), None);
+    assert_eq!(url_at(line, start + 40), None);
+
+    // http and https both match; a bare word does not.
+    assert_eq!(url_at("x http://a.b c", 2).as_deref(), Some("http://a.b"));
+    assert_eq!(url_at("not a link here", 4), None);
+}
+
+#[test]
+fn url_at_is_indexed_by_cell_column_not_extracted_char_offset() {
+    // The Ctrl+click handler passes a grid cell column, so it feeds url_at a
+    // string with exactly one base glyph per cell. Combining marks and wide
+    // characters to the left of a link must not shift that mapping.
+    for (source, link_col) in [
+        ("e\u{0301} http://x.com", 2), // a combining mark occupies no column
+        ("中 http://x.com", 3),        // a wide char occupies two columns
+    ] {
+        let mut buffer = TerminalBuffer::new(40, 1);
+        buffer.feed(source.as_bytes());
+        let row = &buffer.screen().styled_lines()[0];
+        // One base glyph per cell means the char index equals the cell column.
+        let column_text: String = row.iter().map(|c| c.character).collect();
+        assert_eq!(column_text.chars().nth(link_col), Some('h'));
+        assert_eq!(
+            url_at(&column_text, link_col).as_deref(),
+            Some("http://x.com"),
+            "link at cell column {link_col} in {source:?}"
+        );
+    }
+
+    // Regression guard: the copy/extraction string interleaves the combining
+    // mark, so indexing it by the cell column lands before the link and fails
+    // to detect it -- exactly the drift the cell-column path above avoids.
+    let mut buffer = TerminalBuffer::new(40, 1);
+    buffer.feed("e\u{0301} http://x.com".as_bytes());
+    assert_eq!(url_at(&buffer.screen().screen_lines()[0], 2), None);
+}
+
+const FG: Color32 = Color32::from_rgb(220, 220, 220);
+const BG: Color32 = Color32::from_rgb(20, 20, 20);
+
+fn test_theme() -> TermTheme {
+    TermTheme {
+        foreground: FG,
+        background: BG,
+        ..BUILTIN_THEMES[0].clone()
+    }
+}
+
+#[test]
+fn layout_merges_equal_style_runs_into_single_sections() {
+    let mut buffer = TerminalBuffer::new(40, 2);
+    buffer.feed(b"plain \x1b[31mred red\x1b[0m plain");
+
+    let cells = &buffer.screen().styled_lines()[0];
+    let job = line_layout(cells, FontId::monospace(12.0), &test_theme());
+
+    // Three runs: default, red, default.
+    assert_eq!(job.sections.len(), 3);
+    assert_eq!(job.text, "plain red red plain");
+    assert_eq!(job.sections[0].format.color, FG);
+    assert_ne!(job.sections[1].format.color, FG);
+    assert_eq!(job.sections[2].format.color, FG);
+}
+
+#[test]
+fn empty_lines_render_a_placeholder_space() {
+    let job = line_layout(&[], FontId::monospace(12.0), &test_theme());
+    assert_eq!(job.text, " ");
+}
+
+#[test]
+fn split_pane_rows_stack_vertically_inside_the_horizontal_layout() {
+    // Regression guard for a "terminal shows no line breaks" report: panes
+    // are laid out inside a horizontal row (the Right split, also the
+    // single-pane default), so each pane must force a top-down layout or its
+    // line_layout row labels flow left-to-right onto one visual line. This
+    // renders rows the way render_terminal_pane does and asserts they stack.
+    let mut buffer = TerminalBuffer::new(40, 6);
+    buffer.feed(b"line one\r\nsecond line\r\nthird line\r\nfourth");
+
+    let ctx = eframe::egui::Context::default();
+    // Match the real app: the bundled symbol font is appended to the
+    // Monospace family, which is what fonts.row_height() measures.
+    ctx.set_fonts(openxterm::terminal_fonts::terminal_font_definitions());
+    ctx.begin_frame(eframe::egui::RawInput {
+        screen_rect: Some(eframe::egui::Rect::from_min_size(
+            eframe::egui::Pos2::ZERO,
+            eframe::egui::vec2(800.0, 600.0),
+        )),
+        ..Default::default()
+    });
+
+    let theme = test_theme();
+    let mut rects: Vec<eframe::egui::Rect> = Vec::new();
+    eframe::egui::CentralPanel::default().show(&ctx, |ui| {
+        let font = FontId::monospace(14.0);
+        let line_height = ui.fonts(|fonts| fonts.row_height(&font));
+        let lines = buffer.screen().styled_lines();
+        let total = lines.len();
+        // Replicate the split-pane nesting: a horizontal row wraps each
+        // pane via allocate_ui, so the pane ui inherits a horizontal layout.
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 0.0;
+            // The fix render_terminal_pane uses: allocate the pane with an
+            // explicit top-down layout so rows stack despite the horizontal
+            // parent. Without it (plain allocate_ui) the rows flow sideways.
+            ui.allocate_ui_with_layout(
+                eframe::egui::vec2(400.0, 500.0),
+                eframe::egui::Layout::top_down(eframe::egui::Align::Min),
+                |ui| {
+                    ui.spacing_mut().item_spacing.y = 0.0;
+                    eframe::egui::ScrollArea::vertical().show_rows(
+                        ui,
+                        line_height,
+                        total,
+                        |ui, range| {
+                            for index in range {
+                                let response =
+                                    ui.label(line_layout(&lines[index], font.clone(), &theme));
+                                rects.push(response.rect);
+                            }
+                        },
+                    );
+                },
+            );
+        });
+    });
+    let _ = ctx.end_frame();
+
+    assert!(rects.len() >= 4, "expected a rect per rendered row");
+    // Each row must begin at or below the previous row's bottom.
+    for pair in rects.windows(2) {
+        assert!(
+            pair[1].top() >= pair[0].bottom() - 0.5,
+            "rows collapsed onto one line: {:?} then {:?}",
+            pair[0],
+            pair[1]
+        );
+    }
+    // And rows must have real height, not zero.
+    assert!(rects[0].height() > 1.0, "row height collapsed to zero");
+}
+
+#[test]
+fn layout_emits_combining_marks_with_their_base_glyph() {
+    let mut buffer = TerminalBuffer::new(20, 1);
+    // "café" with a decomposed accent, plus a wide CJK base carrying a mark.
+    buffer.feed("cafe\u{0301} 中\u{0301}".as_bytes());
+
+    let cells = &buffer.screen().styled_lines()[0];
+    let job = line_layout(cells, FontId::monospace(12.0), &test_theme());
+
+    // The rendered text carries the marks and skips the wide continuation
+    // cell (no interior NUL), so the grapheme count matches the source.
+    assert_eq!(job.text, "cafe\u{0301} 中\u{0301}");
+    assert!(!job.text.contains('\u{0}'));
+}
+
+#[test]
+fn inverse_swaps_foreground_and_background() {
+    let mut buffer = TerminalBuffer::new(10, 1);
+    buffer.feed(b"\x1b[7mx");
+
+    let style = buffer.screen().styled_lines()[0][0].style;
+    let (fg, bg) = effective_colors(&style, &test_theme());
+    assert_eq!(fg, BG);
+    assert_eq!(bg, FG);
+}
+
+#[test]
+fn bold_brightens_the_foreground() {
+    let mut buffer = TerminalBuffer::new(10, 1);
+    buffer.feed(b"\x1b[1mx");
+
+    let style = buffer.screen().styled_lines()[0][0].style;
+    let (fg, _) = effective_colors(&style, &test_theme());
+    assert!(fg.r() > FG.r());
+}
+
+#[test]
+fn themes_recolor_the_named_ansi_slots() {
+    use openxterm::term_render::{theme_by_name, themed_color};
+    use openxterm::term_screen::TermColor;
+
+    let solarized = theme_by_name("Solarized Dark", &[]);
+    assert_eq!(
+        themed_color(TermColor::Indexed(1), &solarized),
+        Color32::from_rgb(220, 50, 47)
+    );
+    // The 256-color cube stays theme-independent.
+    assert_eq!(
+        themed_color(TermColor::Indexed(196), &solarized),
+        Color32::from_rgb(255, 0, 0)
+    );
+    // Unknown names fall back to the default theme.
+    assert_eq!(theme_by_name("nope", &[]).name, "OpenXterm Dark");
+}
+
+#[test]
+fn highlighting_marks_urls_ips_and_keywords_in_uncolored_text() {
+    use openxterm::term_render::highlight_cells;
+    use openxterm::term_screen::TermColor;
+
+    let mut buffer = TerminalBuffer::new(80, 2);
+    buffer.feed(b"ERROR at 10.0.0.7 see https://example.com/x now");
+    let mut cells = buffer.screen().styled_lines()[0].clone();
+    highlight_cells(&mut cells);
+
+    let text: String = cells.iter().map(|c| c.character).collect();
+    let at = |needle: &str| text.find(needle).unwrap();
+
+    assert_eq!(cells[at("ERROR")].style.fg, Some(TermColor::Indexed(9)));
+    assert_eq!(cells[at("10.0.0.7")].style.fg, Some(TermColor::Indexed(14)));
+    let url = at("https://");
+    assert_eq!(cells[url].style.fg, Some(TermColor::Indexed(12)));
+    assert!(cells[url].style.underline);
+    // The URL span stops at whitespace: "now" stays unstyled.
+    assert_eq!(cells[at("now")].style.fg, None);
+    // Plain words are untouched.
+    assert_eq!(cells[at("see")].style.fg, None);
+}
+
+#[test]
+fn highlighting_leaves_application_colored_cells_alone() {
+    use openxterm::term_render::highlight_cells;
+    use openxterm::term_screen::TermColor;
+
+    let mut buffer = TerminalBuffer::new(40, 2);
+    buffer.feed(b"\x1b[32merror\x1b[0m error");
+    let mut cells = buffer.screen().styled_lines()[0].clone();
+    highlight_cells(&mut cells);
+
+    // The green "error" keeps its color; the plain one is highlighted.
+    assert_eq!(cells[0].style.fg, Some(TermColor::Indexed(2)));
+    assert_eq!(cells[6].style.fg, Some(TermColor::Indexed(9)));
+}
+
+/// A glyph from a fallback font is drawn at its own width; on the grid what
+/// it is short of (or over) its cells is made up before the next section, so
+/// the text after it stays where the mouse maps columns. ASCII stays in
+/// ordinary runs.
+#[test]
+fn off_grid_glyphs_are_spaced_onto_the_cell_grid() {
+    use openxterm::term_render::{line_layout_on_grid, CellGrid};
+
+    let mut buffer = TerminalBuffer::new(20, 1);
+    buffer.feed("ab日c\u{2192}d".as_bytes());
+    let cells = &buffer.screen().styled_lines()[0];
+
+    // Cells are 6 wide; the CJK glyph draws 10 (two cells want 12) and the
+    // arrow 7 (one cell wants 6).
+    let advance = |ch: char| match ch {
+        '日' => 10.0,
+        '\u{2192}' => 7.0,
+        _ => 6.0,
+    };
+    let grid = CellGrid {
+        cell_width: 6.0,
+        advance: &advance,
+    };
+    let job = line_layout_on_grid(cells, FontId::monospace(12.0), &test_theme(), Some(&grid));
+
+    let spaced: Vec<(String, f32)> = job
+        .sections
+        .iter()
+        .map(|section| {
+            (
+                job.text[section.byte_range.clone()].to_string(),
+                section.leading_space,
+            )
+        })
+        .collect();
+    assert_eq!(
+        spaced,
+        vec![
+            ("ab".to_string(), 0.0),
+            ("日".to_string(), 0.0),
+            ("c".to_string(), 2.0),
+            ("\u{2192}".to_string(), 0.0),
+            ("d".to_string(), -1.0),
+        ]
+    );
+}
+
+/// Without a grid, or when every glyph is already cell-wide, the layout is
+/// exactly what it was.
+#[test]
+fn glyphs_already_on_the_grid_are_left_in_their_runs() {
+    use openxterm::term_render::{line_layout_on_grid, CellGrid};
+
+    let mut buffer = TerminalBuffer::new(20, 1);
+    buffer.feed("ab\u{2192}cd".as_bytes());
+    let cells = &buffer.screen().styled_lines()[0];
+    let advance = |_: char| 6.0;
+    let grid = CellGrid {
+        cell_width: 6.0,
+        advance: &advance,
+    };
+    let job = line_layout_on_grid(cells, FontId::monospace(12.0), &test_theme(), Some(&grid));
+    assert_eq!(job.sections.len(), 1);
+    assert_eq!(job.text, "ab\u{2192}cd");
+}
+
+/// Joiners and variation selectors steer how characters are shown but are
+/// never drawn themselves: a font without them drew a box that pushed the
+/// next cell's character aside. They stay in the copied text.
+#[test]
+fn invisible_format_characters_are_not_drawn_but_are_kept() {
+    let mut buffer = TerminalBuffer::new(20, 1);
+    buffer.feed("\u{2764}\u{fe0f}|a\u{200d}b".as_bytes());
+    let cells = &buffer.screen().styled_lines()[0];
+    let job = line_layout(cells, FontId::monospace(14.0), &test_theme());
+    assert!(!job.text.contains('\u{fe0f}'), "{:?}", job.text);
+    assert!(!job.text.contains('\u{200d}'), "{:?}", job.text);
+    assert_eq!(job.text, "\u{2764}|ab");
+    assert_eq!(
+        buffer.screen().screen_lines()[0],
+        "\u{2764}\u{fe0f}|a\u{200d}b"
+    );
+    assert!(!openxterm::term_render::drawn_glyph('\u{fe0f}'));
+    assert!(openxterm::term_render::drawn_glyph('\u{301}'));
+}
+
+/// A Hangul syllable sent as conjoining jamo is drawn as the precomposed
+/// syllable: drawn as three glyphs it was wider than its two cells and
+/// covered the next one (seen live: the "|" after 한글 sent as jamo
+/// disappeared). The cell keeps the jamo; only drawing composes them.
+#[test]
+fn conjoining_jamo_are_drawn_as_their_syllable() {
+    use openxterm::term_render::composed_glyphs;
+    // ᄒ + ᅡ + ᆫ = 한, ᄀ + ᅳ + ᆯ = 글.
+    assert_eq!(
+        composed_glyphs(&['\u{1112}', '\u{1161}', '\u{11ab}']),
+        ['\u{d55c}']
+    );
+    assert_eq!(
+        composed_glyphs(&['\u{1100}', '\u{1173}', '\u{11af}']),
+        ['\u{ae00}']
+    );
+    // No trailing consonant: ᄀ + ᅡ = 가.
+    assert_eq!(composed_glyphs(&['\u{1100}', '\u{1161}']), ['\u{ac00}']);
+    // A lone leading consonant, or anything else, is drawn as it is.
+    assert_eq!(composed_glyphs(&['\u{1112}']), ['\u{1112}']);
+    assert_eq!(composed_glyphs(&['e', '\u{301}']), ['e', '\u{301}']);
+    assert_eq!(composed_glyphs(&['\u{d55c}']), ['\u{d55c}']);
+    // A following mark that is not a trailing consonant is kept after it.
+    assert_eq!(
+        composed_glyphs(&['\u{1100}', '\u{1161}', '\u{302e}']),
+        ['\u{ac00}', '\u{302e}']
+    );
+}
+
+/// The screen keeps what was sent: copying a jamo syllable gives the jamo.
+#[test]
+fn jamo_cells_keep_their_jamo_for_copy() {
+    let mut buffer = openxterm::term_screen::TerminalBuffer::new(40, 3);
+    buffer.feed("\u{1112}\u{1161}\u{11ab}\u{1100}\u{1173}\u{11af}|".as_bytes());
+    assert_eq!(
+        buffer.screen().all_lines()[0],
+        "\u{1112}\u{1161}\u{11ab}\u{1100}\u{1173}\u{11af}|"
+    );
+    // Two wide cells and the bar in the fifth column.
+    let row = &buffer.screen().styled_lines()[0];
+    assert_eq!(row[4].character, '|');
+}
+
+fn cells(text: &str) -> Vec<openxterm::term_screen::Cell> {
+    text.chars()
+        .map(|character| {
+            let mut cell = openxterm::term_screen::Cell::default();
+            cell.character = character;
+            cell
+        })
+        .collect()
+}
+
+fn inverted(line: &[openxterm::term_screen::Cell]) -> Vec<bool> {
+    line.iter().map(|cell| cell.style.inverse).collect()
+}
+
+#[test]
+fn the_block_cursor_inverts_its_cell_and_pads_a_short_line() {
+    use openxterm::term_render::invert_cursor_cell;
+    let mut line = cells("ab");
+    invert_cursor_cell(&mut line, 4, Some((4, 1)));
+    assert_eq!(inverted(&line), [false, true]);
+    invert_cursor_cell(&mut line, 4, Some((4, 3)));
+    assert_eq!(inverted(&line), [false, true, false, true]);
+    invert_cursor_cell(&mut line, 5, Some((4, 0)));
+    assert_eq!(inverted(&line), [false, true, false, true]);
+    invert_cursor_cell(&mut line, 4, None);
+    assert_eq!(inverted(&line), [false, true, false, true]);
+}
+
+#[test]
+fn a_selection_inverts_from_its_start_column_to_its_end_column() {
+    use openxterm::term_render::invert_selected_cells;
+    let range = Some(((2, 1), (4, 2)));
+    let mut first = cells("abcd");
+    invert_selected_cells(&mut first, 2, range);
+    assert_eq!(inverted(&first), [false, true, true, true]);
+    let mut middle = cells("abcd");
+    invert_selected_cells(&mut middle, 3, range);
+    assert_eq!(inverted(&middle), [true, true, true, true]);
+    let mut last = cells("abcd");
+    invert_selected_cells(&mut last, 4, range);
+    assert_eq!(inverted(&last), [true, true, true, false]);
+    let mut outside = cells("abcd");
+    invert_selected_cells(&mut outside, 5, range);
+    assert_eq!(inverted(&outside), [false; 4]);
+    let mut short = cells("ab");
+    invert_selected_cells(&mut short, 4, Some(((4, 0), (4, 9))));
+    assert_eq!(inverted(&short), [true, true]);
+}

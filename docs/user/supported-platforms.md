@@ -1,0 +1,44 @@
+# Supported Platforms
+
+## Architecture
+
+64-bit x86 (`x86_64` / `amd64`) Linux only. Release binaries target
+`x86_64-unknown-linux-gnu`; the package builders refuse any other
+architecture and verify the binary's ELF header. 32-bit and other CPU
+architectures are not built.
+
+## Distributions
+
+OpenXterm is a glibc program, and a binary runs on any x86_64 distribution
+whose glibc is at least as new as the one it was built against. **Release
+builds are made on the oldest supported distribution so that this floor is
+known**; the release check refuses an artifact that needs a newer glibc than
+the documented floor (`OPENXTERM_GLIBC_FLOOR`, default 2.39).
+
+With that floor:
+
+| Distribution | Status |
+| --- | --- |
+| Ubuntu 24.04 LTS and newer | supported (`.deb` or tarball) |
+| Debian 13 (trixie) and newer | supported (`.deb` or tarball) |
+| Fedora 40+, Arch, openSUSE Tumbleweed and other glibc ≥ 2.39 distributions | tarball |
+| Ubuntu 22.04, Debian 12 and other glibc < 2.39 | not supported by release builds; build from source |
+| musl distributions (Alpine) | not supported |
+
+## Runtime dependencies
+
+| Need | Why |
+| --- | --- |
+| `openssh-client` (`ssh`, `sftp`, `ssh-keyscan`) | every remote operation is OpenSSH's |
+| glibc, libgcc | linked directly |
+| EGL/OpenGL (`libEGL`, `libGL`) | drawing the window |
+| X11 (`libX11`, `libX11-xcb`, `libXcursor`, `libXi`, `libxkbcommon-x11`) or Wayland (`libwayland-client`, `libwayland-egl`) with `libxkbcommon` | the window and keyboard; loaded when the window opens |
+| A Secret Service keyring (GNOME Keyring, KWallet) | only to store passwords; everything else works without one |
+| `xauth` and a local X server | only for X11 forwarding |
+| `gpg` (GnuPG) | only for `install.sh`, which verifies the release signature |
+| `xdg-desktop-portal` | only for the desktop's file picker; without it, Upload asks you to drag files onto the listing, and Download saves to your Downloads folder (your home folder if there is none), saying where |
+| vim, nano, tmux, … | nothing: OpenXterm runs whatever you start |
+
+The `.deb`'s `Depends` line is derived from the built binary and the
+libraries it loads, resolved to package names on the build machine, plus
+`openssh-client`; it is never written by hand.

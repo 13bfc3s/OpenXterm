@@ -1,0 +1,41 @@
+name: Feature request
+description: Suggest a capability or workflow
+title: "feat: "
+labels: ["enhancement", "needs-triage"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or workflow
+      description: What user problem does this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Describe the feature or workflow.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+    validations:
+      required: false
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Terminal
+        - SSH/session management
+        - SFTP/file transfer
+        - X11/Wayland/remote GUI
+        - Network tools
+        - Packaging
+        - Security
+        - Documentation
+        - Other
+    validations:
+      required: true

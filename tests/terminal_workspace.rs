@@ -1,0 +1,134 @@
+use openxterm::controllers::split_layout::SplitOrientation;
+use openxterm::controllers::terminal_workspace::{
+    split_direction_from_workspace, split_direction_to_workspace, workspace_tab_layout,
+    TerminalWorkspaceController,
+};
+use openxterm::workspace_state::{
+    TabOrigin, WorkspaceSplitOrientation, WorkspaceState, WorkspaceTab, WorkspaceTabLayout,
+};
+
+#[test]
+fn a_saved_layout_becomes_a_plan_the_restore_path_can_read() {
+    // Panes used to be spawn recipes, and a missing session dropped the pane
+    // and shifted every one after it. A saved layout is now promoted to
+    // terminals plus a strip that names them, so a session that will not
+    // reopen is resolved at restore time and the layout keeps its shape.
+    let layout = WorkspaceTabLayout {
+        panes: vec![
+            TabOrigin::Local { profile: None },
+            TabOrigin::Session {
+                name: "missing".to_string(),
+            },
+            TabOrigin::Session {
+                name: "kept".to_string(),
+            },
+        ],
+        active_pane: 1,
+        split_direction: WorkspaceSplitOrientation::Rows,
+    };
+    let mut controller = TerminalWorkspaceController::new(WorkspaceState {
+        layouts: vec![layout],
+        ..WorkspaceState::default()
+    });
+
+    let plan = controller.take_restore_plan();
+    assert_eq!(plan.terminals.len(), 3, "each saved pane named a terminal");
+    let WorkspaceTab::Split {
+        orientation,
+        panes,
+        active_pane,
+        ..
+    } = &plan.views[0]
+    else {
+        panic!("a three-pane layout is a split");
+    };
+    assert_eq!(*orientation, WorkspaceSplitOrientation::Rows);
+    assert_eq!(*active_pane, 1);
+    assert_eq!(panes.len(), 3);
+
+    // And the snapshot written back out still says the same thing.
+    let origins = vec![
+        Some(TabOrigin::Local { profile: None }),
+        Some(TabOrigin::Session {
+            name: "kept".to_string(),
+        }),
+    ];
+    let snapshot = workspace_tab_layout(&origins, 1, SplitOrientation::Rows).unwrap();
+    assert_eq!(snapshot.active_pane, 1);
+    assert_eq!(snapshot.split_direction, WorkspaceSplitOrientation::Rows);
+}
+
+#[test]
+fn controller_consumes_a_restore_offer_exactly_once() {
+    let layout = WorkspaceTabLayout {
+        panes: vec![TabOrigin::Local { profile: None }],
+        active_pane: 0,
+        split_direction: WorkspaceSplitOrientation::Columns,
+    };
+    let mut controller = TerminalWorkspaceController::new(WorkspaceState {
+        layouts: vec![layout],
+        ..WorkspaceState::default()
+    });
+
+    assert_eq!(controller.take_restore_plan().tab_count(), 1);
+    assert!(controller.take_restore_plan().is_empty());
+}
+
+#[test]
+fn split_direction_survives_a_round_trip_through_the_persisted_spelling() {
+    for direction in [
+        SplitOrientation::Columns,
+        SplitOrientation::Rows,
+        SplitOrientation::Grid,
+    ] {
+        let persisted = split_direction_to_workspace(direction);
+        assert_eq!(split_direction_from_workspace(persisted), direction);
+    }
+}
+
+#[test]
+fn persisted_split_directions_map_back_to_their_runtime_pair() {
+    // The other half of the round trip: every persisted value a prefs file or a
+    // saved workspace could hold must name an orientation the layout can draw.
+    for persisted in [
+        WorkspaceSplitOrientation::Columns,
+        WorkspaceSplitOrientation::Rows,
+        WorkspaceSplitOrientation::Grid,
+    ] {
+        let runtime = split_direction_from_workspace(persisted);
+        assert_eq!(split_direction_to_workspace(runtime), persisted);
+    }
+}
+
+#[test]
+fn the_default_remembered_orientation_is_a_real_direction() {
+    // `UiPrefs::default` and an absent `split_orientation` key both land here,
+    // so a one-click Split on a fresh install has something to repeat.
+    let default = WorkspaceSplitOrientation::default();
+    assert_eq!(
+        split_direction_from_workspace(default),
+        SplitOrientation::Columns
+    );
+}
+
+/// Alt+1 to Alt+8 pick a tab by position; Alt+9 is always the last tab, as in
+/// GNOME Terminal, Konsole and browsers, so it still works past nine tabs.
+#[test]
+fn a_tab_number_picks_by_position_and_nine_means_the_last() {
+    use openxterm::controllers::terminal_workspace::tab_for_number;
+
+    assert_eq!(tab_for_number(1, 5), Some(0));
+    assert_eq!(tab_for_number(5, 5), Some(4));
+    assert_eq!(tab_for_number(6, 5), None, "no sixth tab to switch to");
+    assert_eq!(tab_for_number(9, 5), Some(4));
+    assert_eq!(tab_for_number(9, 14), Some(13));
+    assert_eq!(tab_for_number(9, 0), None);
+    assert_eq!(tab_for_number(0, 5), None);
+}
+
+#[test]
+fn f10_is_left_to_the_terminal_program_while_it_has_the_keys() {
+    use openxterm::controllers::terminal_workspace::f10_opens_menu_bar;
+    assert!(!f10_opens_menu_bar(true));
+    assert!(f10_opens_menu_bar(false));
+}

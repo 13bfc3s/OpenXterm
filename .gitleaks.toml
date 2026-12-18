@@ -1,0 +1,24 @@
+# gitleaks configuration for OpenXterm.
+#
+# Keeps all of gitleaks' default rules active and adds a narrow allowlist
+# for GitHub's *published* ed25519 SSH host key, which appears verbatim in
+# the known-hosts fingerprint tests. It is public documentation
+# (https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/githubs-ssh-key-fingerprints),
+# not a secret, but its base64 form trips the generic high-entropy rule.
+#
+# Likewise the OpenXterm release key's fingerprint, which install.sh pins and
+# SECURITY.md publishes: it identifies a public key, and `KEY=<40 hex>` trips
+# the generic API key rule. Only that exact value is allowed.
+
+title = "OpenXterm gitleaks config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Published public keys: GitHub's SSH host key (host_keys tests) and the OpenXterm release key's fingerprint"
+regexTarget = "line"
+regexes = [
+  '''AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl''',
+  '''019C6BBFAC908D9119618BE036B3490B44936147''',
+]

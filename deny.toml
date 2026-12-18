@@ -1,0 +1,61 @@
+# Dependency policy, checked by `cargo deny check` in tools/release-check.sh.
+#
+# OpenXterm is MIT. Everything it links must be under a license that allows
+# shipping it in an MIT binary without extra conditions on users, come from
+# crates.io, and carry no open security advisory.
+
+[graph]
+# The only architecture OpenXterm ships (packaging/README.md).
+targets = ["x86_64-unknown-linux-gnu"]
+all-features = false
+
+[advisories]
+# Any advisory against a locked crate fails. An exception goes in `ignore`
+# with the advisory id and why it is acceptable.
+ignore = [
+    # ttf-parser is unmaintained, not vulnerable. egui 0.28 parses fonts with
+    # it (through ab_glyph), and the tests read the bundled symbol font with
+    # it. It goes when egui moves to a maintained parser; until then the only
+    # fonts it reads are ones OpenXterm ships or the user installed.
+    { id = "RUSTSEC-2026-0192", reason = "unmaintained; arrives through egui's font stack" },
+]
+# Unmaintained crates are reported, not fatal, when they arrive through
+# eframe/wgpu and have no maintained replacement upstream yet; a crate
+# OpenXterm depends on directly must be maintained.
+unmaintained = "workspace"
+
+[licenses]
+# Permissive licenses only: no copyleft, nothing that adds conditions beyond
+# attribution.
+allow = [
+    "MIT",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Zlib",
+    "0BSD",
+    "Unlicense",
+    "Unicode-3.0",
+]
+confidence-threshold = 0.9
+
+# egui's bundled fonts: the Ubuntu font (UFL) and emoji/icon fonts (OFL).
+# Font licenses, which allow embedding in software of any license; they apply
+# to the font files, whose license texts every package carries
+# (assets/licenses/egui-fonts).
+[[licenses.exceptions]]
+crate = "epaint"
+allow = ["OFL-1.1", "LicenseRef-UFL-1.0"]
+
+[bans]
+multiple-versions = "allow"
+wildcards = "deny"
+allow-wildcard-paths = true
+
+[sources]
+# crates.io only: no git dependencies, no other registries.
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
