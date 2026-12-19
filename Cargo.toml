@@ -10,7 +10,7 @@ license = "MIT"
 repository = "https://github.com/13bfc3s/OpenXterm"
 
 [dependencies]
-eframe = { version = "0.28", default-features = true }
+eframe = { version = "0.36", default-features = true }
 portable-pty = "0.8"
 serde = { version = "1", features = ["derive"] }
 # A backend must be named. `keyring` declares no default features, and with
@@ -36,7 +36,7 @@ serde_json = "1"
 rustix = { version = "1", features = ["fs", "process"] }
 unicode-width = "0.1"
 vte = "0.13"
-egui-phosphor = "0.6"
+egui-phosphor = "0.14"
 arboard = "3"
 # Already in the tree through eframe, at the same version; named here only to
 # reach its X11 event-loop option, which eframe does not re-export. Choosing
