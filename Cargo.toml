@@ -74,7 +74,7 @@ libc = "0.2"
 # control command, `PASS` included. OpenXterm installs no `log` logger, so
 # nothing is recorded today; this keeps it that way if one is ever added.
 # `deprecated` is where suppaftp keeps implicit FTPS (port 990).
-suppaftp = { version = "12", default-features = false, features = ["rustls-ring", "no-log", "deprecated"] }
+suppaftp = { version = "13", default-features = false, features = ["rustls-ring", "no-log", "deprecated"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 rustls-native-certs = "0.8"
 sha2 = "0.10"
