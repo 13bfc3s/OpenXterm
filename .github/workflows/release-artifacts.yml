@@ -17,6 +17,7 @@ on:
       - "tests/packaging_tarball.rs"
       - "tests/packaging_deb.rs"
       - "tests/packaging_architecture.rs"
+      - "tests/packaging_rpm_appimage.rs"
       - "tools/build-release-in-container.sh"
       - "tools/install-smoke.sh"
   push:
@@ -67,12 +68,12 @@ jobs:
     runs-on: ${{ vars.OPENXTERM_RUNNER || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
-      - name: Build tarball and deb in ubuntu:24.04
+      - name: Build tarball, deb, rpm and AppImage in ubuntu:24.04
         run: tools/build-release-in-container.sh
       - name: Verify checksums
         run: |
           cd dist
-          sha256sum -c *.tar.gz.sha256 *.deb.sha256 *.cdx.json.sha256
+          sha256sum -c *.tar.gz.sha256 *.deb.sha256 *.cdx.json.sha256 *.rpm.sha256 *.AppImage.sha256
       - name: Verify package metadata
         run: |
           cd dist
@@ -98,11 +99,13 @@ jobs:
       # Fresh Ubuntu 24.04 and Debian 13 containers: install through apt (which
       # is what validates the Depends line), upgrade and downgrade, open the
       # window under Xvfb and end it with SIGTERM, uninstall, run the tarball.
+      # A fresh Fedora 44 does the same for the .rpm through dnf, and opens the
+      # AppImage's window too.
       # The deb used to be installed on the runner itself, and only on hosted
       # runners; this is a clean machine on every runner and also launches the
       # GUI, which --version never did (the GUI backends are dlopened).
       - name: Clean-machine install test
-        run: tools/install-smoke.sh ubuntu:24.04 debian:trixie
+        run: tools/install-smoke.sh ubuntu:24.04 debian:trixie fedora:44
       # Only a release needs the artifacts kept: `publish-release` downloads
       # them in the same run and attaches them to the release page, which is
       # separate storage. On a pull request the steps above already build,
@@ -131,6 +134,18 @@ jobs:
           path: |
             dist/*.deb
             dist/*.deb.sha256
+          if-no-files-found: error
+          retention-days: 7
+      - name: Upload rpm, AppImage and checksums
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: openxterm-linux-rpm-appimage
+          path: |
+            dist/*.rpm
+            dist/*.rpm.sha256
+            dist/*.AppImage
+            dist/*.AppImage.sha256
           if-no-files-found: error
           retention-days: 7
 
@@ -180,6 +195,8 @@ jobs:
           subject-path: |
             artifacts/*.tar.gz
             artifacts/*.deb
+            artifacts/*.rpm
+            artifacts/*.AppImage
             artifacts/install.sh
             artifacts/*.cdx.json
       - name: Create release with artifacts

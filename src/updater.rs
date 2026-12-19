@@ -42,6 +42,10 @@ pub enum InstallKind {
     /// ([`crate::controllers::release_install`]): it updates by running the
     /// installer copy that came out of the verified tarball.
     ReleaseInstall,
+    /// Running from an AppImage, whose runtime mounts it read-only and sets
+    /// `APPIMAGE` to the file. It updates by downloading the next AppImage;
+    /// nothing here rewrites the file it is running from.
+    AppImage,
 }
 
 impl InstallKind {
@@ -60,7 +64,9 @@ impl InstallKind {
             }
             Self::SystemPackage => {
                 "OpenXterm was installed by your package manager, which owns this binary. \
-                 Update it with your package manager (for example `sudo apt upgrade openxterm`)."
+                 Update it with your package manager, or install the new release's .deb or .rpm \
+                 (for example `sudo apt install ./openxterm_<version>_amd64.deb` or \
+                 `sudo dnf install ./openxterm-<version>-1.x86_64.rpm`)."
             }
             Self::Standalone => {
                 "OpenXterm is running as a standalone binary rather than a checkout, so it \
@@ -72,6 +78,11 @@ impl InstallKind {
                 "Installed from a release. A newer release is downloaded and checked against \
                  the OpenXterm release key before anything is replaced; `openxterm --update` \
                  does the same from a terminal."
+            }
+            Self::AppImage => {
+                "Running from an AppImage. Download the new release's \
+                 OpenXterm-<version>-x86_64.AppImage from the releases page and replace this \
+                 file with it; its SHA256SUMS is signed by the OpenXterm release key."
             }
         }
     }
@@ -105,6 +116,17 @@ pub fn detect_install_kind(
         (Some(_), _) => InstallKind::SourceCheckout,
         (None, true) => InstallKind::CargoInstall,
         (None, false) => InstallKind::Standalone,
+    }
+}
+
+/// The installation kind once the AppImage runtime is accounted for:
+/// `appimage` is whether `APPIMAGE` is set. An AppImage wins over whatever the
+/// mounted path looks like, since that mount vanishes when the app exits.
+pub const fn with_appimage(kind: InstallKind, appimage: bool) -> InstallKind {
+    if appimage {
+        InstallKind::AppImage
+    } else {
+        kind
     }
 }
 

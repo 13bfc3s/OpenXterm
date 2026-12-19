@@ -7,12 +7,14 @@
 # A Linux binary runs only where glibc is at least as new as the one it was
 # built against, so a release built on a current desktop will not start on
 # the distributions docs/user/supported-platforms.md promises. This builds
-# the binary, the tarball and the .deb inside an `ubuntu:24.04` container
+# the binary, the tarball, the .deb, the .rpm and the AppImage inside an `ubuntu:24.04` container
 # (glibc 2.39, the documented floor) and checks the result there:
 #
 #   - the binary needs no glibc newer than OPENXTERM_GLIBC_FLOOR (2.39);
 #   - every checksum verifies;
 #   - the .deb is amd64 and its Depends resolves to real packages;
+#   - the .rpm is x86_64 and requires the GUI backends and ssh;
+#   - the AppImage runs (`--version`, extracted, since a container has no FUSE);
 #   - the version has a CHANGELOG section (tools/release-notes.sh);
 #   - the CycloneDX SBOM (openxterm-<version>.cdx.json) names this version
 #     and lists the locked dependencies.
@@ -50,6 +52,7 @@ mkdir -p "$REPO_ROOT/dist"
 export DEBIAN_FRONTEND=noninteractive
 export RUSTUP_HOME=/cache/rustup CARGO_HOME=/cache/cargo CARGO_TARGET_DIR=/cache/target
 export PATH=/cache/cargo/bin:$PATH OPENXTERM_PACKAGE_OUT_DIR=/out
+export OPENXTERM_BUILD_CACHE=/cache/openxterm-build
 
 echo "==> Build tools (glibc $(ldd --version | head -1 | awk "{print \$NF}"))"
 apt-get update -qq
@@ -58,6 +61,7 @@ apt-get update -qq
 # guess a name for one it cannot find.
 apt-get install -y -qq --no-install-recommends \
     ca-certificates curl git build-essential pkg-config dpkg-dev binutils \
+    rpm squashfs-tools \
     libegl1 libgl1 libx11-6 libx11-xcb1 libwayland-client0 libwayland-egl1 \
     libxkbcommon0 libxkbcommon-x11-0 libxcursor1 libxi6 >/dev/null
 if ! command -v rustup >/dev/null; then
@@ -72,6 +76,10 @@ echo "==> Tarball"
 bash packaging/tarball/build.sh
 echo "==> Debian package"
 bash packaging/deb/build.sh
+echo "==> RPM package"
+bash packaging/rpm/build.sh
+echo "==> AppImage"
+bash packaging/appimage/build.sh
 
 VERSION=$(grep -m1 "^version = " Cargo.toml | cut -d\" -f2)
 BIN=$CARGO_TARGET_DIR/x86_64-unknown-linux-gnu/release/openxterm
@@ -102,11 +110,21 @@ echo "binary needs glibc $needed; floor $OPENXTERM_GLIBC_FLOOR"
 
 echo "==> Checksums"
 (cd /out && sha256sum -c "openxterm-$VERSION-linux-x86_64.tar.gz.sha256" "openxterm_${VERSION}_amd64.deb.sha256" \
-    "openxterm-$VERSION.cdx.json.sha256")
+    "openxterm-$VERSION.cdx.json.sha256" "openxterm-$VERSION-1.x86_64.rpm.sha256" \
+    "OpenXterm-$VERSION-x86_64.AppImage.sha256")
 
 echo "==> Package metadata"
 dpkg-deb -f "/out/openxterm_${VERSION}_amd64.deb" Package Version Architecture Depends
 [[ "$(dpkg-deb -f "/out/openxterm_${VERSION}_amd64.deb" Architecture)" == amd64 ]]
+rpm -qp --queryformat "%{NAME} %{VERSION}-%{RELEASE} %{ARCH}\n" "/out/openxterm-$VERSION-1.x86_64.rpm"
+[[ "$(rpm -qp --queryformat "%{ARCH}" "/out/openxterm-$VERSION-1.x86_64.rpm")" == x86_64 ]]
+requires=$(rpm -qpR "/out/openxterm-$VERSION-1.x86_64.rpm")
+for need in "libEGL.so.1()(64bit)" "libxkbcommon-x11.so.0()(64bit)" "libc.so.6()(64bit)" /usr/bin/ssh; do
+    grep -qxF "$need" <<<"$requires" || { echo "rpm does not require $need"; exit 1; }
+done
+
+echo "==> AppImage runs"
+APPIMAGE_EXTRACT_AND_RUN=1 "/out/OpenXterm-$VERSION-x86_64.AppImage" --version | head -1 | grep -qx "OpenXterm $VERSION"
 
 echo "==> Changelog section"
 bash tools/release-notes.sh "$VERSION" >/dev/null

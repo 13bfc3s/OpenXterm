@@ -61,7 +61,7 @@ file came from: a `.sha256` sitting beside its tarball on the same release page
 can be replaced by whoever replaced the tarball.
 
 **The release signature is what proves origin.** Every release carries
-`SHA256SUMS`, covering the tarball, the `.deb`, the SBOM and `install.sh`,
+`SHA256SUMS`, covering the tarball, the `.deb`, the `.rpm`, the AppImage, the SBOM and `install.sh`,
 and `SHA256SUMS.asc`, its detached signature by the release key
 (`019C 6BBF AC90 8D91 1961  8BE0 36B3 490B 4493 6147`). `install.sh` checks it
 before installing anything; by hand:
@@ -198,6 +198,49 @@ run.
 Output lands in `dist/` (override with `OPENXTERM_PACKAGE_OUT_DIR`); a
 `.sha256` is written next to the artifact. Install with
 `sudo apt install ./openxterm_<version>_amd64.deb`.
+
+## RPM package
+
+`packaging/rpm/build.sh` builds `openxterm-<version>-1.x86_64.rpm` with
+`rpmbuild` from the same release binary, on the same Ubuntu build host (the
+`rpm` package there provides `rpmbuild`). It lays out the files as the `.deb`
+does, with the licenses under `/usr/share/licenses/openxterm`.
+
+`Requires` uses sonames and paths, not package names: `libEGL.so.1()(64bit)`
+and friends for the dlopened backends, every `DT_NEEDED` entry read off the
+binary, and `/usr/bin/ssh` and `/usr/bin/sftp`. Fedora and openSUSE name their
+packages differently, but both resolve these, so one `.rpm` serves both.
+rpmbuild's own dependency generator is off (`AutoReqProv: no`), since it
+reads the same `DT_NEEDED` and is not guaranteed on a Debian host.
+
+Install with `sudo dnf install ./openxterm-<version>-1.x86_64.rpm`.
+
+## AppImage
+
+`packaging/appimage/build.sh` builds `OpenXterm-<version>-x86_64.AppImage`:
+the AppImage runtime with a zstd squashfs of an AppDir appended (the binary,
+desktop entry, icons and licenses, and an `AppRun` that runs the binary). It
+needs `mksquashfs` and `curl`.
+
+The runtime comes from AppImage/type2-runtime's dated release
+`RUNTIME_RELEASE`, checked against `RUNTIME_SHA256` before use, and cached in
+`$XDG_CACHE_HOME/openxterm-build` (`OPENXTERM_BUILD_CACHE` overrides;
+`OPENXTERM_APPIMAGE_RUNTIME` names a local copy). appimagetool is not used:
+it is published only as a moving `continuous` build, which cannot be pinned.
+
+No libraries are bundled. The GUI backends must match the desktop's graphics
+driver, so they come from the host, exactly as for the tarball; the glibc
+floor is the same 2.39. Inside an AppImage the updater reports
+`InstallKind::AppImage` (the runtime sets `APPIMAGE`) and points at the
+releases page rather than running `install.sh` from a read-only mount.
+
+## Flatpak
+
+Not built. OpenXterm's job is running host programs (`ssh`, `sftp`, shells,
+RDP and VNC viewers) against host files (`~/.ssh`). Inside a Flatpak sandbox
+each of those needs `flatpak-spawn --host`, which needs talk access to
+`org.freedesktop.Flatpak`: in effect no sandbox, and a permission Flathub
+reviews closely. See `docs/development/release-process.md`.
 
 ## Build identity
 

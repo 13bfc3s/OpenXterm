@@ -3,7 +3,7 @@
 # Install, upgrade, downgrade, remove and launch the built packages on clean
 # machines.
 #
-#   tools/install-smoke.sh                 # ubuntu:24.04 and debian:trixie
+#   tools/install-smoke.sh                 # ubuntu:24.04, debian:trixie, fedora:44
 #   tools/install-smoke.sh debian:trixie   # one image
 #
 # Uses the artifacts in dist/ (tools/build-release-in-container.sh makes
@@ -19,6 +19,11 @@
 #   - the tarball, extracted, runs, and install.sh installs it for an
 #     ordinary user, reports it current, and uninstalls it;
 #   - the GUI opens a window under Xvfb and ends on SIGTERM without a panic.
+#
+# A fedora or opensuse image tests the .rpm and the AppImage instead: dnf or
+# zypper installs the .rpm, resolving every Requires; the desktop entry
+# validates; the installed GUI and the AppImage's both open a window; and
+# removal leaves nothing behind.
 set -euo pipefail
 
 SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
@@ -26,10 +31,16 @@ REPO_ROOT=$(cd -- "$SCRIPT_DIR/.." && pwd)
 VERSION=$(grep -m1 '^version = ' "$REPO_ROOT/Cargo.toml" | cut -d'"' -f2)
 ENGINE=${OPENXTERM_CONTAINER:-$(command -v docker || command -v podman || true)}
 IMAGES=("$@")
-[[ ${#IMAGES[@]} -gt 0 ]] || IMAGES=(ubuntu:24.04 debian:trixie)
+[[ ${#IMAGES[@]} -gt 0 ]] || IMAGES=(ubuntu:24.04 debian:trixie fedora:44)
 DEB="openxterm_${VERSION}_amd64.deb"
 TARBALL="openxterm-$VERSION-linux-x86_64.tar.gz"
-for artifact in "$DEB" "$TARBALL"; do
+RPM="openxterm-$VERSION-1.x86_64.rpm"
+APPIMAGE="OpenXterm-$VERSION-x86_64.AppImage"
+needed=("$DEB" "$TARBALL")
+for image in "${IMAGES[@]}"; do
+    case "$image" in fedora*|opensuse*) needed+=("$RPM" "$APPIMAGE") ;; esac
+done
+for artifact in "${needed[@]}"; do
     [[ -f "$REPO_ROOT/dist/$artifact" ]] || {
         printf 'dist/%s is missing: run tools/build-release-in-container.sh first.\n' "$artifact" >&2
         exit 2
@@ -70,9 +81,89 @@ else
 fi
 chmod -R a+rX "$release_dir"
 
+# The .rpm and the AppImage on an RPM distribution. No upgrade test: making an
+# older .rpm needs rpmbuild in the image, and the version logic is rpm's own.
+rpm_checks='
+step() { printf "\n==> %s\n" "$*"; }
+if command -v dnf >/dev/null; then
+    pkg_install() { dnf install -y -q "$@" >/dev/null; }
+    pkg_remove() { dnf remove -y -q "$@" >/dev/null; }
+else
+    pkg_install() { zypper --non-interactive --quiet install --allow-unsigned-rpm "$@" >/dev/null; }
+    pkg_remove() { zypper --non-interactive --quiet remove "$@" >/dev/null; }
+fi
+
+step "install the .rpm (the package manager resolves Requires)"
+pkg_install "/dist/$RPM"
+openxterm --version
+rpm -q openxterm
+
+step "desktop entry, icons and license"
+pkg_install desktop-file-utils
+desktop-file-validate /usr/share/applications/openxterm.desktop
+test -s /usr/share/icons/hicolor/scalable/apps/openxterm.svg
+test -s /usr/share/icons/hicolor/48x48/apps/openxterm.png
+test -s /usr/share/licenses/openxterm/LICENSE
+echo "desktop entry valid; icons and license present"
+
+step "AppImage --version (extracted: a container has no FUSE)"
+cp "/dist/$APPIMAGE" /tmp/app.AppImage
+APPIMAGE_EXTRACT_AND_RUN=1 /tmp/app.AppImage --version | head -1 | grep -qx "OpenXterm $VERSION"
+echo "AppImage runs"
+
+step "launch both GUIs under Xvfb"
+pkg_install xorg-x11-server-Xvfb xdpyinfo xwininfo
+export HOME=/tmp/home XDG_RUNTIME_DIR=/tmp/run DISPLAY=:77
+mkdir -p "$HOME" "$XDG_RUNTIME_DIR" && chmod 700 "$XDG_RUNTIME_DIR"
+Xvfb :77 -screen 0 1280x800x24 >/dev/null 2>&1 &
+for _ in $(seq 1 40); do xdpyinfo >/dev/null 2>&1 && break; sleep 0.25; done
+xdpyinfo >/dev/null 2>&1 || { echo "the Xvfb display never answered"; exit 1; }
+launch() {
+    "$@" >/tmp/gui.log 2>&1 &
+    pid=$!
+    found=
+    for _ in $(seq 1 40); do
+        if xwininfo -root -children 2>/dev/null | grep -q "\"OpenXterm\""; then found=1; break; fi
+        kill -0 $pid 2>/dev/null || break
+        sleep 0.5
+    done
+    kill -TERM $pid 2>/dev/null || true
+    for _ in $(seq 1 20); do kill -0 $pid 2>/dev/null || break; sleep 0.25; done
+    if kill -0 $pid 2>/dev/null; then echo "did not end on SIGTERM"; kill -9 $pid; exit 1; fi
+    if [ -z "$found" ]; then echo "no OpenXterm window appeared"; cat /tmp/gui.log; exit 1; fi
+    if grep -q panicked /tmp/gui.log; then cat /tmp/gui.log; exit 1; fi
+    echo "$1: window appeared; ended on SIGTERM"
+    # The window must be gone before the next launch looks for one.
+    for _ in $(seq 1 20); do xwininfo -root -children 2>/dev/null | grep -q "\"OpenXterm\"" || break; sleep 0.25; done
+}
+launch openxterm
+APPIMAGE_EXTRACT_AND_RUN=1 launch /tmp/app.AppImage
+
+step "remove leaves nothing behind"
+pkg_remove openxterm
+test ! -e /usr/bin/openxterm
+test ! -e /usr/share/applications/openxterm.desktop
+test ! -e /usr/share/icons/hicolor/scalable/apps/openxterm.svg
+test ! -e /usr/share/licenses/openxterm/LICENSE
+echo "removed cleanly"
+
+printf "\nall install checks passed on %s\n" "$(. /etc/os-release && echo "$PRETTY_NAME")"
+'
+
 failed=0
 for image in "${IMAGES[@]}"; do
     printf '\n######## %s\n' "$image"
+    case "$image" in
+        fedora*|opensuse*)
+            if ! "$ENGINE" run --rm -v "$REPO_ROOT/dist:/dist:ro" \
+                -e RPM="$RPM" -e APPIMAGE="$APPIMAGE" -e VERSION="$VERSION" \
+                "$image" bash -euo pipefail -c "$rpm_checks"; then
+                printf '\nFAILED on %s\n' "$image"
+                failed=1
+            fi
+            continue
+            ;;
+    esac
     if ! "$ENGINE" run --rm -v "$REPO_ROOT/dist:/dist:ro" -v "$release_dir:/release:ro" \
         -e DEB="$DEB" -e TARBALL="$TARBALL" -e VERSION="$VERSION" \
         "$image" bash -euo pipefail -c '

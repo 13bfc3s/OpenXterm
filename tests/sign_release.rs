@@ -54,8 +54,12 @@ fn release(dir: &Path, version: &str) {
     fs::write(dir.join(&deb), "not really a deb\n").unwrap();
     let sbom = format!("openxterm-{version}.cdx.json");
     fs::write(dir.join(&sbom), "{\"bomFormat\": \"CycloneDX\"}\n").unwrap();
+    let rpm = format!("openxterm-{version}-1.x86_64.rpm");
+    fs::write(dir.join(&rpm), "not really an rpm\n").unwrap();
+    let appimage = format!("OpenXterm-{version}-x86_64.AppImage");
+    fs::write(dir.join(&appimage), "not really an AppImage\n").unwrap();
     fs::copy(repo().join("packaging/install.sh"), dir.join("install.sh")).unwrap();
-    for name in [&tarball, &deb, &sbom] {
+    for name in [&tarball, &deb, &sbom, &rpm, &appimage] {
         let sums = Command::new("sha256sum")
             .arg(name)
             .current_dir(dir)
@@ -148,6 +152,8 @@ fn signs_every_published_file_and_verifies_against_the_public_key() {
         "openxterm-0.2.0-linux-x86_64.tar.gz",
         "openxterm_0.2.0_amd64.deb",
         "openxterm-0.2.0.cdx.json",
+        "openxterm-0.2.0-1.x86_64.rpm",
+        "OpenXterm-0.2.0-x86_64.AppImage",
         "install.sh",
     ] {
         assert!(
@@ -186,6 +192,12 @@ fn refuses_to_sign_a_damaged_or_mislabelled_release() {
 
     // A deb that no longer matches its checksum.
     fs::write(dir.join("openxterm_0.2.0_amd64.deb"), "altered\n").unwrap();
+    let output = run("v0.2.0");
+    assert!(!output.status.success(), "{}", text(&output));
+
+    // An AppImage that no longer matches its checksum.
+    release(&dir, "0.2.0");
+    fs::write(dir.join("OpenXterm-0.2.0-x86_64.AppImage"), "altered\n").unwrap();
     let output = run("v0.2.0");
     assert!(!output.status.success(), "{}", text(&output));
 
