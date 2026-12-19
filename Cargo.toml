@@ -1,6 +1,6 @@
 [package]
 name = "openxterm"
-version = "0.3.1"
+version = "0.3.2"
 edition = "2021"
 # The oldest compiler that builds this crate: the newest any dependency
 # requires (image, suppaftp). CI builds with exactly this version.
