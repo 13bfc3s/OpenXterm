@@ -8,6 +8,8 @@ for the GitHub release, and refuses to publish if the section is missing.
 
 ## Unreleased
 
+- **Right-click a saved session to connect in a split, or rename it.** "Connect in split" opens the session in a new pane beside the terminal you are in, and focuses it. In a split, it adds a pane. "Rename" opens the inline name editor, as F2 does. Right-clicking a tab now has a Split submenu (Vertical, Horizontal, Grid) that reshapes that tab, even when it is not the selected one.
+
 - **The live FTP test retries when a port is taken at the last moment.** The script finds free ports, then the container binds them. Something else could take one in between, and the job failed with "address already in use", as the v0.3.2 release PR's first run did. Ports are now chosen below the range the kernel gives to outgoing connections. If one is still taken, the script picks new ports and tries again, up to five times.
 
 ## 0.3.2

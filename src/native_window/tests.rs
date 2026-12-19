@@ -961,3 +961,76 @@ fn terminal_view_drops_pane_state_only_for_the_removed_pane() {
     assert_eq!(view.selection.map(|s| (s.tab, s.pane)), Some((1, 1)));
     assert_eq!(view.forwarded_mouse_press, Some((1, 1)));
 }
+
+/// An app whose session store holds one saved local shell, `scratch`, so a
+/// session can be opened without ssh.
+fn app_with_local_session(test: &str) -> NativeWorkstationApp {
+    let dir = std::env::temp_dir()
+        .join("openxterm-tests")
+        .join(format!("{}-{test}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let mut store = SessionStore::open(dir.join("sessions.json")).expect("open temp store");
+    store
+        .add(SessionProfile {
+            name: "scratch".to_string(),
+            kind: SessionKind::Local,
+            ..SessionProfile::default()
+        })
+        .expect("add session");
+    NativeWorkstationApp {
+        model: NativeWorkstationModel::with_store(store),
+        ..NativeWorkstationApp::default()
+    }
+}
+
+#[test]
+fn connect_in_split_puts_the_session_beside_the_terminal_and_focuses_it() {
+    let mut app = app_with_local_session("connect-in-split");
+    // Even after a grid: one new pane, not a grid of shells.
+    app.prefs.split_orientation = split_direction_to_workspace(SplitOrientation::Grid);
+    app.open_local_terminal();
+    assert_eq!(app.terminal_tabs.len(), 1);
+    let shell = app.terminal_tabs[0].active_terminal().expect("the shell");
+
+    app.connect_in_split("scratch");
+
+    assert_eq!(
+        app.terminal_tabs.len(),
+        1,
+        "the shell and the session share one split tab, nothing left in the strip"
+    );
+    let tab = &app.terminal_tabs[0];
+    assert!(tab.is_split);
+    assert_eq!(tab.panes.len(), 2);
+    assert_eq!(tab.panes[0].bound, Some(shell), "what you had stays first");
+    let session = tab.panes[1].bound.expect("the session is in the new pane");
+    assert_eq!(
+        app.terminals.origin(session),
+        Some(&crate::workspace_state::TabOrigin::Session {
+            name: "scratch".to_string()
+        })
+    );
+    assert_eq!(tab.active_pane, 1, "the session has focus");
+
+    // Again: the split grows by one, and the new session takes the new pane.
+    app.connect_in_split("scratch");
+    let tab = &app.terminal_tabs[0];
+    assert_eq!(app.terminal_tabs.len(), 1);
+    assert!(tab.panes.len() > 2);
+    assert!(tab.panes.iter().all(|pane| pane.bound.is_some()));
+    assert_eq!(tab.active_pane, 2);
+}
+
+#[test]
+fn connect_in_split_of_a_missing_session_changes_no_layout() {
+    let mut app = app_with_local_session("connect-in-split-missing");
+    app.open_local_terminal();
+
+    app.connect_in_split("no-such-session");
+
+    assert_eq!(app.terminal_tabs.len(), 1);
+    assert!(
+        !app.terminal_tabs[0].is_split,
+        "no split was made for nothing"
+    );
+}

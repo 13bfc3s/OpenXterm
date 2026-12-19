@@ -72,11 +72,15 @@ pub fn pending_rename_due(clicked_at: f64, now: f64) -> bool {
 #[derive(Clone, Debug, PartialEq)]
 pub enum SessionAction {
     Connect(String),
+    /// Connect in a new pane beside the current terminal.
+    ConnectInSplit(String),
     Sftp(String),
     CopyCommand(String),
     CopyAddress(String),
     TestX11(String),
     Edit(String),
+    /// Start the inline rename editor on the row (as F2 does).
+    Rename(String),
     Duplicate(String),
     Delete(String),
     /// Move the session (first field) into a group (second field; empty
@@ -94,11 +98,13 @@ impl SessionAction {
     pub fn label(&self) -> &'static str {
         match self {
             SessionAction::Connect(_) => "Connect",
+            SessionAction::ConnectInSplit(_) => "Connect in split",
             SessionAction::Sftp(_) => "SFTP session",
             SessionAction::CopyCommand(_) => "Copy SSH command",
             SessionAction::CopyAddress(_) => "Copy address",
             SessionAction::TestX11(_) => "Test X11 forwarding",
             SessionAction::Edit(_) => "Edit session\u{2026}",
+            SessionAction::Rename(_) => "Rename  F2",
             SessionAction::Duplicate(_) => "Duplicate session",
             SessionAction::Delete(_) => "Delete session",
             SessionAction::MoveToGroup(..) => "Move to group",
@@ -116,11 +122,13 @@ impl SessionAction {
 pub fn session_context_actions(name: &str) -> Vec<SessionAction> {
     vec![
         SessionAction::Connect(name.to_string()),
+        SessionAction::ConnectInSplit(name.to_string()),
         SessionAction::Sftp(name.to_string()),
         SessionAction::CopyCommand(name.to_string()),
         SessionAction::CopyAddress(name.to_string()),
         SessionAction::TestX11(name.to_string()),
         SessionAction::Edit(name.to_string()),
+        SessionAction::Rename(name.to_string()),
         SessionAction::Duplicate(name.to_string()),
         SessionAction::Delete(name.to_string()),
     ]
