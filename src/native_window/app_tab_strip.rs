@@ -12,6 +12,8 @@ pub(super) struct TabStripActions {
     pub(super) rename_request: Option<(usize, String)>,
     pub(super) rename_commit: Option<(usize, Option<String>)>,
     pub(super) duplicate_tab: Option<usize>,
+    /// Split this tab into a layout from its menu: (tab, layout).
+    pub(super) split_tab: Option<(usize, crate::controllers::split_layout::SplitPreset)>,
     pub(super) close_others: Option<usize>,
     pub(super) move_tab: Option<(usize, usize)>,
     pub(super) launch_local: bool,
@@ -41,6 +43,7 @@ impl NativeWorkstationApp {
         let mut rename_request: Option<(usize, String)> = None;
         let mut rename_commit: Option<(usize, Option<String>)> = None;
         let mut duplicate_tab: Option<usize> = None;
+        let mut split_tab: Option<(usize, crate::controllers::split_layout::SplitPreset)> = None;
         let mut close_others: Option<usize> = None;
         let mut move_tab: Option<(usize, usize)> = None;
         // New-tab launcher actions, applied after the strip is built
@@ -538,6 +541,18 @@ impl NativeWorkstationApp {
                                 duplicate_tab = Some(index);
                                 ui.close_menu();
                             }
+                            // The toolbar's Split layouts, for this tab
+                            // rather than whichever is selected.
+                            ui.menu_button("Split", |ui| {
+                                for (label, preset) in
+                                    crate::controllers::split_layout::SPLIT_PRESETS
+                                {
+                                    if ui.button(label).clicked() {
+                                        split_tab = Some((index, preset));
+                                        ui.close_menu();
+                                    }
+                                }
+                            });
                             ui.separator();
                             if ui
                                 .button("Save terminal text\u{2026}")
@@ -668,6 +683,7 @@ impl NativeWorkstationApp {
             rename_request,
             rename_commit,
             duplicate_tab,
+            split_tab,
             close_others,
             move_tab,
             launch_local,

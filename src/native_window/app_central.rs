@@ -37,6 +37,7 @@ impl NativeWorkstationApp {
                 rename_request,
                 rename_commit,
                 duplicate_tab,
+                split_tab,
                 close_others,
                 move_tab,
                 launch_local,
@@ -96,6 +97,12 @@ impl NativeWorkstationApp {
             }
             if let Some(index) = duplicate_tab {
                 self.duplicate_tab(index);
+            }
+            if let Some((index, preset)) = split_tab {
+                if index < self.terminal_tabs.len() {
+                    self.active_tab = TabView::Terminal(index);
+                    self.split_into_preset(preset);
+                }
             }
             if let Some(keep) = close_others {
                 self.close_other_tabs(keep);

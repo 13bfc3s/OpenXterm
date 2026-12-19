@@ -56,6 +56,83 @@ impl NativeWorkstationApp {
     /// working shells, and the first new one has focus. An empty layout to
     /// fill by hand is still [`Self::open_split_tab`].
     fn carry_out_split(&mut self, plan: SplitPlan) {
+        if let Some(split) = self.lay_out_split(plan) {
+            self.fill_blank_panes(split);
+            self.notices.acknowledge_all();
+        }
+    }
+
+    /// Open saved session `name` in a new pane beside what is showing: the
+    /// session menu's "Connect in split". The split is the one-click Split's,
+    /// in the remembered orientation, except that a remembered grid becomes
+    /// side by side: the point is one new pane, and a fresh grid would start
+    /// two shells nobody asked for. An existing split grows as Split grows it.
+    /// The session takes the first new pane and has focus; any other new pane
+    /// gets a local shell as usual.
+    ///
+    /// When the split has no room (it is already at its pane limit) or the
+    /// session does not start, nothing is laid out for it: it opens as a tab,
+    /// or reports its error, the way plain Connect does.
+    pub(super) fn connect_in_split(&mut self, name: &str) {
+        if self.model.session(name).is_none() {
+            // Plain Connect reports the missing session; no layout for it.
+            self.open_session_terminal(name);
+            return;
+        }
+        let orientation = match split_direction_from_workspace(self.prefs.split_orientation) {
+            SplitOrientation::Grid => SplitOrientation::Columns,
+            other => other,
+        };
+        let plan = split_once(self.split_from(), orientation);
+        let blank_before = self.blank_panes_of_active();
+        let Some(split) = self.lay_out_split(plan) else {
+            self.open_session_terminal(name);
+            return;
+        };
+        let pane = self.terminal_tabs.get(split).and_then(|tab| {
+            (0..tab.panes.len())
+                .find(|pane| tab.panes[*pane].bound.is_none() && !blank_before.contains(pane))
+        });
+        let Some(pane) = pane else {
+            self.open_session_terminal(name);
+            return;
+        };
+        let before = self.terminal_tabs.len();
+        self.open_session_terminal(name);
+        if self.terminal_tabs.len() != before + 1 {
+            return;
+        }
+        // Bound before the shells start, so `split` keeps its index: every
+        // new terminal arrives as the last tab, after it.
+        self.bind_pane(split, pane, before);
+        self.fill_blank_panes(split);
+        if let Some(tab) = self.terminal_tabs.get_mut(split) {
+            tab.active_pane = pane;
+        }
+        self.notices.acknowledge_all();
+    }
+
+    /// The blank panes of the selected split, so a layout change can tell the
+    /// panes it added from ones that were already waiting to be filled.
+    fn blank_panes_of_active(&self) -> Vec<usize> {
+        match self.active_tab {
+            TabView::Terminal(index) => self
+                .terminal_tabs
+                .get(index)
+                .filter(|tab| tab.is_split)
+                .map(|tab| {
+                    (0..tab.panes.len())
+                        .filter(|pane| tab.panes[*pane].bound.is_none())
+                        .collect()
+                })
+                .unwrap_or_default(),
+            _ => Vec::new(),
+        }
+    }
+
+    /// Make the layout `plan` asks for and return the split tab's index, with
+    /// any new panes still blank. `None` when there is nothing to split.
+    fn lay_out_split(&mut self, plan: SplitPlan) -> Option<usize> {
         let split = match plan {
             SplitPlan::NewTab {
                 orientation,
@@ -79,11 +156,9 @@ impl NativeWorkstationApp {
             }
             SplitPlan::Grow { orientation, panes } => {
                 let TabView::Terminal(index) = self.active_tab else {
-                    return;
+                    return None;
                 };
-                let Some(tab) = self.terminal_tabs.get_mut(index) else {
-                    return;
-                };
+                let tab = self.terminal_tabs.get_mut(index)?;
                 tab.orientation = orientation;
                 while tab.panes.len() < panes {
                     let last = tab.panes.len().saturating_sub(1);
@@ -98,8 +173,7 @@ impl NativeWorkstationApp {
                 index
             }
         };
-        self.fill_blank_panes(split);
-        self.notices.acknowledge_all();
+        Some(split)
     }
 
     /// Start a local shell in every blank pane of split tab `split`, and focus

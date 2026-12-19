@@ -628,6 +628,12 @@ impl NativeWorkstationApp {
             SessionAction::Connect(name) => {
                 self.open_into_blank_pane(|app| app.open_session_terminal(&name))
             }
+            SessionAction::ConnectInSplit(name) => self.connect_in_split(&name),
+            SessionAction::Rename(name) => {
+                self.sessions_view.selected = Some(name.clone());
+                self.sessions_view.rename = Some((name.clone(), name));
+                self.sessions_view.rename_focus = true;
+            }
             SessionAction::Sftp(name) => self.open_sftp_browser(&name),
             SessionAction::CopyCommand(name) => {
                 match self

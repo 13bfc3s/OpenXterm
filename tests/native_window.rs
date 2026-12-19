@@ -1431,11 +1431,13 @@ fn session_context_menu_offers_edit_and_the_core_actions() {
         labels,
         [
             "Connect",
+            "Connect in split",
             "SFTP session",
             "Copy SSH command",
             "Copy address",
             "Test X11 forwarding",
             "Edit session\u{2026}",
+            "Rename  F2",
             "Duplicate session",
             "Delete session",
         ]
@@ -1445,6 +1447,8 @@ fn session_context_menu_offers_edit_and_the_core_actions() {
     for action in &actions {
         let named = match action {
             SessionAction::Connect(n)
+            | SessionAction::ConnectInSplit(n)
+            | SessionAction::Rename(n)
             | SessionAction::Sftp(n)
             | SessionAction::CopyCommand(n)
             | SessionAction::CopyAddress(n)
