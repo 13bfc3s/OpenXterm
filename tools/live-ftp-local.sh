@@ -37,6 +37,8 @@ work=$(mktemp -d /tmp/oxftpd.XXXXXX)
 container=""
 cleanup() {
     [[ -n "$container" ]] && "$ENGINE" rm -f "$container" >/dev/null 2>&1 || true
+    # A start refused for a taken port can leave its container created.
+    "$ENGINE" rm -f "oxftpd-$$" >/dev/null 2>&1 || true
     rm -rf -- "$work"
 }
 trap cleanup EXIT
@@ -85,20 +87,26 @@ openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=127.0.0.1" \
     -keyout "$work/setup/rogue.key" -out "$work/setup/rogue.crt" 2>/dev/null
 openssl rand -hex 16 > "$work/setup/password"
 
-free_port() { python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1])'; }
-explicit=$(free_port); implicit=$(free_port); rogue=$(free_port)
-# vsftpd refuses a config file that root does not own, and these are
-# mounted from here, so the container installs root-owned copies first.
-# Passive data ports: a block of ten free ones, the same inside and out.
-# Every port in the block is checked, all held at once, not just the first:
-# with several CI runners on one machine a neighbour often sits inside it.
-free_block() { python3 -c '
-import random, socket
+# Ports are chosen below the kernel's ephemeral range: a port in it can be
+# handed to any outgoing connection (a crates.io download, another job's)
+# between being found free here and being bound by the container. Anything
+# else that takes one in that gap is caught by the retry around `run` below.
+free_block() { # free_block SIZE: the first of SIZE consecutive free ports
+    python3 -c '
+import random, socket, sys
+size = int(sys.argv[1])
+try:
+    ephemeral_low = int(open("/proc/sys/net/ipv4/ip_local_port_range").read().split()[0])
+except (OSError, ValueError, IndexError):
+    ephemeral_low = 32768
+low, high = 10000, ephemeral_low - size
+if high - low < 1000:
+    low, high = 20000, 60000 - size
 for _ in range(200):
-    base = random.randrange(20000, 60000 - 10)
+    base = random.randrange(low, high)
     held = []
     try:
-        for port in range(base, base + 10):
+        for port in range(base, base + size):
             s = socket.socket()
             s.bind(("127.0.0.1", port))
             held.append(s)
@@ -110,12 +118,10 @@ for _ in range(200):
     print(base)
     break
 else:
-    raise SystemExit("no free block of ten ports")
-'; }
-pasv_min=$(free_block)
-pasv_max=$((pasv_min + 9))
+    raise SystemExit(f"no free block of {size} ports")
+' "$1"; }
 
-common() { # common LISTEN_PORT CERT KEY
+common() { # common LISTEN_PORT CERT KEY PASV_MIN PASV_MAX
     cat <<CONF
 listen=YES
 listen_port=$1
@@ -127,8 +133,8 @@ chroot_local_user=NO
 seccomp_sandbox=NO
 pasv_enable=YES
 pasv_address=127.0.0.1
-pasv_min_port=$pasv_min
-pasv_max_port=$pasv_max
+pasv_min_port=$4
+pasv_max_port=$5
 ssl_enable=YES
 rsa_cert_file=$2
 rsa_private_key_file=$3
@@ -140,19 +146,51 @@ pam_service_name=vsftpd
 utf8_filesystem=YES
 CONF
 }
-common "$explicit" /etc/ssl/certs/ftp.crt /etc/ssl/private/ftp.key > "$work/setup/explicit.conf"
-{ common "$implicit" /etc/ssl/certs/ftp.crt /etc/ssl/private/ftp.key; echo "implicit_ssl=YES"; } \
-    > "$work/setup/implicit.conf"
-common "$rogue" /etc/ssl/certs/rogue.crt /etc/ssl/private/rogue.key > "$work/setup/rogue.conf"
-chmod -R a+rX "$work/setup"
+# One block of 13 free ports: the three listeners, then ten passive data
+# ports, the same inside the container and out. Every port is checked, all
+# held at once: with several CI runners on one machine a neighbour often sits
+# inside a block.
+#
+# vsftpd refuses a config file that root does not own, and these are
+# mounted from here, so the container installs root-owned copies first.
+configure() {
+    local base
+    base=$(free_block 13)
+    explicit=$base; implicit=$((base + 1)); rogue=$((base + 2))
+    pasv_min=$((base + 3)); pasv_max=$((base + 12))
+    common "$explicit" /etc/ssl/certs/ftp.crt /etc/ssl/private/ftp.key "$pasv_min" "$pasv_max" \
+        > "$work/setup/explicit.conf"
+    { common "$implicit" /etc/ssl/certs/ftp.crt /etc/ssl/private/ftp.key "$pasv_min" "$pasv_max"
+      echo "implicit_ssl=YES"; } > "$work/setup/implicit.conf"
+    common "$rogue" /etc/ssl/certs/rogue.crt /etc/ssl/private/rogue.key "$pasv_min" "$pasv_max" \
+        > "$work/setup/rogue.conf"
+    chmod -R a+rX "$work/setup"
+}
 
-printf '==> vsftpd: explicit %s, implicit %s, untrusted certificate %s\n' "$explicit" "$implicit" "$rogue"
-publish=(-p "127.0.0.1:$explicit:$explicit" -p "127.0.0.1:$implicit:$implicit" -p "127.0.0.1:$rogue:$rogue")
-publish+=(-p "127.0.0.1:$pasv_min-$pasv_max:$pasv_min-$pasv_max")
-# --init: a real init as PID 1 reaps the session processes vsftpd leaves
-# behind. With a vsftpd listener as PID 1 they were reparented to it, and it
-# stopped serving once a session was killed mid-transfer.
-container=$("$ENGINE" run -d --init "${publish[@]}" -v "$work/setup:/setup:ro" "$IMAGE")
+# The check above and the container's bind are not atomic, so a port can be
+# taken in between; docker then refuses with "address already in use". That
+# is retried with fresh ports. Any other failure is not.
+for attempt in 1 2 3 4 5; do
+    configure
+    printf '==> vsftpd: explicit %s, implicit %s, untrusted certificate %s, passive %s-%s\n' \
+        "$explicit" "$implicit" "$rogue" "$pasv_min" "$pasv_max"
+    publish=(-p "127.0.0.1:$explicit:$explicit" -p "127.0.0.1:$implicit:$implicit" -p "127.0.0.1:$rogue:$rogue")
+    publish+=(-p "127.0.0.1:$pasv_min-$pasv_max:$pasv_min-$pasv_max")
+    # --init: a real init as PID 1 reaps the session processes vsftpd leaves
+    # behind. With a vsftpd listener as PID 1 they were reparented to it, and
+    # it stopped serving once a session was killed mid-transfer.
+    if container=$("$ENGINE" run -d --init --name "oxftpd-$$" "${publish[@]}" \
+        -v "$work/setup:/setup:ro" "$IMAGE" 2>"$work/run.err"); then
+        break
+    fi
+    container=""
+    "$ENGINE" rm -f "oxftpd-$$" >/dev/null 2>&1 || true
+    if ! grep -qiE 'address already in use|port is already allocated' "$work/run.err" || [[ $attempt == 5 ]]; then
+        cat "$work/run.err" >&2
+        exit 1
+    fi
+    printf '    a port was taken before the container bound it (attempt %s); choosing others\n' "$attempt"
+done
 
 # A failed `exec 3<>/dev/tcp/...` would end this non-interactive shell, so
 # the banner is read by a one-line probe instead.
