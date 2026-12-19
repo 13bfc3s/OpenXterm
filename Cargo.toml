@@ -42,7 +42,7 @@ arboard = "3"
 # reach its X11 event-loop option, which eframe does not re-export. Choosing
 # X11 on a Wayland desktop is what makes file drag-and-drop work (winit 0.29
 # delivers dropped files on X11 only); see `controllers::display_backend`.
-winit = { version = "0.29", default-features = false, features = ["x11"] }
+winit = { version = "0.30", default-features = false, features = ["x11"] }
 # Both already in the tree through winit/eframe, at these versions. While
 # files are dragged over the window winit reports no pointer position, so the
 # file panes ask the X server where the pointer is, to tell a drop onto a
