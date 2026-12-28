@@ -5,6 +5,7 @@ use super::*;
 /// A terminal and the facts that describe the process rather than the slot
 /// showing it.
 pub(super) struct TerminalEntry {
+    pub recovery: Option<crate::persistent_shell::Session>,
     pub(super) terminal: EmbeddedTerminal,
     /// Runtime protocol identity. Describes the process, not the slot showing
     /// it — which is why it stopped being a vector indexed by pane.
@@ -64,6 +65,7 @@ impl TerminalStore {
                 kind,
                 origin,
                 launch: None,
+                recovery: None,
             },
         );
         id
@@ -122,7 +124,11 @@ impl TerminalStore {
     /// Drop a terminal, killing its child. The only path that ends a process:
     /// every other removal unbinds a slot and leaves the terminal here.
     pub(super) fn remove(&mut self, id: TerminalId) -> Option<EmbeddedTerminal> {
-        self.entries.remove(&id).map(|entry| entry.terminal)
+        let entry = self.entries.remove(&id)?;
+        if let Some(session) = entry.recovery {
+            session.close();
+        }
+        Some(entry.terminal)
     }
 
     pub(super) fn iter(&self) -> impl Iterator<Item = (TerminalId, &EmbeddedTerminal)> {

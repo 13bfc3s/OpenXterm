@@ -135,7 +135,20 @@ impl EmbeddedTerminal {
         let killer = child.clone_killer();
         drop(pair.slave);
 
-        let writer = pair.master.take_writer().map_err(to_io_error)?;
+        // portable-pty's UnixMasterWriter sends newline + EOF on drop.
+        // A multiplexer can forward that to a surviving shell, submitting
+        // unfinished input and logging it out. Close a plain duplicate instead.
+        let writer: Box<dyn Write + Send> = if program == "tmux" {
+            let fd = pair
+                .master
+                .as_raw_fd()
+                .ok_or_else(|| io::Error::other("missing PTY descriptor"))?;
+            // SAFETY: pair.master owns the open descriptor throughout dup.
+            let borrowed = unsafe { std::os::fd::BorrowedFd::borrow_raw(fd) };
+            Box::new(std::fs::File::from(borrowed.try_clone_to_owned()?))
+        } else {
+            pair.master.take_writer().map_err(to_io_error)?
+        };
         let mut reader = pair.master.try_clone_reader().map_err(to_io_error)?;
 
         let buffer = Arc::new(Mutex::new(TerminalBuffer::new(cols, rows)));

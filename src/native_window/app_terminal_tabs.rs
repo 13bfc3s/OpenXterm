@@ -132,6 +132,14 @@ impl NativeWorkstationApp {
     }
 
     pub(super) fn open_local_terminal_with(&mut self, selected: Option<String>) {
+        self.open_recoverable_local(selected, None);
+    }
+
+    pub(super) fn open_recoverable_local(
+        &mut self,
+        selected: Option<String>,
+        recovery_id: Option<u64>,
+    ) {
         let profile = selected
             .as_deref()
             .and_then(|name| self.prefs.profile(name));
@@ -170,7 +178,28 @@ impl NativeWorkstationApp {
         let origin = crate::workspace_state::TabOrigin::Local {
             profile: selected.clone(),
         };
-        self.open_terminal_tab_in(&title, argv, Vec::new(), selected, Some(origin), cwd);
+        let before = self.terminal_tabs.len();
+        let recovery = self.prefs.persistent_local_shells.then(|| {
+            crate::persistent_shell::Session::prepare(recovery_id).and_then(|session| {
+                let launch = session.connect(&argv[0], cwd.as_deref())?;
+                Ok((session, launch))
+            })
+        });
+        let launch = match &recovery {
+            Some(Ok((_, launch))) => launch.clone(),
+            _ => argv,
+        };
+        self.open_terminal_tab_in(&title, launch, Vec::new(), selected, Some(origin), cwd);
+        match recovery {
+            Some(Ok((mut session, _))) if self.terminal_tabs.len() > before => {
+                if let Some(entry) = self.terminal_tabs[before].active_terminal().and_then(|id| self.terminals.entries.get_mut(&id)) {
+                    session.start();
+                    entry.recovery = Some(session);
+                }
+            }
+            Some(Err(error)) => self.notices.warn(format!("Local persistence unavailable ({error}). Install tmux and check config directory access.")),
+            _ => {}
+        }
     }
 
     /// Send a named snippet to the focused pane of `tab_index` as a

@@ -7,12 +7,20 @@ impl NativeWorkstationApp {
         &mut self,
         origin: crate::workspace_state::TabOrigin,
     ) -> Option<TerminalTab> {
+        self.restore_with_recovery(origin, None)
+    }
+
+    fn restore_with_recovery(
+        &mut self,
+        origin: crate::workspace_state::TabOrigin,
+        recovery_id: Option<u64>,
+    ) -> Option<TerminalTab> {
         use crate::workspace_state::TabOrigin;
 
         let before = self.terminal_tabs.len();
         self.notices.acknowledge_all();
         match origin {
-            TabOrigin::Local { profile } => self.open_local_terminal_with(profile),
+            TabOrigin::Local { profile } => self.open_recoverable_local(profile, recovery_id),
             TabOrigin::Session { name } => self.open_session_terminal(&name),
             TabOrigin::Sftp { name } => self.open_sftp_terminal(&name),
         }
@@ -48,7 +56,7 @@ impl NativeWorkstationApp {
         let mut reopened: std::collections::BTreeMap<u64, TerminalId> =
             std::collections::BTreeMap::new();
         for saved in plan.terminals {
-            if let Some(tab) = self.restore_workspace_origin(saved.origin) {
+            if let Some(tab) = self.restore_with_recovery(saved.origin, saved.recovery_id) {
                 if let Some(id) = tab.active_terminal() {
                     reopened.insert(saved.id, id);
                 }
@@ -149,6 +157,12 @@ impl NativeWorkstationApp {
                 }
                 if let Some(origin) = self.terminals.origin(id) {
                     terminals.push(WorkspaceTerminal {
+                        recovery_id: self
+                            .terminals
+                            .entries
+                            .get(&id)
+                            .and_then(|e| e.recovery.as_ref())
+                            .map(|s| s.id),
                         id: id.get(),
                         origin: origin.clone(),
                     });

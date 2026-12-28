@@ -4,6 +4,28 @@
 
 OpenXterm is an ambitious native Linux application intended to bring the best of the integrated remote-access workstation to Linux users: terminal multiplexing, remote access, file transfer, X11/Wayland integration, network tools, and session management in one fast, secure, polished, open-source package.
 
+## Persistent local shells (Linux, optional)
+
+Install tmux (on Ubuntu, `sudo apt install tmux`) and enable **Persistent local shells**
+in Settings before opening local shell tabs. After restarting OpenXterm, choose
+**Recover previous sessions** on Home before opening other tabs.
+
+- If the dedicated tmux server survives, OpenXterm reattaches to the running shell.
+  Use `tmux -L openxterm ls` to list sessions if the layout was lost.
+- After a reboot or server loss, a fresh shell opens in the last saved directory
+  when available, with recent plain text above the prompt. Running jobs, shell
+  variables and full-screen application state cannot be restored from disk.
+- While OpenXterm is open, it checks each persistent shell every five seconds.
+  It saves the visible pane and up to 1,000 history lines (256 KiB of text)
+  in private, **unencrypted** files under `recovery/` in the config directory.
+  Output may include secrets. Changes since the last successful write can be lost.
+- Close individual tabs to end their sessions and remove their snapshots.
+  Quitting the app leaves the sessions running. Disabling the setting affects
+  future launches and does not delete old snapshots or stop existing shells.
+- This feature applies to local shell tabs. Saved SSH and SFTP connections
+  continue to use the existing reconnect behavior. tmux uses its default
+  Ctrl+B prefix and a separate server with no user configuration.
+
 ## Vision
 
 Create a Linux-native, open-source integrated remote-access workstation - drawing on what SecureCRT, Termius, Tabby, Remmina, Tilix and Konsole each do well - that is:

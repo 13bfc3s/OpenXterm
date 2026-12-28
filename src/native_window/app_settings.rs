@@ -1524,6 +1524,10 @@ impl NativeWorkstationApp {
             .num_columns(2)
             .spacing([12.0, 6.0])
             .show(ui, |ui| {
+                ui.label("Persistent local shells");
+                dirty |= ui.checkbox(&mut self.prefs.persistent_local_shells, "Keep new shells running after exit (requires tmux)")
+                    .on_hover_text("Recover previous sessions reattaches live shells. Saves recent output and working directories in plaintext every 5 seconds, including potentially sensitive text. Close individual tabs to end them.").changed();
+                ui.end_row();
                 ui.label("Scrollback");
                 ui.horizontal(|ui| {
                     let response = ui.add(

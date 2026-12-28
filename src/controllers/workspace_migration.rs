@@ -65,6 +65,7 @@ fn promote_tabs(tabs: &[TabOrigin]) -> RestorePlan {
     for (index, origin) in tabs.iter().enumerate() {
         let id = index as u64;
         plan.terminals.push(WorkspaceTerminal {
+            recovery_id: None,
             id,
             origin: origin.clone(),
         });
@@ -92,6 +93,7 @@ fn promote_layouts(state: &WorkspaceState) -> RestorePlan {
         let first = next_id;
         for origin in &layout.panes {
             plan.terminals.push(WorkspaceTerminal {
+                recovery_id: None,
                 id: next_id,
                 origin: origin.clone(),
             });
