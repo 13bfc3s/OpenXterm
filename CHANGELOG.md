@@ -8,6 +8,31 @@ for the GitHub release, and refuses to publish if the section is missing.
 
 ## Unreleased
 
+## 0.4.0
+
+### Persistent local shells
+
+Enable **Persistent local shells** in Settings before opening new shells.
+OpenXterm now keeps local shells running in its own Rust background processes.
+No external multiplexer is required.
+
+- Reopen a local-only workspace automatically after quitting or a GUI crash,
+  including split layouts. For mixed workspaces, choose **Recover previous
+  sessions** on Home. SSH and SFTP connections still require reconnection.
+- After a reboot, start a fresh shell in the last saved directory with recent
+  output above the prompt. Running processes and variables do not survive a reboot.
+- Close individual terminals to end persistent sessions. Quitting leaves them
+  running. Checkpoints are saved every five seconds and on disconnect.
+
+**Privacy:** This feature is off by default. Checkpoints can contain sensitive
+terminal output and are stored unencrypted in the private recovery directory.
+
+### Known issue
+
+The dependency audit reports [RUSTSEC-2026-0724](https://rustsec.org/advisories/RUSTSEC-2026-0724.html)
+in two existing zbus dependencies. A malformed message can interrupt D-Bus
+communication. This release does not address that advisory.
+
 ## 0.3.3
 
 - **Right-click a saved session to connect in a split, or rename it.** "Connect in split" opens the session in a new pane beside the terminal you are in, and focuses it. In a split, it adds a pane. "Rename" opens the inline name editor, as F2 does. Right-clicking a tab now has a Split submenu (Vertical, Horizontal, Grid) that reshapes that tab, even when it is not the selected one.
