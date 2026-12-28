@@ -47,6 +47,7 @@ fn a_saved_grid_with_a_blank_pane_comes_back_as_it_was() {
     let saved = WorkspaceState {
         terminals: (0..3)
             .map(|id| WorkspaceTerminal {
+                recovery_id: None,
                 id,
                 origin: TabOrigin::Local { profile: None },
             })
@@ -120,17 +121,20 @@ fn a_session_that_cannot_reopen_leaves_a_blank_where_it_was() {
     let saved = WorkspaceState {
         terminals: vec![
             WorkspaceTerminal {
+                recovery_id: None,
                 id: 0,
                 origin: TabOrigin::Local { profile: None },
             },
             // No such saved session, so nothing reopens for it.
             WorkspaceTerminal {
+                recovery_id: None,
                 id: 1,
                 origin: TabOrigin::Session {
                     name: "deleted-long-ago".to_string(),
                 },
             },
             WorkspaceTerminal {
+                recovery_id: None,
                 id: 2,
                 origin: TabOrigin::Local { profile: None },
             },

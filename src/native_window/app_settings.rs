@@ -1524,6 +1524,10 @@ impl NativeWorkstationApp {
             .num_columns(2)
             .spacing([12.0, 6.0])
             .show(ui, |ui| {
+                ui.label("Persistent local shells");
+                dirty |= ui.checkbox(&mut self.prefs.persistent_local_shells, "Keep new local shells running after exit")
+                    .on_hover_text("Local-only workspaces reopen automatically. For mixed workspaces choose Recover previous sessions. Recent output and folders are saved unencrypted every 5 seconds, even while detached. Close individual tabs to stop them.").changed();
+                ui.end_row();
                 ui.label("Scrollback");
                 ui.horizontal(|ui| {
                     let response = ui.add(

@@ -78,6 +78,11 @@ pub fn run_native_workstation() -> Result<(), eframe::Error> {
             cc.egui_ctx
                 .options_mut(|options| options.zoom_with_keyboard = false);
             let mut app = NativeWorkstationApp::default();
+            if app.prefs.persistent_local_shells
+                && app.persistence.terminal_workspace.only_persistent_locals()
+            {
+                app.restore_workspace();
+            }
             app.render.desktop_reduces_motion = read_desktop_reduces_motion();
             // Install the saved terminal font before the first paint so a
             // custom family does not flash the default for a frame.

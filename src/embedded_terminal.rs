@@ -35,13 +35,37 @@ fn wake_output() {
     }
 }
 
+enum Transport {
+    Direct {
+        writer: Box<dyn Write + Send>,
+        master: Box<dyn MasterPty + Send>,
+        child: Box<dyn portable_pty::Child + Send + Sync>,
+        killer: Box<dyn ChildKiller + Send + Sync>,
+    },
+    Persistent {
+        client: crate::persistent_shell::Client,
+        ended: Arc<std::sync::atomic::AtomicBool>,
+    },
+}
+impl Write for Transport {
+    fn write(&mut self, data: &[u8]) -> io::Result<usize> {
+        match self {
+            Self::Direct { writer, .. } => writer.write(data),
+            Self::Persistent { client, .. } => client.write(data),
+        }
+    }
+    fn flush(&mut self) -> io::Result<()> {
+        match self {
+            Self::Direct { writer, .. } => writer.flush(),
+            Self::Persistent { client, .. } => client.flush(),
+        }
+    }
+}
+
 pub struct EmbeddedTerminal {
     title: String,
     buffer: Arc<Mutex<TerminalBuffer>>,
-    writer: Box<dyn Write + Send>,
-    master: Box<dyn MasterPty + Send>,
-    child: Box<dyn portable_pty::Child + Send + Sync>,
-    killer: Box<dyn ChildKiller + Send + Sync>,
+    writer: Transport,
     exit_reported: bool,
     /// The child's exit code, once it has ended.
     exit_code: Option<u32>,
@@ -57,6 +81,84 @@ pub struct EmbeddedTerminal {
 }
 
 impl EmbeddedTerminal {
+    pub fn persistent(
+        title: &str,
+        shell: &str,
+        cwd: Option<&std::path::Path>,
+        saved: Option<u64>,
+    ) -> io::Result<Self> {
+        let client = crate::persistent_shell::Client::connect(saved, shell, cwd)?;
+        let mut reader = client.socket.try_clone()?;
+        reader.set_read_timeout(Some(std::time::Duration::from_secs(2)))?;
+        let mut hello = [0; 12];
+        reader.read_exact(&mut hello)?;
+
+        if &hello[..4] != b"OX01" {
+            return Err(io::Error::other("unsupported session protocol"));
+        }
+        let cols = u16::from_be_bytes([hello[4], hello[5]]) as usize;
+        let rows = u16::from_be_bytes([hello[6], hello[7]]) as usize;
+        let len = u32::from_be_bytes([hello[8], hello[9], hello[10], hello[11]]) as usize;
+        if !(1..=512).contains(&cols) || !(1..=256).contains(&rows) || len > 4 * 1024 * 1024 {
+            return Err(io::Error::other(
+                "invalid session dimensions or initial screen",
+            ));
+        }
+        // Restore at the daemon's size before the first GUI resize can reflow it.
+        let mut initial = vec![0; len];
+        reader.read_exact(&mut initial)?;
+        reader.set_read_timeout(None)?;
+        let mut terminal = TerminalBuffer::new(cols, rows);
+        terminal.feed(&initial);
+        let buffer = Arc::new(Mutex::new(terminal));
+        let output_bytes = Arc::new(std::sync::atomic::AtomicU64::new(0));
+        let ended = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let writer = Transport::Persistent {
+            client,
+            ended: ended.clone(),
+        };
+        let screen = buffer.clone();
+        let counter = output_bytes.clone();
+        std::thread::spawn(move || {
+            let mut chunk = [0; 8192];
+            while let Ok(n) = reader.read(&mut chunk) {
+                if n == 0 {
+                    break;
+                }
+                if let Ok(mut b) = screen.lock() {
+                    b.feed(&chunk[..n]);
+                }
+                counter.fetch_add(n as u64, std::sync::atomic::Ordering::Relaxed);
+                wake_output();
+            }
+            ended.store(true, std::sync::atomic::Ordering::Release);
+            wake_output();
+        });
+        Ok(Self {
+            title: title.into(),
+            buffer,
+            writer,
+            exit_reported: false,
+            exit_code: None,
+            program: shell.into(),
+            output_bytes,
+            resize_settle: Default::default(),
+        })
+    }
+
+    pub fn recovery_id(&self) -> Option<u64> {
+        match &self.writer {
+            Transport::Persistent { client, .. } => Some(client.id),
+            _ => None,
+        }
+    }
+
+    pub fn end_persistent_session(&mut self) {
+        if let Transport::Persistent { client, .. } = &mut self.writer {
+            client.close();
+        }
+    }
+
     /// Spawn `argv` (program plus arguments) on a new PTY of the given size.
     pub fn spawn(
         title: impl Into<String>,
@@ -214,10 +316,12 @@ impl EmbeddedTerminal {
         Ok(Self {
             title: title.into(),
             buffer,
-            writer,
-            master: pair.master,
-            child,
-            killer,
+            writer: Transport::Direct {
+                writer,
+                master: pair.master,
+                child,
+                killer,
+            },
             exit_reported: false,
             exit_code: None,
             program: program.clone(),
@@ -444,6 +548,9 @@ impl EmbeddedTerminal {
     /// Drop the pane's scrollback, keeping the live screen. Returns the
     /// number of lines discarded.
     pub fn clear_scrollback(&mut self) -> usize {
+        if let Transport::Persistent { client, .. } = &mut self.writer {
+            client.clear();
+        }
         self.buffer
             .lock()
             .map(|mut buffer| buffer.screen_mut().clear_scrollback())
@@ -477,7 +584,14 @@ impl EmbeddedTerminal {
             }
             buffer.screen_mut().resize(cols, rows);
         }
-        let _ = self.master.resize(PtySize {
+        let master = match &mut self.writer {
+            Transport::Direct { master, .. } => master,
+            Transport::Persistent { client, .. } => {
+                let _ = client.resize(cols as u16, rows as u16);
+                return;
+            }
+        };
+        let _ = master.resize(PtySize {
             rows: rows as u16,
             cols: cols as u16,
             pixel_width: 0,
@@ -494,7 +608,13 @@ impl EmbeddedTerminal {
 
     /// Whether the child process is still running.
     pub fn is_running(&mut self) -> bool {
-        match self.child.try_wait() {
+        let child = match &mut self.writer {
+            Transport::Direct { child, .. } => child,
+            Transport::Persistent { ended, .. } => {
+                return !ended.load(std::sync::atomic::Ordering::Acquire)
+            }
+        };
+        match child.try_wait() {
             Ok(None) => true,
             Ok(Some(status)) => {
                 self.exit_code = Some(status.exit_code());
@@ -540,7 +660,9 @@ impl EmbeddedTerminal {
 
 impl Drop for EmbeddedTerminal {
     fn drop(&mut self) {
-        let _ = self.killer.kill();
+        if let Transport::Direct { killer, .. } = &mut self.writer {
+            let _ = killer.kill();
+        }
     }
 }
 

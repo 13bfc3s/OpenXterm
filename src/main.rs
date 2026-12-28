@@ -17,6 +17,18 @@ fn main() {
         Some("--version") | Some("-V") => print_version(),
         Some("--help") | Some("-h") => print_help(),
         Some("--cli") => print_cli_status(),
+        Some("--daemon") => {
+            let Some(id) = args.next().and_then(|s| s.parse().ok()) else {
+                std::process::exit(2)
+            };
+            let Some(shell) = args.next() else {
+                std::process::exit(2)
+            };
+            if let Err(e) = openxterm::persistent_shell::serve(id, shell) {
+                eprintln!("{e}");
+                std::process::exit(1);
+            }
+        }
         Some("--gui-plan") => print_gui_plan(),
         Some("--check-update") => std::process::exit(run_update(false)),
         Some("--update") => std::process::exit(run_update(true)),

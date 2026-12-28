@@ -103,6 +103,17 @@ impl TerminalWorkspaceController {
         restore_plan(&std::mem::take(&mut self.saved))
     }
 
+    /// Starting a remote connection always requires an explicit action.
+    pub fn only_persistent_locals(&self) -> bool {
+        !self.saved.views.is_empty()
+            && !self.saved.terminals.is_empty()
+            && self
+                .saved
+                .terminals
+                .iter()
+                .all(|t| t.recovery_id.is_some() && matches!(t.origin, TabOrigin::Local { .. }))
+    }
+
     pub fn has_restore_offer(&self) -> bool {
         !self.saved.is_empty()
     }

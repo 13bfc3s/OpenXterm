@@ -164,3 +164,17 @@ fn tab_origins_serialize_with_stable_tags() {
         }
     );
 }
+
+#[test]
+fn local_recovery_id_round_trips_without_changing_legacy_origins() {
+    use openxterm::workspace_state::WorkspaceTerminal;
+    let mut terminal: WorkspaceTerminal =
+        serde_json::from_str(r#"{"id":1,"kind":"local","profile":null}"#).unwrap();
+    assert_eq!(terminal.recovery_id, None);
+    terminal.recovery_id = Some(u64::MAX);
+    let encoded = serde_json::to_string(&terminal).unwrap();
+    assert_eq!(
+        serde_json::from_str::<WorkspaceTerminal>(&encoded).unwrap(),
+        terminal
+    );
+}

@@ -26,6 +26,35 @@ OpenXterm is under active development with a working native workstation window (
 
 See the [changelog](CHANGELOG.md) for detail. The roadmap below still describes where the project is heading.
 
+## Persistent local shells
+
+In Settings, enable **Persistent local shells** before opening new local shell
+tabs. The same OpenXterm binary runs a small Rust process for each shell.
+There is no additional package or service to install.
+
+- Quit the application to leave shells running. Close an individual terminal
+  to end its session. Moving a terminal between split panes keeps its identity.
+- A workspace containing only persistent local shells reopens automatically.
+  For a mixed workspace, choose **Recover previous sessions** on Home before
+  opening new tabs. Saved SSH and SFTP connections still require reconnection.
+- After a GUI crash, the next window can attach to the same running shell.
+  A new attachment replaces the previous client. A logout, reboot, power loss
+  or desktop session manager can stop the background process.
+- When the process is gone, OpenXterm starts a fresh shell in the last saved
+  directory if it exists. A marker separates recovered plain text from the new
+  prompt. Running jobs, variables, input editing state, colours and interactive
+  application state cannot be reconstructed from disk. No commands are replayed.
+
+**Privacy.** This feature is off by default. It saves recent output and the
+working directory unencrypted under `recovery/` in the OpenXterm config
+directory. Files are private to your user and may include sensitive output.
+Each session checks for changes every five seconds, even while detached, and
+on disconnect. It retains up to 1,000 history lines plus the screen, limited
+to approximately 256 KiB of text. Changes since the last successful checkpoint
+or layout autosave can be lost. Close persistent terminals before disabling
+the setting. Changing the setting alone leaves existing processes and files
+in place.
+
 ## Documentation
 
 - **[User guide](docs/user/README.md)**: install, first session, files, tunnels, security model, troubleshooting, known limitations, supported platforms.

@@ -61,6 +61,20 @@ impl NativeWorkstationApp {
         origin: Option<crate::workspace_state::TabOrigin>,
         cwd: Option<String>,
     ) {
+        self.launch_terminal(title, argv, envs, profile, origin, cwd, None);
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn launch_terminal(
+        &mut self,
+        title: &str,
+        argv: Vec<String>,
+        envs: Vec<(String, String)>,
+        profile: Option<String>,
+        origin: Option<crate::workspace_state::TabOrigin>,
+        cwd: Option<String>,
+        recovery_id: Option<u64>,
+    ) {
         let history = self.history_config_for_origin(origin.as_ref());
         let cwd_path = cwd.as_deref().map(std::path::Path::new);
         // The saved profile's kind, so the tab shows its own protocol's icon.
@@ -71,7 +85,17 @@ impl NativeWorkstationApp {
             }
             _ => None,
         };
-        match EmbeddedTerminal::spawn_in(title, &argv, &envs, 80, 24, history, cwd_path) {
+        let persistent = self.prefs.persistent_local_shells
+            && matches!(
+                &origin,
+                Some(crate::workspace_state::TabOrigin::Local { .. })
+            );
+        let result = if persistent {
+            EmbeddedTerminal::persistent(title, &argv[0], cwd_path, recovery_id)
+        } else {
+            EmbeddedTerminal::spawn_in(title, &argv, &envs, 80, 24, history, cwd_path)
+        };
+        match result {
             Ok(mut terminal) => {
                 terminal.set_scrollback_limit(self.prefs.scrollback_limit);
                 let kind = tab_kind_from_origin(origin.as_ref(), session_kind);
@@ -109,6 +133,9 @@ impl NativeWorkstationApp {
                 self.active_tab = TabView::Terminal(self.terminal_tabs.len() - 1);
                 self.notices.acknowledge_all();
             }
+            Err(error) if persistent => self
+                .notices
+                .error(format!("Could not open persistent shell: {error}")),
             Err(error) => {
                 let plan = TerminalEmulator::detect().plan_for(&argv);
                 match plan.spawn() {
@@ -132,6 +159,13 @@ impl NativeWorkstationApp {
     }
 
     pub(super) fn open_local_terminal_with(&mut self, selected: Option<String>) {
+        self.open_recoverable_local(selected, None);
+    }
+    pub(super) fn open_recoverable_local(
+        &mut self,
+        selected: Option<String>,
+        recovery_id: Option<u64>,
+    ) {
         let profile = selected
             .as_deref()
             .and_then(|name| self.prefs.profile(name));
@@ -170,7 +204,15 @@ impl NativeWorkstationApp {
         let origin = crate::workspace_state::TabOrigin::Local {
             profile: selected.clone(),
         };
-        self.open_terminal_tab_in(&title, argv, Vec::new(), selected, Some(origin), cwd);
+        self.launch_terminal(
+            &title,
+            argv,
+            Vec::new(),
+            selected,
+            Some(origin),
+            cwd,
+            recovery_id,
+        );
     }
 
     /// Send a named snippet to the focused pane of `tab_index` as a

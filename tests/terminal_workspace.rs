@@ -132,3 +132,29 @@ fn f10_is_left_to_the_terminal_program_while_it_has_the_keys() {
     assert!(!f10_opens_menu_bar(true));
     assert!(f10_opens_menu_bar(false));
 }
+
+#[test]
+fn automatic_restore_requires_every_terminal_to_be_a_persistent_local() {
+    use openxterm::workspace_state::WorkspaceTerminal;
+    let mut state = WorkspaceState::default();
+    let eligible =
+        |s: &WorkspaceState| TerminalWorkspaceController::new(s.clone()).only_persistent_locals();
+    assert!(!eligible(&state));
+    state.views.push(WorkspaceTab::Terminal { terminal: 1 });
+    state.terminals.push(WorkspaceTerminal {
+        id: 1,
+        origin: TabOrigin::Local { profile: None },
+        recovery_id: None,
+    });
+    assert!(!eligible(&state));
+    state.terminals[0].recovery_id = Some(42);
+    assert!(eligible(&state));
+    state.terminals.push(WorkspaceTerminal {
+        id: 2,
+        origin: TabOrigin::Session {
+            name: "remote".into(),
+        },
+        recovery_id: Some(7),
+    });
+    assert!(!eligible(&state));
+}

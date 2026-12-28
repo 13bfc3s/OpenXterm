@@ -88,6 +88,8 @@ impl WorkspaceTabLayout {
 /// one file.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WorkspaceTerminal {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub recovery_id: Option<u64>,
     pub id: u64,
     #[serde(flatten)]
     pub origin: TabOrigin,

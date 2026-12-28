@@ -21,6 +21,7 @@ pub mod mobaxterm_export;
 pub mod mobaxterm_import;
 pub mod native_window;
 pub mod notices;
+pub mod persistent_shell;
 pub mod quit_signals;
 pub mod remote_files;
 pub mod secure_storage;

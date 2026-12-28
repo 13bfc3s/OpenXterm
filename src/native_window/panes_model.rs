@@ -122,7 +122,9 @@ impl TerminalStore {
     /// Drop a terminal, killing its child. The only path that ends a process:
     /// every other removal unbinds a slot and leaves the terminal here.
     pub(super) fn remove(&mut self, id: TerminalId) -> Option<EmbeddedTerminal> {
-        self.entries.remove(&id).map(|entry| entry.terminal)
+        let mut entry = self.entries.remove(&id)?;
+        entry.terminal.end_persistent_session();
+        Some(entry.terminal)
     }
 
     pub(super) fn iter(&self) -> impl Iterator<Item = (TerminalId, &EmbeddedTerminal)> {

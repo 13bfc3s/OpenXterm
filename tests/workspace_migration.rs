@@ -140,6 +140,7 @@ fn the_newest_generation_wins_when_a_file_carries_several() {
             split_direction: WorkspaceSplitOrientation::Columns,
         }],
         terminals: vec![WorkspaceTerminal {
+            recovery_id: None,
             id: 41,
             origin: session("current"),
         }],
@@ -219,14 +220,17 @@ fn a_grid_with_three_bound_panes_and_one_blank_survives_the_round_trip() {
     let saved = WorkspaceState {
         terminals: vec![
             WorkspaceTerminal {
+                recovery_id: None,
                 id: 0,
                 origin: session("a"),
             },
             WorkspaceTerminal {
+                recovery_id: None,
                 id: 1,
                 origin: local(),
             },
             WorkspaceTerminal {
+                recovery_id: None,
                 id: 2,
                 origin: session("b"),
             },
@@ -297,6 +301,7 @@ fn a_pre_migration_file_on_disk_still_restores() {
 fn an_exclusion_survives_the_round_trip() {
     let saved = WorkspaceState {
         terminals: vec![WorkspaceTerminal {
+            recovery_id: None,
             id: 7,
             origin: local(),
         }],
