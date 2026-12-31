@@ -1151,6 +1151,72 @@ fn switching_back_to_the_legacy_look_leaves_nothing_of_the_modern_one() {
     }
 }
 
+/// The modern look paints rows and shows icons where the Legacy Look had
+/// words. A screen reader gets nothing from either unless it is told a name.
+#[test]
+fn every_control_of_the_modern_look_has_a_name_in_words() {
+    let (mut app, ctx) = app_in_look(false);
+    let dir = std::env::temp_dir()
+        .join("openxterm-tests")
+        .join(format!("{}-names", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let mut store = SessionStore::open(dir.join("sessions.json")).expect("open temp store");
+    for (name, favorite) in [("web-01", true), ("nas", false)] {
+        store
+            .add(SessionProfile {
+                name: name.to_string(),
+                kind: SessionKind::Local,
+                folder: Some("Production".to_string()),
+                favorite,
+                ..Default::default()
+            })
+            .expect("add session");
+    }
+    app.model = NativeWorkstationModel::with_store(store);
+    app.terminal_tabs
+        .push(TerminalTab::new_split(SplitOrientation::Columns, 2));
+    ctx.enable_accesskit();
+
+    let mut names = Vec::new();
+    for tab in [TabView::Home, TabView::Terminal(0)] {
+        app.active_tab = tab;
+        // Twice: some parts are placed from what the last frame measured.
+        for _ in 0..2 {
+            let input = eframe::egui::RawInput {
+                screen_rect: Some(eframe::egui::Rect::from_min_size(
+                    eframe::egui::Pos2::ZERO,
+                    eframe::egui::vec2(1100.0, 720.0),
+                )),
+                ..Default::default()
+            };
+            let output = ctx.run(input, |ctx| {
+                app.draw_toolbar(ctx, false, 24.0);
+                eframe::egui::SidePanel::left("sessions")
+                    .show(ctx, |ui| app.show_sessions_sidebar(ui));
+                app.show_central_panel(ctx, false, &[TabIndicator::Running]);
+            });
+            let tree = output.platform_output.accesskit_update.expect("a tree");
+            for (_, node) in &tree.nodes {
+                if matches!(
+                    node.role(),
+                    eframe::egui::accesskit::Role::Button | eframe::egui::accesskit::Role::CheckBox
+                ) {
+                    names.push(node.label().unwrap_or_default().to_string());
+                }
+            }
+        }
+    }
+    for name in &names {
+        assert!(
+            name.chars().any(char::is_alphanumeric),
+            "a control is only called {name:?}, among {names:?}"
+        );
+    }
+    for expected in ["web-01, favorite", "nas", "Add a pane", "Remove a pane"] {
+        assert!(names.iter().any(|name| name == expected), "{names:?}");
+    }
+}
+
 /// The modern checkbox changes the style for itself alone, and still works.
 #[test]
 fn a_modern_checkbox_leaves_the_style_as_it_found_it() {

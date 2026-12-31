@@ -231,7 +231,7 @@ impl NativeWorkstationApp {
                     // that tab.
                     if let Some(current) = active_split_orientation {
                         let grown = pane_count_after_add(current, active_pane_count);
-                        if ui
+                        let add = ui
                             .add_enabled(
                                 can_add_pane_in(current, active_pane_count),
                                 egui::Button::new(pane_count_face(ctx, "+")),
@@ -239,13 +239,13 @@ impl NativeWorkstationApp {
                             .on_hover_text(format!(
                                 "{active_pane_count} panes — click for {grown}, up to \
                                  {MAX_SPLIT_PANES}"
-                            ))
-                            .clicked()
-                        {
+                            ));
+                        accessible_name(&add, "Add a pane");
+                        if add.clicked() {
                             add_pane = true;
                         }
                         let shrunk = pane_count_after_remove(current, active_pane_count);
-                        if ui
+                        let remove = ui
                             .add_enabled(
                                 can_remove_pane_in(current, active_pane_count),
                                 egui::Button::new(pane_count_face(ctx, "\u{2212}")),
@@ -253,9 +253,9 @@ impl NativeWorkstationApp {
                             .on_hover_text(format!(
                                 "{active_pane_count} panes — click for {shrunk}; whatever the \
                                  dropped panes show goes back to being a tab"
-                            ))
-                            .clicked()
-                        {
+                            ));
+                        accessible_name(&remove, "Remove a pane");
+                        if remove.clicked() {
                             remove_pane = true;
                         }
                         // Broadcast sits with Split because the two are used
@@ -270,7 +270,7 @@ impl NativeWorkstationApp {
                         // does not.
                         ui.add_space(4.0);
                         let mut broadcast_on = active_broadcast;
-                        if checkbox(
+                        let broadcast = checkbox(
                             ui,
                             &mut broadcast_on,
                             // Its name goes with the other labels when the
@@ -286,9 +286,16 @@ impl NativeWorkstationApp {
                                 ),
                             ),
                         )
-                        .on_hover_text("Send typed input to every bound pane of this split")
-                        .changed()
-                        {
+                        .on_hover_text("Send typed input to every bound pane of this split");
+                        broadcast.widget_info(|| {
+                            egui::WidgetInfo::selected(
+                                egui::WidgetType::Checkbox,
+                                true,
+                                broadcast_on,
+                                "Enable Broadcast",
+                            )
+                        });
+                        if broadcast.changed() {
                             toggle_broadcast = true;
                         }
                         if active_broadcast {

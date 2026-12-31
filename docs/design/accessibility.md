@@ -41,6 +41,13 @@ egui visuals:
   accent cannot be both a 3:1 ring and 4.5:1 text on its own fill, selected
   text takes the theme's text color and the accent stays in the fill.
 
+The modern look works its surfaces out from the scheme, and holds the same
+table on them with `controllers::look::readable`: text, weak text, links and
+messages at 4.5:1 on every surface they are drawn on. A tab tinted with its
+session's color uses less of it where the title would fall short, and the
+active pane's border is kept 3:1 against the terminal it frames.
+`tests/look.rs` measures all of it for every built-in theme.
+
 Terminal themes imported from a published collection keep their published
 colors, except a foreground that falls short of 4.5:1 on its background, which
 is moved the least distance to it. ANSI slots are left as published: "black"
@@ -62,7 +69,9 @@ from `controllers::status_cues`: a tab's dot is ● running, ⋯ new output or
 
 An icon-only button exposes a name through `native_window::accessible_name`;
 without one, a screen reader reads the icon's private-use codepoint, which is
-nothing. The Remote files toolbar is drawn from one table
+nothing. The same goes for a row that is painted rather than built from labels,
+as the modern look's are; `every_control_of_the_modern_look_has_a_name_in_words`
+reads the names of the main window back. The Remote files toolbar is drawn from one table
 (`remote_files_toolbar::ToolbarButton`) holding each button's icon, name and
 key, so the tooltip and the announced name cannot disagree.
 

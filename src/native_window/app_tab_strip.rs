@@ -29,8 +29,10 @@ pub(super) struct TabStripActions {
     pub(super) quit_requested: bool,
 }
 
-/// [`tab_strip_label`] as the modern look sets it: a smaller status dot, and
-/// a quieter title on a tab that is not the open one. `session` is the color
+/// [`tab_strip_label`] as the modern look sets it: a smaller dot on a tab that
+/// is only running, and a quieter title on one that is not open. The marks for
+/// new output and for an ended program keep their size: they are told apart by
+/// shape (see `controllers::status_cues`). `session` is the color
 /// the tab is tinted with, which its marks have to be seen on.
 fn modern_tab_label(
     skin: &Skin,
@@ -44,8 +46,11 @@ fn modern_tab_label(
             mark.format.valign = eframe::egui::Align::Center;
             mark.format.color = mark_on(fill, mark.format.color);
         }
+        let running = tab_indicator_cue(TabIndicator::Running).glyph;
         if let Some(status) = marks.first_mut() {
-            status.format.font_id.size = 9.0;
+            if label.text.starts_with(running) {
+                status.format.font_id.size = 9.0;
+            }
         }
         if !selected {
             title.format.color = skin.weak;

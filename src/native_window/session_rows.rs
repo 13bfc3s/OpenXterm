@@ -166,6 +166,15 @@ pub(super) fn show_members(
 
         let rect = render_row(ui);
         let response = ui.interact(rect, drag_id, egui::Sense::click_and_drag());
+        if modern.is_some() {
+            // The Legacy Look's row holds a label, which names itself. This
+            // one is painted, its star too.
+            let (kind, enabled) = (egui::WidgetType::Button, ui.is_enabled());
+            response.widget_info(|| {
+                let favorite = if *favorite { ", favorite" } else { "" };
+                egui::WidgetInfo::selected(kind, enabled, is_selected, format!("{name}{favorite}"))
+            });
+        }
         // The keyboard's row: a second, outer ring while the list
         // has the keys, so it reads as focused, not just selected.
         if keyboard_owned && is_selected {
