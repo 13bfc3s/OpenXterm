@@ -33,7 +33,11 @@ fn main() {
             let Some(shell) = args.next() else {
                 std::process::exit(2)
             };
-            if let Err(e) = openxterm::persistent_shell::serve(id, shell) {
+            // Not from `args`: a folder's name need not be valid text.
+            let Some(folder) = std::env::args_os().nth(4) else {
+                std::process::exit(2)
+            };
+            if let Err(e) = openxterm::persistent_shell::serve(id, shell, folder.as_ref()) {
                 eprintln!("{e}");
                 std::process::exit(1);
             }

@@ -8,6 +8,14 @@ for the GitHub release, and refuses to publish if the section is missing.
 
 ## Unreleased
 
+### Fixed
+
+- A persistent local shell no longer hands OpenXterm's settings folder
+  (`OPENXTERM_CONFIG_DIR`) to the programs run in it. Another copy of OpenXterm
+  started there, a test build for example, used your real settings even when it
+  was given a folder of its own. Shells that are already running keep the
+  variable until you close them, or run `unset OPENXTERM_CONFIG_DIR` in them.
+
 ## 0.7.0
 
 ### A new look

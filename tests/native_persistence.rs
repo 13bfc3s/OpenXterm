@@ -1,18 +1,22 @@
 //! Exercise the actual daemon binary, PTY and socket without a display server.
-use openxterm::embedded_terminal::EmbeddedTerminal;
+use openxterm::{embedded_terminal::EmbeddedTerminal, persistent_shell::daemon_command};
 use std::{
     fs,
+    io::Write,
+    os::unix::net::UnixStream,
     path::Path,
     process::{Child, Command},
     thread,
     time::Duration,
 };
 
+fn owner_of(id: u64, folder: &Path) -> Command {
+    let binary = Path::new(env!("CARGO_BIN_EXE_openxterm"));
+    daemon_command(binary, id, "/bin/sh", folder)
+}
+
 fn start(path: &Path) -> Child {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_openxterm"))
-        .args(["--daemon", "42", "/bin/sh"])
-        .spawn()
-        .unwrap();
+    let mut child = owner_of(42, path.parent().unwrap()).spawn().unwrap();
     for _ in 0..200 {
         if path.exists() {
             return child;
@@ -35,7 +39,7 @@ fn wait(t: &mut EmbeddedTerminal, s: &str) {
 fn native_reattach_then_recover_after_daemon_loss() {
     use std::os::unix::fs::PermissionsExt;
     let root = std::env::temp_dir().join(format!("ox-native-{}", std::process::id()));
-    fs::create_dir(&root).unwrap();
+    fs::create_dir_all(root.join("recovery")).unwrap();
     std::env::set_var("OPENXTERM_CONFIG_DIR", &root);
     let file = root.join("recovery/000000000000002a");
     let socket = file.with_extension("sock");
@@ -77,12 +81,9 @@ fn native_reattach_then_recover_after_daemon_loss() {
     daemon.kill().unwrap();
     daemon.wait().unwrap();
     // A hard stop leaves the socket on disk. Wait for the replacement to bind.
-    let mut next = Command::new(env!("CARGO_BIN_EXE_openxterm"))
-        .args(["--daemon", "42", "/bin/sh"])
-        .spawn()
-        .unwrap();
+    let mut next = owner_of(42, file.parent().unwrap()).spawn().unwrap();
     for _ in 0..200 {
-        if std::os::unix::net::UnixStream::connect(&socket).is_ok() {
+        if UnixStream::connect(&socket).is_ok() {
             break;
         }
         thread::sleep(Duration::from_millis(10));
@@ -106,4 +107,63 @@ fn native_reattach_then_recover_after_daemon_loss() {
     assert!(!file.exists());
     assert!(!socket.exists());
     fs::remove_dir_all(root).unwrap();
+}
+
+/// What a program in persistent shell `id` finds in `OPENXTERM_CONFIG_DIR`
+/// when OpenXterm itself runs with `set`.
+fn settings_folder_in_the_shell(id: u64, set: Option<&str>) -> String {
+    let root = std::env::temp_dir().join(format!("ox-env-{id}-{}", std::process::id()));
+    let folder = root.join("recovery");
+    let seen = root.join("seen");
+    fs::create_dir_all(&folder).unwrap();
+    let mut command = owner_of(id, &folder);
+    // Leads nowhere near `folder`: the argument alone has to.
+    command.env("XDG_CONFIG_HOME", root.join("elsewhere"));
+    match set {
+        Some(value) => command.env("OPENXTERM_CONFIG_DIR", value),
+        None => command.env_remove("OPENXTERM_CONFIG_DIR"),
+    };
+    let mut owner = command.spawn().unwrap();
+    let socket = folder.join(format!("{id:016x}.sock"));
+    let mut client = (0..200)
+        .find_map(|_| {
+            thread::sleep(Duration::from_millis(10));
+            UnixStream::connect(&socket).ok()
+        })
+        .expect("the socket is in the folder that was named");
+    let line = format!(
+        "printf '%s.' \"${{OPENXTERM_CONFIG_DIR-unset}}\" > '{}'\r",
+        seen.display()
+    );
+    client
+        .write_all(&(line.len() as u32).to_be_bytes())
+        .unwrap();
+    client.write_all(line.as_bytes()).unwrap();
+    let found = (0..200).find_map(|_| {
+        thread::sleep(Duration::from_millis(10));
+        let text = fs::read_to_string(&seen).ok()?;
+        text.strip_suffix('.').map(str::to_string)
+    });
+    // The frame that ends the shell.
+    client.write_all(&u32::MAX.to_be_bytes()).unwrap();
+    assert!(owner.wait().unwrap().success());
+    fs::remove_dir_all(root).unwrap();
+    found.expect("the shell answered")
+}
+
+/// Every program run in a persistent shell was told to use the real settings
+/// folder, over the folders it had been given itself.
+#[test]
+fn a_persistent_shell_is_not_told_the_settings_folder() {
+    // The run below starts from an environment without it, which would hide one
+    // that the command itself brought along.
+    let command = owner_of(44, Path::new("/recovery"));
+    assert_eq!(command.get_envs().collect::<Vec<_>>(), []);
+    assert_eq!(settings_folder_in_the_shell(44, None), "unset");
+}
+
+/// One the user set reaches the shell as they set it, as in any other tab.
+#[test]
+fn a_settings_folder_the_user_chose_reaches_a_persistent_shell_unchanged() {
+    assert_eq!(settings_folder_in_the_shell(45, Some("./mine")), "./mine");
 }
