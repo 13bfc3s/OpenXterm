@@ -40,6 +40,7 @@ specific explanation.
 | Window opens but fonts or rendering look wrong | Check the GPU/EGL libraries are installed (the `.deb` depends on them); `LIBGL_ALWAYS_SOFTWARE=1 openxterm` rules the driver out. |
 | "no file picker is available …" | The desktop portal (`xdg-desktop-portal`) is not running: drag files onto the listing to upload; downloads go to your Downloads folder, or your home folder if there is none; the notice says which. |
 | Files dragged from the file manager do nothing | On Wayland that needs the default XWayland window; see [X11 and Wayland](x11-wayland.md). |
+| A program in a tab ends with "Killed" | Linux ran out of memory and stopped it. Other tabs are not affected: each terminal runs in a systemd group of its own. `systemctl --user list-units 'openxterm-tab-*'` lists them; where systemd is not running there are none, and terminals open all the same. |
 | Browsing is slow on every folder | Connection sharing is off: check `XDG_RUNTIME_DIR` is set (your login session normally sets it). |
 
 The diagnostic log is at `~/.local/state/openxterm/openxterm.log`.

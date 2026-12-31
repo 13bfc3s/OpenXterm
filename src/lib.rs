@@ -31,6 +31,7 @@ pub mod sessions;
 pub mod sftp;
 pub mod ssh;
 pub mod ssh_config;
+pub mod tab_group;
 pub mod term_render;
 pub mod term_screen;
 pub mod terminal_fonts;

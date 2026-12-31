@@ -224,6 +224,8 @@ pub fn serve(id: u64, shell: String) -> io::Result<()> {
     rustix::fs::flock(&lock, rustix::fs::FlockOperation::NonBlockingLockExclusive)?;
     let _ = fs::remove_file(&socket);
     let listener = UnixListener::bind(&socket)?;
+    // Before the shell starts, so that it and all it runs are in the group.
+    crate::tab_group::join_own_group();
     let mut buffer = TerminalBuffer::new(80, 24);
     buffer.screen_mut().set_max_scrollback(1000);
     let mut cmd = CommandBuilder::new(shell);
