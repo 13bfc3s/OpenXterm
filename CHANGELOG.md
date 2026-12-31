@@ -8,6 +8,8 @@ for the GitHub release, and refuses to publish if the section is missing.
 
 ## Unreleased
 
+## 0.4.1
+
 ### A runaway program no longer closes every tab
 
 Each terminal now runs in a systemd group of its own. Before, OpenXterm and
