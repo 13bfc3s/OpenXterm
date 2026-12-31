@@ -209,8 +209,8 @@ impl EmbeddedTerminal {
                 ));
             }
         }
-        let (program, args) = argv
-            .split_first()
+        let program = argv
+            .first()
             .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "empty command"))?;
 
         let pty_system = native_pty_system();
@@ -223,8 +223,12 @@ impl EmbeddedTerminal {
             })
             .map_err(to_io_error)?;
 
-        let mut command = CommandBuilder::new(program);
-        command.args(args);
+        let mut command = CommandBuilder::from_argv(
+            crate::tab_group::launch_argv(argv)
+                .into_iter()
+                .map(Into::into)
+                .collect(),
+        );
         command.env("TERM", "xterm-256color");
         for (key, value) in envs {
             command.env(key, value);

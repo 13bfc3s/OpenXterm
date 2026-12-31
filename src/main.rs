@@ -2,6 +2,15 @@ use openxterm::native_window::{describe_native_window_plan, run_native_workstati
 use openxterm::{APP_NAME, SUMMARY};
 
 fn main() {
+    // A tab's program, started through this binary. First of all, because a
+    // password session's tab has the SSH_ASKPASS environment below.
+    let args: Vec<_> = std::env::args_os().collect();
+    if let Some(command) = openxterm::tab_group::requested_command(&args) {
+        let error = openxterm::tab_group::run(command);
+        eprintln!("openxterm: {}: {error}", command[0].to_string_lossy());
+        std::process::exit(127);
+    }
+
     // SSH_ASKPASS mode: OpenSSH re-invokes this binary with the prompt as
     // the only argument and OPENXTERM_ASKPASS_REF in the environment (set
     // only on the ssh/sftp processes OpenXterm spawns). Handle it before
@@ -182,6 +191,7 @@ fn launch_gui() {
         &[("version", env!("CARGO_PKG_VERSION"))],
     );
 
+    openxterm::tab_group::enable();
     if let Err(error) = run_native_workstation() {
         eprintln!("Failed to launch native GUI workstation: {error}");
         eprintln!("Run `openxterm --cli` for the text status screen.");

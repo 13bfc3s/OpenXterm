@@ -48,7 +48,7 @@ Owns saved session metadata, folders, tags, favourites, search, import/export of
 non-secret config, and launch requests. Secrets are held as references, never
 values.
 
-### Process Construction (adapters) — `ssh`, `sftp`, `launchers`, `control_master`
+### Process Construction (adapters) — `ssh`, `sftp`, `launchers`, `control_master`, `tab_group`
 
 Owns every argv the program builds and every validator that decides what may
 reach one. Grouped by *what it spawns* so the whole set can be audited together —
@@ -57,6 +57,10 @@ that grouping is a security property and it outranks tidiness.
 The rule is structured argv, never a shell string, and hosts validated by
 allowlist rather than escaped. `grep 'Command::new("' -r src/native_window/` must
 stay empty.
+
+`tab_group` starts a terminal's program through this binary, in a systemd group
+of its own, so that a program killed for its memory takes no other tab with it.
+It adds to an argv and never changes what the argv runs.
 
 ### File Transfer — `file_browser`, `transfer_queue`, plus `sftp`'s path algebra
 

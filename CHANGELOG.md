@@ -8,6 +8,20 @@ for the GitHub release, and refuses to publish if the section is missing.
 
 ## Unreleased
 
+### A runaway program no longer closes every tab
+
+Each terminal now runs in a systemd group of its own. Before, OpenXterm and
+everything in its tabs shared one, and when Linux killed a program that had
+used up the memory, systemd closed the window and every other tab with it.
+
+- Only the program that was killed ends. The shell in its tab, the other tabs
+  and OpenXterm go on. With a systemd older than 253, or when it is
+  `systemd-oomd` that steps in, the whole tab ends, but no other.
+- Persistent local shells have a group of their own too.
+- Without systemd, terminals open as they did before.
+- This is not a memory limit: one program can still fill the memory and slow
+  the computer down until Linux stops it.
+
 ## 0.4.0
 
 ### Persistent local shells
