@@ -1,7 +1,7 @@
 ---
 type: process
 status: verified
-verified: 2026-12-17 @ 8608798
+verified: 2026-12-17 @ 1ef1ddc
 description: "The app checks for a newer build and reinstalls and restarts into it"
 consumes: [../objects/release/self-update.md]
 produces: []
@@ -23,7 +23,7 @@ The installed binary is replaced under a running process, so the restart `exec`s
 
 1. Launch check: `src/native_window/app_update.rs:12`
 2. Detect install: `src/self_update.rs:29`
-3. Reinstall: `src/self_update.rs:124`
+3. Reinstall: `src/self_update.rs:127`
 4. Restart: `src/native_window/app_update.rs:270`
 
 ## If you change this

@@ -235,19 +235,29 @@ fn scrollback_limit_defaults_clamps_and_round_trips() {
 }
 
 #[test]
-fn terminal_bell_defaults_to_visual_and_round_trips() {
-    assert_eq!(UiPrefs::default().terminal_bell, TerminalBell::Visual);
-    // Legacy prefs without the field keep the visual-flash default.
+fn terminal_bell_defaults_to_the_border_and_round_trips() {
+    assert_eq!(UiPrefs::default().terminal_bell, TerminalBell::Border);
+    // Prefs without the field get the default too.
     let legacy: UiPrefs = serde_json::from_str("{}").expect("legacy prefs parse");
-    assert_eq!(legacy.terminal_bell, TerminalBell::Visual);
+    assert_eq!(legacy.terminal_bell, TerminalBell::Border);
+    // What was saved before the border existed is kept.
+    let saved: UiPrefs =
+        serde_json::from_str(r#"{"terminal_bell": "Visual"}"#).expect("saved prefs parse");
+    assert_eq!(saved.terminal_bell, TerminalBell::Visual);
 
-    let prefs = UiPrefs {
-        terminal_bell: TerminalBell::Off,
-        ..UiPrefs::default()
-    };
-    let json = serde_json::to_string(&prefs).expect("serialize prefs");
-    let restored: UiPrefs = serde_json::from_str(&json).expect("reparse prefs");
-    assert_eq!(restored.terminal_bell, TerminalBell::Off);
+    // Going back to a version without `Border` must not lose every preference.
+    let json = serde_json::to_string(&UiPrefs::default()).expect("serialize prefs");
+    assert!(!json.contains("terminal_bell"), "{json}");
+
+    for mode in TerminalBell::ALL {
+        let prefs = UiPrefs {
+            terminal_bell: mode,
+            ..UiPrefs::default()
+        };
+        let json = serde_json::to_string(&prefs).expect("serialize prefs");
+        let restored: UiPrefs = serde_json::from_str(&json).expect("reparse prefs");
+        assert_eq!(restored.terminal_bell, mode);
+    }
 }
 
 #[test]

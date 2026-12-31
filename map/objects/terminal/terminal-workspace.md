@@ -3,7 +3,7 @@ type: object
 cluster: terminal
 universe: live
 status: verified
-verified: 2026-12-17 @ 8608798
+verified: 2026-12-17 @ 1ef1ddc
 entity: src/native_window/panes_model.rs
 description: "The live tabs/panes/splits layout: `TerminalStore` owns terminals by id, `TerminalTab` holds `Pane`s that name them"
 ---
@@ -19,8 +19,8 @@ Panes name terminals rather than own them, so a terminal can move between tabs a
 ## Shape
 
 - `TerminalStore`: `src/native_window/panes_model.rs:46`
-- `Pane`: `src/native_window/panes_model.rs:155`
-- `TerminalTab`: `src/native_window/panes_model.rs:185`
+- `Pane`: `src/native_window/panes_model.rs:157`
+- `TerminalTab`: `src/native_window/panes_model.rs:187`
 - pane rules: `src/controllers/pane_layout.rs:19`
 - split rules: `src/controllers/split_layout.rs:116`
 

@@ -423,7 +423,7 @@ pub fn events_request_scroll_to_bottom(events: &[eframe::egui::Event]) -> bool {
     })
 }
 
-/// How long the visual bell flash lasts, in seconds.
+/// How long the whole-terminal bell flash lasts, in seconds.
 pub const BELL_FLASH_SECONDS: f64 = crate::controllers::motion::BELL_FLASH_SECONDS;
 
 /// Whether an OSC 52 write may reach the desktop clipboard this frame.
@@ -437,9 +437,9 @@ pub const fn should_apply_osc52_clipboard(
     matches!(policy, crate::ui_prefs::Osc52Policy::ActivePane) && active_tab && active_pane
 }
 
-/// Opacity (0.0..=1.0) of the visual-bell overlay `elapsed` seconds after a
+/// Opacity (0.0..=1.0) of the whole-terminal bell's overlay `elapsed` seconds after a
 /// bell rang: full at the ring, fading linearly to zero over
-/// [`BELL_FLASH_SECONDS`]. Returns 0.0 when the bell is `Off` or the flash
+/// [`BELL_FLASH_SECONDS`]. Returns 0.0 when the bell is not `Visual` or the flash
 /// has finished (or has not started, i.e. `elapsed` is negative).
 pub fn bell_flash_alpha(mode: crate::ui_prefs::TerminalBell, elapsed: f64) -> f32 {
     match crate::controllers::motion::bell_cue(mode, elapsed, false) {

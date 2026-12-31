@@ -477,7 +477,9 @@ pub const CATALOG: &[SettingEntry] = &[
         group: "Behavior",
         label: "Bell",
         blurb: "What happens when an application rings the terminal bell.",
-        keywords: &["bell", "beep", "flash", "visual", "alert", "sound"],
+        keywords: &[
+            "bell", "beep", "flash", "visual", "border", "alert", "sound",
+        ],
         shortcut: None,
     },
     SettingEntry {

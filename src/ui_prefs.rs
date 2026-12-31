@@ -405,14 +405,17 @@ where
 }
 
 /// What happens when a terminal application rings the bell (BEL, 0x07).
-/// There is no audible bell (the app has no audio); `Visual` flashes the
-/// pane instead. Variant names are stable on disk.
+/// There is no audible bell (the app has no audio), so a ring is shown.
+/// Variant names are stable on disk.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
 pub enum TerminalBell {
     /// Ignore the bell entirely.
     Off,
-    /// Briefly flash the terminal pane.
+    /// Briefly light the terminal's border. The default: it says which
+    /// terminal rang without lighting up the whole of it.
     #[default]
+    Border,
+    /// Briefly flash the whole terminal.
     Visual,
 }
 
@@ -440,12 +443,17 @@ impl ReduceMotion {
 }
 
 impl TerminalBell {
-    pub const ALL: [Self; 2] = [Self::Off, Self::Visual];
+    fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
+
+    pub const ALL: [Self; 3] = [Self::Off, Self::Border, Self::Visual];
 
     pub const fn label(self) -> &'static str {
         match self {
             Self::Off => "Off",
-            Self::Visual => "Visual flash",
+            Self::Border => "Border",
+            Self::Visual => "Whole terminal",
         }
     }
 }
@@ -832,6 +840,11 @@ pub struct UiPrefs {
     )]
     pub scrollback_limit: usize,
     /// How the terminal reacts when an application rings the bell.
+    ///
+    /// Left out of the file while it is the default. OpenXterm 0.4.1 and older
+    /// do not know `Border`, and a value they cannot read costs them the whole
+    /// file, not just this setting.
+    #[serde(skip_serializing_if = "TerminalBell::is_default")]
     pub terminal_bell: TerminalBell,
     /// Reduce motion: the bell becomes a still border, blinking text stays
     /// lit, and animations jump to their end.
@@ -1272,7 +1285,7 @@ impl Default for UiPrefs {
             osc52_policy: Osc52Policy::Disabled,
             persistent_local_shells: false,
             scrollback_limit: crate::term_screen::DEFAULT_SCROLLBACK,
-            terminal_bell: TerminalBell::Visual,
+            terminal_bell: TerminalBell::default(),
             reduce_motion: ReduceMotion::System,
             save_history_to_disk: false,
             history_mode: HistoryMode::Lines,
