@@ -72,7 +72,7 @@ impl NativeWorkstationApp {
         // The pointer leaves the window without egui hearing much of it, so
         // keep looking while the row is held.
         ctx.request_repaint_after(std::time::Duration::from_millis(30));
-        let size = ctx.screen_rect().size() * ctx.pixels_per_point();
+        let size = ctx.content_rect().size() * ctx.pixels_per_point();
         let outside = match self.render.window_pointer.as_ref().and_then(Option::as_ref) {
             Some(pointer) => pointer.query().is_some_and(|position| {
                 crate::controllers::drag_out::left_window(position, (size.x, size.y))

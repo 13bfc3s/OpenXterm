@@ -175,8 +175,11 @@ fn main() {
     let font = eframe::egui::FontId::monospace(14.0);
     let theme = &openxterm::term_render::BUILTIN_THEMES[0];
     let frame = |ctx: &eframe::egui::Context| {
-        ctx.fonts(|fonts| {
-            let cell_width = fonts.glyph_width(&font, 'm');
+        let scale = ctx.pixels_per_point();
+        ctx.fonts_mut(|fonts| {
+            let advance = fonts.glyph_width(&font, 'm');
+            let cell_width = openxterm::native_window::terminal_cell_width(advance, scale);
+            let fonts = std::cell::RefCell::new(fonts);
             for line in &lines {
                 let job = openxterm::term_render::line_layout_on_grid(
                     line,
@@ -184,10 +187,10 @@ fn main() {
                     theme,
                     Some(&openxterm::term_render::CellGrid {
                         cell_width,
-                        advance: &|ch| fonts.glyph_width(&font, ch),
+                        advance: &|ch| fonts.borrow_mut().glyph_width(&font, ch),
                     }),
                 );
-                black_box(fonts.layout_job(job));
+                black_box(fonts.borrow_mut().layout_job(job));
             }
         })
     };

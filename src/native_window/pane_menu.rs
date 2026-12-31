@@ -46,7 +46,7 @@ pub(super) fn pane_context_menu(
     }
     let allow_menu = !app_owns_mouse && (!menu_needs_shift || menu_armed);
     if allow_menu {
-        let menu = pane_response.context_menu(|ui| {
+        let menu = context_menu(pane_response, |ui| {
             let has_selection = selection
                 .filter(|s| (s.tab, s.pane) == pane_id && !s.is_empty())
                 .is_some();
@@ -57,9 +57,9 @@ pub(super) fn pane_context_menu(
                 if let Some(current) = selection.filter(|s| !s.is_empty()) {
                     let (start, end) = current.ordered();
                     let text = terminal.text_in_range(start, end);
-                    ui.output_mut(|out| out.copied_text = text);
+                    copy_text(ui.ctx(), text);
                 }
-                ui.close_menu();
+                ui.close();
             }
             if ui.button("Select all").clicked() {
                 *selection = Some(TermSelection {
@@ -70,11 +70,11 @@ pub(super) fn pane_context_menu(
                     dragging: false,
                     evicted: evicted_now,
                 });
-                ui.close_menu();
+                ui.close();
             }
             if ui.button("Clear selection").clicked() {
                 *selection = None;
-                ui.close_menu();
+                ui.close();
             }
             ui.separator();
             if ui
@@ -83,7 +83,7 @@ pub(super) fn pane_context_menu(
                 .clicked()
             {
                 terminal.clear_scrollback();
-                ui.close_menu();
+                ui.close();
             }
         });
         // Stay armed for as long as the menu is actually open.
@@ -133,7 +133,7 @@ pub(super) fn select_word_or_line(
         let text = terminal.text_in_range((line, from), (line, to));
         set_primary_selection(&text);
         if copy_on_select {
-            ui.output_mut(|out| out.copied_text = text);
+            copy_text(ui.ctx(), text);
         }
     }
 }

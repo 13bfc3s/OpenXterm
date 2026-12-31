@@ -99,7 +99,7 @@ impl NativeWorkstationApp {
             .show_inside(ui, |ui| {
                 ScrollArea::vertical()
                     .auto_shrink([false; 2])
-                    .id_source("sftp-sessions-scroll")
+                    .id_salt("sftp-sessions-scroll")
                     .show(ui, |ui| self.show_sftp_browser(ui));
             });
         TopBottomPanel::bottom("sftp-transfers")
@@ -108,14 +108,14 @@ impl NativeWorkstationApp {
             .show_inside(ui, |ui| {
                 ScrollArea::vertical()
                     .auto_shrink([false; 2])
-                    .id_source("sftp-transfers-scroll")
+                    .id_salt("sftp-transfers-scroll")
                     .show(ui, |ui| {
                         self.show_transfer_panel(ui);
                         self.show_sftp_operation_drafts(ui);
                     });
             });
         eframe::egui::CentralPanel::default()
-            .frame(eframe::egui::Frame::none())
+            .frame(eframe::egui::Frame::NONE)
             .show_inside(ui, |ui| self.show_sftp_dual_pane(ui));
         self.handle_sftp_delete_key(ui);
     }
@@ -295,7 +295,7 @@ impl NativeWorkstationApp {
         let dialog = Window::new("Delete local file")
             .collapsible(false)
             .resizable(false)
-            .default_pos(ctx.screen_rect().center())
+            .default_pos(ctx.content_rect().center())
             .pivot(Align2::CENTER_CENTER)
             .open(&mut open)
             .show(ctx, |ui| {
@@ -677,17 +677,17 @@ impl NativeWorkstationApp {
         id: &str,
         contents: impl FnOnce(&mut eframe::egui::Ui),
     ) {
-        use eframe::egui::{Frame, Margin, Rounding, Stroke};
+        use eframe::egui::{CornerRadius, Frame, Margin, Stroke};
 
         let visuals = ui.visuals();
-        let frame = Frame::none()
+        let frame = Frame::new()
             .fill(visuals.extreme_bg_color)
             .stroke(Stroke::new(
                 1.0_f32,
                 visuals.widgets.noninteractive.bg_stroke.color,
             ))
-            .rounding(Rounding::same(6.0))
-            .inner_margin(Margin::symmetric(8.0, 6.0));
+            .corner_radius(CornerRadius::same(6))
+            .inner_margin(Margin::symmetric(8, 6));
         frame.show(ui, |ui| {
             ui.push_id(id, |ui| {
                 // Fill the column: without this the frame shrinks to its
@@ -940,6 +940,7 @@ impl NativeWorkstationApp {
                                         rect.expand(1.0),
                                         2.0,
                                         ui.visuals().selection.stroke,
+                                        eframe::egui::StrokeKind::Middle,
                                     );
                                 }
                                 if scroll_to.as_deref() == Some(entry.name.as_str()) {
@@ -1144,7 +1145,7 @@ impl NativeWorkstationApp {
 
         ui.add_space(8.0);
         CollapsingHeader::new("Advanced: build an operation by hand")
-            .id_source("sftp-operation-drafts")
+            .id_salt("sftp-operation-drafts")
             .default_open(false)
             .show(ui, |ui| {
                 ui.label(
@@ -1225,7 +1226,7 @@ impl NativeWorkstationApp {
         let dialog = Window::new(prompt.action.prompt_title())
             .collapsible(false)
             .resizable(false)
-            .default_pos(ctx.screen_rect().center())
+            .default_pos(ctx.content_rect().center())
             .pivot(Align2::CENTER_CENTER)
             .open(&mut open)
             .show(ctx, |ui| {

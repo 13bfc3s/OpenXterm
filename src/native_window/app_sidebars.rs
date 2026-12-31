@@ -137,7 +137,7 @@ impl NativeWorkstationApp {
     /// footer is a fixed row of small buttons, so its measurement settles once
     /// and stays; `default_height` covers that first frame anyway.
     ///
-    /// Every frame is `Frame::none()`: the sidebar paints a gradient behind all
+    /// Every frame is `Frame::NONE`: the sidebar paints a gradient behind all
     /// of this, and a panel's default fill would show as a flat band across it.
     pub(super) fn files_pane_layout(
         ui: &mut eframe::egui::Ui,
@@ -155,14 +155,14 @@ impl NativeWorkstationApp {
         // left rather than taking everything and pushing this off the bottom.
         let footer_height = ui.spacing().interact_size.y + ui.spacing().item_spacing.y * 2.0;
         TopBottomPanel::bottom(format!("{id}-actions"))
-            .frame(Frame::none())
+            .frame(Frame::NONE)
             .default_height(footer_height)
             .show_inside(ui, |ui| {
                 ui.separator();
                 footer(ui);
             });
         CentralPanel::default()
-            .frame(Frame::none())
+            .frame(Frame::NONE)
             .show_inside(ui, |ui| {
                 // Names extend rather than wrap, so a long one has to be
                 // reachable sideways. This is the scroll area that bar belongs
@@ -459,7 +459,7 @@ impl NativeWorkstationApp {
                 .is_some_and(|clipboard| clipboard.pastes_into(session_name)),
         });
         drop(selected);
-        self.sidebar.remote_files_bar = Some((ui.ctx().frame_nr(), bar.clone()));
+        self.sidebar.remote_files_bar = Some((ui.ctx().cumulative_pass_nr(), bar.clone()));
         // A button chosen in the command palette, pressed as if clicked.
         let palette_button = self
             .sidebar
@@ -644,7 +644,7 @@ impl NativeWorkstationApp {
                             // A menu on a row inside a multiple selection acts
                             // on all of it.
                             let group = selected && selection.names().len() > 1;
-                            row.context_menu(|ui| {
+                            context_menu(&row, |ui| {
                                 if group {
                                     let count = selection.names().len();
                                     if ui.button(format!("Download {count} items")).clicked() {
@@ -653,26 +653,26 @@ impl NativeWorkstationApp {
                                             .iter()
                                             .map(|name| base.join(name))
                                             .collect();
-                                        ui.close_menu();
+                                        ui.close();
                                     }
                                     if ui.button(format!("Copy {count} items")).clicked() {
                                         menu_clip = Some(false);
-                                        ui.close_menu();
+                                        ui.close();
                                     }
                                     if ui.button(format!("Cut {count} items")).clicked() {
                                         menu_clip = Some(true);
-                                        ui.close_menu();
+                                        ui.close();
                                     }
                                     ui.separator();
                                     if ui.button(format!("Delete {count} items…")).clicked() {
                                         delete_selected = true;
-                                        ui.close_menu();
+                                        ui.close();
                                     }
                                     return;
                                 }
                                 if ui.button("Download").clicked() {
                                     download = vec![path.clone()];
-                                    ui.close_menu();
+                                    ui.close();
                                 }
                                 if !directory
                                     && ui
@@ -683,31 +683,31 @@ impl NativeWorkstationApp {
                                         .clicked()
                                 {
                                     edit = Some(path.clone());
-                                    ui.close_menu();
+                                    ui.close();
                                 }
                                 ui.separator();
                                 if ui.button("Copy").clicked() {
                                     select = Some(entry.name.clone());
                                     menu_clip = Some(false);
-                                    ui.close_menu();
+                                    ui.close();
                                 }
                                 if ui.button("Cut").clicked() {
                                     select = Some(entry.name.clone());
                                     menu_clip = Some(true);
-                                    ui.close_menu();
+                                    ui.close();
                                 }
                                 if directory
                                     && can_open_terminal
                                     && ui.button("Open terminal here").clicked()
                                 {
                                     row_terminal = Some(path.display().to_string());
-                                    ui.close_menu();
+                                    ui.close();
                                 }
                                 ui.separator();
                                 if ui.button(SftpPromptAction::Rename.menu_label()).clicked() {
                                     select = Some(entry.name.clone());
                                     rename = Some(InlineRename::of(&path, &entry.name));
-                                    ui.close_menu();
+                                    ui.close();
                                 }
                                 if ui.button(SftpPromptAction::Delete.menu_label()).clicked() {
                                     prompt = Some(entry_prompt(
@@ -716,7 +716,7 @@ impl NativeWorkstationApp {
                                         &path,
                                         directory,
                                     ));
-                                    ui.close_menu();
+                                    ui.close();
                                 }
                                 ui.separator();
                                 if ui
@@ -724,7 +724,7 @@ impl NativeWorkstationApp {
                                     .clicked()
                                 {
                                     prompt = Some(new_folder_prompt(session_name, &base));
-                                    ui.close_menu();
+                                    ui.close();
                                 }
                             });
                             if row.secondary_clicked() && !selected {
@@ -775,6 +775,7 @@ impl NativeWorkstationApp {
                                     rect.expand(1.0),
                                     2.0,
                                     ui.visuals().selection.stroke,
+                                    eframe::egui::StrokeKind::Middle,
                                 );
                             }
                             if scroll_to.as_deref() == Some(entry.name.as_str()) {
@@ -801,20 +802,20 @@ impl NativeWorkstationApp {
                         pending_rename = None;
                         clicked_row = true;
                     }
-                    space.context_menu(|ui| {
+                    context_menu(&space, |ui| {
                         if ui
                             .button(SftpPromptAction::NewFolder.menu_label())
                             .clicked()
                         {
                             prompt = Some(new_folder_prompt(session_name, &base));
-                            ui.close_menu();
+                            ui.close();
                         }
                         if ui
                             .add_enabled(bar.paste, eframe::egui::Button::new("Paste"))
                             .clicked()
                         {
                             menu_paste = true;
-                            ui.close_menu();
+                            ui.close();
                         }
                     });
                 }
@@ -1124,7 +1125,7 @@ impl NativeWorkstationApp {
                 // Ctrl+V here would do nothing.
                 let paths: Vec<&str> = entries.iter().map(|entry| entry.path.as_str()).collect();
                 let text = paths.join("\n");
-                ui.ctx().output_mut(|output| output.copied_text = text);
+                copy_text(ui.ctx(), text);
                 self.sftp.remote_clipboard = Some(RemoteClipboard {
                     session: session_name.to_string(),
                     entries,

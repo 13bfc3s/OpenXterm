@@ -89,7 +89,8 @@ next reader would have no way to tell one from the other.
 OpenXterm's implementation stack is:
 
 1. **Core language:** Rust, edition 2021. Unchanged from ADR 0001.
-2. **Desktop UI:** `eframe`/`egui` 0.28 — an immediate-mode GUI drawn through the
+2. **Desktop UI:** `eframe`/`egui` (0.28 when this was decided, 0.33 since
+   2026-12-31) — an immediate-mode GUI drawn through the
    glow (OpenGL) renderer on `glutin` and `winit`, with the X11 and Wayland
    backends `dlopen`ed at runtime. Icons from `egui-phosphor`; clipboard from
    `arboard` and, on Wayland, `smithay-clipboard` through `egui-winit`.
@@ -141,7 +142,7 @@ invitation to reconsider:
   meet. This is the weakest point of the current stack: ADR 0001 valued GTK's
   accessibility path, and an immediate-mode GUI is a genuinely harder place to
   deliver one.
-- egui 0.28 stops being maintained and no migration path exists.
+- The egui version in use stops being maintained and no migration path exists.
 - A packaging or platform requirement (Flatpak portals, a Wayland-only target)
   proves incompatible with `dlopen`ed GL and an OpenSSH subprocess model.
 

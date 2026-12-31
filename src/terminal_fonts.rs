@@ -149,7 +149,7 @@ pub fn terminal_font_definitions() -> FontDefinitions {
     let mut definitions = FontDefinitions::default();
     definitions.font_data.insert(
         TERMINAL_FALLBACK_NAME.to_string(),
-        FontData::from_static(bundled_terminal_fallback()),
+        FontData::from_static(bundled_terminal_fallback()).into(),
     );
     // Phosphor supplies the toolbar/tab icon glyphs, and it must be registered
     // *before* the symbol font so it wins glyph lookup for the private-use
@@ -249,7 +249,7 @@ pub fn terminal_font_definitions_with(primary: Option<(&str, Vec<u8>)>) -> FontD
         let key = system_font_key(name);
         definitions
             .font_data
-            .insert(key.clone(), FontData::from_owned(bytes));
+            .insert(key.clone(), FontData::from_owned(bytes).into());
         definitions
             .families
             .entry(FontFamily::Monospace)
@@ -281,7 +281,7 @@ pub fn with_profile_fonts(
         let key = system_font_key(name);
         definitions
             .font_data
-            .insert(key.clone(), FontData::from_owned(bytes.clone()));
+            .insert(key.clone(), FontData::from_owned(bytes.clone()).into());
         let mut chain = vec![key.clone()];
         chain.extend(
             monospace
@@ -390,7 +390,7 @@ pub fn with_fallback_fonts(
         let key = format!("system-fallback:{name}");
         let mut data = FontData::from_static(bytes);
         data.index = *index;
-        definitions.font_data.insert(key.clone(), data);
+        definitions.font_data.insert(key.clone(), data.into());
         for family in [FontFamily::Monospace, FontFamily::Proportional] {
             definitions
                 .families

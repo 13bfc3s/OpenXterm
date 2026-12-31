@@ -581,7 +581,7 @@ fn plain_ctrl_page_keys_navigate_while_shifted_ones_move() {
 #[test]
 fn pinned_launcher_does_not_advance_the_tab_row_cursor() {
     let ctx = eframe::egui::Context::default();
-    ctx.begin_frame(eframe::egui::RawInput {
+    ctx.begin_pass(eframe::egui::RawInput {
         screen_rect: Some(eframe::egui::Rect::from_min_size(
             eframe::egui::Pos2::ZERO,
             eframe::egui::vec2(500.0, 40.0),
@@ -613,7 +613,7 @@ fn pinned_launcher_does_not_advance_the_tab_row_cursor() {
             geometry = Some((launcher, tab, tab_rect));
         });
     });
-    let _ = ctx.end_frame();
+    let _ = ctx.end_pass();
     let (launcher, tab, tab_rect) = geometry.expect("tab-row geometry");
     assert!(tab.intersects(tab_rect));
     assert!(tab.max.x <= launcher.min.x);
@@ -631,7 +631,7 @@ fn overflowing_strip_geometry(tabs: usize) -> (bool, f32, f32) {
     let mut result = None;
     // Two frames: the scroll area measures its content on the first.
     for _ in 0..2 {
-        ctx.begin_frame(eframe::egui::RawInput {
+        ctx.begin_pass(eframe::egui::RawInput {
             screen_rect: Some(screen),
             ..Default::default()
         });
@@ -649,7 +649,7 @@ fn overflowing_strip_geometry(tabs: usize) -> (bool, f32, f32) {
             // What a terminal pane under the strip would be offered.
             result = Some((output.overflowing, panel_width, ui.available_width()));
         });
-        let _ = ctx.end_frame();
+        let _ = ctx.end_pass();
     }
     result.expect("strip geometry")
 }
@@ -676,7 +676,7 @@ fn revealing_the_last_tab_scrolls_it_fully_into_the_strip() {
     let mut last = None;
     let mut strip = None;
     for frame in 0..30 {
-        ctx.begin_frame(eframe::egui::RawInput {
+        ctx.begin_pass(eframe::egui::RawInput {
             screen_rect: Some(screen),
             time: Some(f64::from(frame) / 10.0),
             ..Default::default()
@@ -713,7 +713,7 @@ fn revealing_the_last_tab_scrolls_it_fully_into_the_strip() {
                 });
             });
         });
-        let _ = ctx.end_frame();
+        let _ = ctx.end_pass();
     }
     let (left, right) = strip.expect("strip bounds");
     let last = last.expect("last tab");
@@ -994,7 +994,7 @@ fn tab_accessibility_text_names_protocol_status_and_title() {
 #[test]
 fn workstation_toolbar_keeps_fullscreen_visible_at_narrow_scaled_width() {
     let ctx = eframe::egui::Context::default();
-    ctx.begin_frame(eframe::egui::RawInput {
+    ctx.begin_pass(eframe::egui::RawInput {
         screen_rect: Some(eframe::egui::Rect::from_min_size(
             eframe::egui::Pos2::ZERO,
             eframe::egui::vec2(450.0, 220.0),
@@ -1021,7 +1021,7 @@ fn workstation_toolbar_keeps_fullscreen_visible_at_narrow_scaled_width() {
                 geometry = Some((fullscreen, ui.clip_rect()));
             });
         });
-    let _ = ctx.end_frame();
+    let _ = ctx.end_pass();
     let (fullscreen, clip) = geometry.expect("toolbar geometry");
     assert!(
         fullscreen.intersects(clip),
@@ -1034,20 +1034,20 @@ fn workstation_toolbar_keeps_fullscreen_visible_at_narrow_scaled_width() {
 fn system_ui_theme_resolves_immediately_from_the_platform_theme() {
     assert!(!ui_theme_dark_mode(
         openxterm::ui_prefs::UiTheme::System,
-        Some(eframe::Theme::Light),
+        Some(eframe::egui::Theme::Light),
     ));
     assert!(ui_theme_dark_mode(
         openxterm::ui_prefs::UiTheme::System,
-        Some(eframe::Theme::Dark),
+        Some(eframe::egui::Theme::Dark),
     ));
     assert!(!ui_theme_dark_mode(
         openxterm::ui_prefs::UiTheme::Light,
-        Some(eframe::Theme::Dark),
+        Some(eframe::egui::Theme::Dark),
     ));
     // A named dark scheme ignores the desktop preference.
     assert!(ui_theme_dark_mode(
         openxterm::ui_prefs::UiTheme::Nord,
-        Some(eframe::Theme::Light),
+        Some(eframe::egui::Theme::Light),
     ));
 }
 
@@ -1402,7 +1402,7 @@ fn menu_bar_renders_headlessly_without_panicking() {
     // pure builder is covered separately). With no pointer interaction it
     // reports no chosen command.
     let ctx = eframe::egui::Context::default();
-    ctx.begin_frame(eframe::egui::RawInput {
+    ctx.begin_pass(eframe::egui::RawInput {
         screen_rect: Some(eframe::egui::Rect::from_min_size(
             eframe::egui::Pos2::ZERO,
             eframe::egui::vec2(800.0, 40.0),
@@ -1419,7 +1419,7 @@ fn menu_bar_renders_headlessly_without_panicking() {
     eframe::egui::TopBottomPanel::top("menu_bar_test").show(&ctx, |ui| {
         chosen = menu_bar_ui(ui, &menus, false);
     });
-    let _ = ctx.end_frame();
+    let _ = ctx.end_pass();
     assert_eq!(chosen, None);
 }
 
@@ -1473,7 +1473,7 @@ fn quick_connect_field_renders_headlessly_and_preserves_its_filter() {
     // with no keyboard interaction, reports no connect request while leaving
     // the caller's filter text intact.
     let ctx = eframe::egui::Context::default();
-    ctx.begin_frame(eframe::egui::RawInput {
+    ctx.begin_pass(eframe::egui::RawInput {
         screen_rect: Some(eframe::egui::Rect::from_min_size(
             eframe::egui::Pos2::ZERO,
             eframe::egui::vec2(220.0, 200.0),
@@ -1490,7 +1490,7 @@ fn quick_connect_field_renders_headlessly_and_preserves_its_filter() {
         // Requesting focus without an Enter press must not activate.
         action = quick_connect_ui(ui, &mut filter, true);
     });
-    let _ = ctx.end_frame();
+    let _ = ctx.end_pass();
     assert!(!action.submit, "focus alone must not open a session");
     // The local-terminal button is drawn but not pressed, so it must not fire
     // either — a shell opening itself on every frame would be worse than none.
@@ -5526,14 +5526,14 @@ fn gradient_vertices(shape: &eframe::egui::Shape) -> Vec<eframe::egui::epaint::V
 
 #[test]
 fn a_rounded_gradient_stays_within_its_rect() {
-    use eframe::egui::{Color32, Rect, Rounding};
+    use eframe::egui::{Color32, CornerRadius, Rect};
 
     // A square gradient behind a rounded button spills past the outline at the
     // corners, so this one follows the rounding - which is only worth anything
     // if it also never reaches outside the rect it was given.
     let rect = Rect::from_min_size([12.0, 30.0].into(), [90.0, 24.0].into());
     let shape =
-        rounded_vertical_gradient(rect, Rounding::same(4.0), Color32::WHITE, Color32::BLACK);
+        rounded_vertical_gradient(rect, CornerRadius::same(4), Color32::WHITE, Color32::BLACK);
     let vertices = gradient_vertices(&shape);
     assert!(!vertices.is_empty(), "expected a mesh");
     for vertex in &vertices {
@@ -5546,8 +5546,12 @@ fn a_rounded_gradient_stays_within_its_rect() {
 
     // A radius larger than the rect would make opposite arcs cross; it is
     // clamped instead of inverting the outline.
-    let huge =
-        rounded_vertical_gradient(rect, Rounding::same(400.0), Color32::WHITE, Color32::BLACK);
+    let huge = rounded_vertical_gradient(
+        rect,
+        CornerRadius::same(255),
+        Color32::WHITE,
+        Color32::BLACK,
+    );
     for vertex in gradient_vertices(&huge) {
         assert!(rect.expand(0.001).contains(vertex.pos));
     }
@@ -5555,7 +5559,7 @@ fn a_rounded_gradient_stays_within_its_rect() {
     // An empty rect has no surface to shade.
     let empty = rounded_vertical_gradient(
         Rect::from_min_size([0.0, 0.0].into(), [0.0, 0.0].into()),
-        Rounding::ZERO,
+        CornerRadius::ZERO,
         Color32::WHITE,
         Color32::BLACK,
     );
@@ -5564,14 +5568,14 @@ fn a_rounded_gradient_stays_within_its_rect() {
 
 #[test]
 fn a_rounded_gradient_colors_every_vertex_by_its_own_height() {
-    use eframe::egui::{Color32, Rect, Rounding};
+    use eframe::egui::{Color32, CornerRadius, Rect};
 
     // What makes the ramp exact rather than approximated: the color is linear in
     // y and each vertex carries its true value there, so the tessellator's
     // barycentric interpolation reproduces it however coarsely the arcs are
     // stepped. Squaring the corners must not need a special case either.
     let rect = Rect::from_min_size([0.0, 100.0].into(), [40.0, 20.0].into());
-    for rounding in [Rounding::ZERO, Rounding::same(3.0)] {
+    for rounding in [CornerRadius::ZERO, CornerRadius::same(3)] {
         let shape = rounded_vertical_gradient(rect, rounding, Color32::WHITE, Color32::BLACK);
         let vertices = gradient_vertices(&shape);
         assert!(!vertices.is_empty(), "expected a mesh for {rounding:?}");
@@ -5602,14 +5606,14 @@ fn a_rounded_gradient_colors_every_vertex_by_its_own_height() {
 
 #[test]
 fn a_pressed_surface_inverts_the_ramp_and_drops_the_highlight() {
-    use eframe::egui::{Color32, Rect, Rounding};
+    use eframe::egui::{Color32, CornerRadius, Rect};
 
     let rect = Rect::from_min_size([0.0, 0.0].into(), [80.0, 22.0].into());
     let base = Color32::from_rgb(40, 44, 52);
     let shade = |pressed| {
         raised_surface_shapes(
             rect,
-            Rounding::same(2.0),
+            CornerRadius::same(2),
             base,
             true,
             BUTTON_GRADIENT_STRENGTH,
@@ -6428,7 +6432,7 @@ fn an_icon_button_is_announced_by_its_name() {
     let names: Vec<String> = update
         .nodes
         .iter()
-        .filter_map(|(_, node)| node.name().map(str::to_string))
+        .filter_map(|(_, node)| node.label().or(node.value()).map(str::to_string))
         .collect();
     assert!(names.iter().any(|name| name == "Refresh"), "{names:?}");
     assert!(

@@ -93,6 +93,7 @@ pub(super) fn remote_file_listing(
                                 rect.expand(1.0),
                                 2.0,
                                 ui.visuals().selection.stroke,
+                                eframe::egui::StrokeKind::Middle,
                             );
                         }
                         if scroll_to.as_deref() == Some(entry.name.as_str()) {
@@ -113,13 +114,13 @@ pub(super) fn remote_file_listing(
                         // Remote listings only: every path here comes from
                         // the row the menu was opened on, never from typing.
                         if let Some(session) = &remote_session {
-                            row.context_menu(|ui| {
+                            context_menu(&row, |ui| {
                                 if ui
                                     .button(format!("{} Download", ph::DOWNLOAD_SIMPLE))
                                     .clicked()
                                 {
                                     download = Some(path.clone());
-                                    ui.close_menu();
+                                    ui.close();
                                 }
                                 if !is_dir
                                     && ui
@@ -132,13 +133,13 @@ pub(super) fn remote_file_listing(
                                 {
                                     edit_locally =
                                         Some((session.clone(), path.display().to_string()));
-                                    ui.close_menu();
+                                    ui.close();
                                 }
                                 ui.separator();
                                 for action in [SftpPromptAction::Rename, SftpPromptAction::Delete] {
                                     if ui.button(action.menu_label()).clicked() {
                                         prompt = Some(entry_prompt(session, action, &path, is_dir));
-                                        ui.close_menu();
+                                        ui.close();
                                     }
                                 }
                                 ui.separator();
@@ -147,7 +148,7 @@ pub(super) fn remote_file_listing(
                                     .clicked()
                                 {
                                     prompt = Some(new_folder_prompt(session, browser.path()));
-                                    ui.close_menu();
+                                    ui.close();
                                 }
                             });
                         }
@@ -181,7 +182,7 @@ pub(super) fn remote_file_listing(
             if remote_session.is_some() {
                 let background =
                     ui.allocate_response(ui.available_size(), eframe::egui::Sense::click());
-                background.context_menu(|ui| {
+                context_menu(&background, |ui| {
                     if ui
                         .button(SftpPromptAction::NewFolder.menu_label())
                         .clicked()
@@ -189,7 +190,7 @@ pub(super) fn remote_file_listing(
                         if let Some(session) = &remote_session {
                             prompt = Some(new_folder_prompt(session, browser.path()));
                         }
-                        ui.close_menu();
+                        ui.close();
                     }
                 });
             }

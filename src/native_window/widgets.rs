@@ -223,7 +223,7 @@ pub(super) fn dialog_default<'a>(
 
 /// Dim the window behind a dialog and swallow clicks that miss it.
 ///
-/// egui 0.28 has no modal primitive, so this is the nearest honest equivalent: a
+/// Written before egui had a modal of its own, as the nearest equivalent: a
 /// full-screen area that paints a scrim and senses clicks, so a click outside
 /// the dialog is absorbed instead of reaching whatever it landed on. The caller
 /// raises its dialog with `Context::move_to_top` afterwards rather than relying
@@ -235,7 +235,7 @@ pub(super) fn dialog_default<'a>(
 pub fn paint_modal_scrim(ctx: &eframe::egui::Context, id: eframe::egui::Id) {
     use eframe::egui::{Area, Color32, Order, Sense};
 
-    let screen = ctx.screen_rect();
+    let screen = ctx.content_rect();
     Area::new(id.with("modal-scrim"))
         .order(Order::Middle)
         .interactable(true)
@@ -273,11 +273,8 @@ pub(super) fn draggable_file_row(
     let response = ui.interact(rect, id, eframe::egui::Sense::click_and_drag());
     if ui.ctx().is_being_dragged(id) {
         eframe::egui::DragAndDrop::set_payload(ui.ctx(), payload());
-        ui.painter().rect_filled(
-            rect,
-            2.0,
-            ui.visuals().selection.bg_fill.linear_multiply(0.35),
-        );
+        ui.painter()
+            .rect_filled(rect, 2.0, translucent(ui.visuals().selection.bg_fill, 0.35));
     }
     response
 }
@@ -496,9 +493,12 @@ pub(super) fn drop_outline_stroke(ui: &eframe::egui::Ui) -> eframe::egui::Stroke
 /// of it, after rounding at a fractional scale) is cut off.
 pub(super) fn outline_inside(ui: &eframe::egui::Ui, rect: eframe::egui::Rect) {
     let stroke = drop_outline_stroke(ui);
-    ui.painter()
-        .with_clip_rect(rect)
-        .rect_stroke(rect.shrink(stroke.width + 0.5), 2.0, stroke);
+    ui.painter().with_clip_rect(rect).rect_stroke(
+        rect.shrink(stroke.width + 0.5),
+        2.0,
+        stroke,
+        eframe::egui::StrokeKind::Middle,
+    );
 }
 
 /// Outline a folder row across the whole width of `listing`, not only its
@@ -517,8 +517,11 @@ pub(super) fn outline_folder_row(
 pub(super) fn listing_scroll_area(id: impl std::hash::Hash) -> eframe::egui::ScrollArea {
     eframe::egui::ScrollArea::both()
         .auto_shrink([false; 2])
-        .drag_to_scroll(false)
-        .id_source(id)
+        .scroll_source(eframe::egui::scroll_area::ScrollSource {
+            drag: false,
+            ..Default::default()
+        })
+        .id_salt(id)
 }
 
 /// A listing's rows, kept off the scroll area's edges so a row's hover and
@@ -527,8 +530,8 @@ pub(super) fn listing_rows<R>(
     ui: &mut eframe::egui::Ui,
     add_rows: impl FnOnce(&mut eframe::egui::Ui) -> R,
 ) -> R {
-    eframe::egui::Frame::none()
-        .inner_margin(eframe::egui::Margin::symmetric(3.0, 2.0))
+    eframe::egui::Frame::new()
+        .inner_margin(eframe::egui::Margin::symmetric(3, 2))
         .show(ui, add_rows)
         .inner
 }

@@ -109,14 +109,22 @@ impl eframe::App for NativeWorkstationApp {
         // choice or (for System) the desktop mode changes. Switching back
         // to System is immediate and later desktop theme changes propagate.
         self.render.system_dark =
-            frame.info().system_theme.unwrap_or(eframe::Theme::Dark) == eframe::Theme::Dark;
-        let effective_dark = ui_theme_dark_mode(self.prefs.ui_theme, frame.info().system_theme);
+            ui_theme_dark_mode(crate::ui_prefs::UiTheme::System, ctx.system_theme());
+        let effective_dark = ui_theme_dark_mode(self.prefs.ui_theme, ctx.system_theme());
         let ui_scheme_key = (
             resolve_ui_scheme(&self.prefs),
             effective_dark,
             self.prefs.ui_accent,
         );
         if self.render.applied_ui_theme.as_ref() != Some(&ui_scheme_key) {
+            // egui keeps a style for dark and one for light, and would switch
+            // to the other by itself when the desktop does. Which one is shown
+            // is decided here instead.
+            ctx.set_theme(if ui_scheme_key.1 {
+                egui::Theme::Dark
+            } else {
+                egui::Theme::Light
+            });
             ctx.set_visuals(with_accent_override(
                 visuals_for_scheme(&ui_scheme_key.0, ui_scheme_key.1),
                 ui_scheme_key.2,
@@ -225,7 +233,7 @@ impl eframe::App for NativeWorkstationApp {
                 };
                 terminal.pump_responses();
                 if let Some(copied) = terminal.take_clipboard() {
-                    ctx.output_mut(|out| out.copied_text = copied);
+                    copy_text(ctx, copied);
                 }
                 if let Some(reported) = terminal.take_reported_cwd() {
                     // The pane's own origin, not the active tab's: a background
@@ -340,7 +348,7 @@ impl eframe::App for NativeWorkstationApp {
             .resizable(false)
             .exact_width(RAIL_WIDTH)
             .show_separator_line(false)
-            .frame(egui::Frame::none().fill(rail_fill(&ctx.style().visuals)))
+            .frame(egui::Frame::new().fill(rail_fill(&ctx.style().visuals)))
             .show(ctx, |ui| {
                 ui.spacing_mut().item_spacing.y = 1.0;
                 for mode in available_sidebar_modes(remote_session_context.is_some()) {
@@ -364,7 +372,7 @@ impl eframe::App for NativeWorkstationApp {
             // remembered width is dropped and the panel reopens at the saved
             // width within the new range: it shrinks with the window and
             // grows back with it.
-            let window_width = ctx.screen_rect().width();
+            let window_width = ctx.content_rect().width();
             let (min_width, max_width) =
                 crate::controllers::narrow_layout::sidebar_width_range(window_width);
             if self.sidebar.cap.is_some_and(|cap| cap != max_width) {
@@ -413,7 +421,7 @@ impl eframe::App for NativeWorkstationApp {
                         }
                     } else {
                         egui::ScrollArea::both()
-                            .id_source("contextual_sidebar_scroll")
+                            .id_salt("contextual_sidebar_scroll")
                             .show(ui, |ui| match self.prefs.sidebar_mode {
                                 SidebarMode::Sessions => self.show_sessions_sidebar(ui),
                                 SidebarMode::Tools => self.show_tools_sidebar(ui),
@@ -493,7 +501,7 @@ impl eframe::App for NativeWorkstationApp {
         // Flush any queued clipboard text (e.g. "Copy SSH command") through
         // egui, which keeps ownership alive for the OS clipboard.
         if let Some(text) = self.terminal_view.pending_clipboard.take() {
-            ctx.output_mut(|out| out.copied_text = text);
+            copy_text(ctx, text);
         }
 
         // Overlay the command palette and link-confirmation dialog on top.

@@ -71,7 +71,7 @@ impl NativeWorkstationApp {
             .collapsible(false)
             .resizable(true)
             .movable(true)
-            .default_pos(ctx.screen_rect().center())
+            .default_pos(ctx.content_rect().center())
             .pivot(Align2::CENTER_CENTER)
             .default_width(620.0)
             .default_height(560.0)
@@ -144,7 +144,7 @@ impl NativeWorkstationApp {
                 ScrollArea::vertical()
                     .max_height(340.0)
                     .auto_shrink([false, false])
-                    .id_source(("session-wizard", kind.label()))
+                    .id_salt(("session-wizard", kind.label()))
                     .show(ui, |ui| {
                         Grid::new("session_wizard_form")
                             .num_columns(2)
@@ -280,7 +280,7 @@ impl NativeWorkstationApp {
     pub(super) fn show_transfer_fields(&mut self, ui: &mut eframe::egui::Ui) {
         use crate::sessions::TransferProtocol;
         let transfer = &mut self.model.form.transfer;
-        let combo = eframe::egui::ComboBox::from_id_source("session-file-transfer")
+        let combo = eframe::egui::ComboBox::from_id_salt("session-file-transfer")
             .selected_text(transfer.protocol.label())
             .width(280.0)
             .show_ui(ui, |ui| {
@@ -531,7 +531,7 @@ impl NativeWorkstationApp {
         } else {
             self.model.form.terminal_profile.clone()
         };
-        let combo = eframe::egui::ComboBox::from_id_source("session-terminal-profile")
+        let combo = eframe::egui::ComboBox::from_id_salt("session-terminal-profile")
             .selected_text(selected_profile)
             .show_ui(ui, |ui| {
                 if ui

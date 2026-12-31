@@ -31,7 +31,7 @@ pub(super) fn theme_card_ui(
     kind: ThemeCardKind,
     [width, height]: [f32; 2],
 ) -> eframe::egui::Response {
-    use eframe::egui::{pos2, vec2, Align2, Color32, FontId, Rect, Rounding, Sense, Stroke};
+    use eframe::egui::{pos2, vec2, Align2, Color32, CornerRadius, FontId, Rect, Sense, Stroke};
 
     let (rect, response) = ui.allocate_exact_size(vec2(width, height), Sense::click());
     if !ui.is_rect_visible(rect) {
@@ -40,7 +40,7 @@ pub(super) fn theme_card_ui(
     let color = |[r, g, b]: [u8; 3]| Color32::from_rgb(r, g, b);
     let at = |index: usize| card.swatches.get(index).copied().unwrap_or([0, 0, 0]);
     let painter = ui.painter().with_clip_rect(rect);
-    let rounding = Rounding::same(6.0_f32);
+    let rounding = CornerRadius::same(6);
     let preview = Rect::from_min_size(rect.min, vec2(width, CARD_PREVIEW_HEIGHT));
 
     painter.rect_filled(preview, rounding, color(at(0)));
@@ -54,7 +54,7 @@ pub(super) fn theme_card_ui(
                 pos2(preview.min.x + 9.0, band.max.y + 9.0),
                 vec2(52.0, 15.0),
             );
-            painter.rect_filled(widget, Rounding::same(4.0_f32), color(at(2)));
+            painter.rect_filled(widget, CornerRadius::same(4), color(at(2)));
             painter.circle_filled(
                 pos2(widget.max.x + 16.0, widget.center().y),
                 6.0,
@@ -82,7 +82,7 @@ pub(super) fn theme_card_ui(
                 );
                 painter.rect_filled(
                     Rect::from_min_size(min, vec2(cell, cell)),
-                    Rounding::same(1.5_f32),
+                    CornerRadius::same(2),
                     color(at(TERMINAL_CARD_ANSI + slot)),
                 );
             }
@@ -133,7 +133,7 @@ pub(super) fn theme_card_ui(
     } else {
         Stroke::new(1.0_f32, ui.visuals().widgets.noninteractive.bg_stroke.color)
     };
-    painter.rect_stroke(preview, rounding, stroke);
+    painter.rect_stroke(preview, rounding, stroke, eframe::egui::StrokeKind::Middle);
     if response.hovered() {
         ui.ctx()
             .set_cursor_icon(eframe::egui::CursorIcon::PointingHand);

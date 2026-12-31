@@ -12,7 +12,7 @@ impl NativeWorkstationApp {
             return;
         }
         let mut decision: Option<bool> = None; // Some(true)=save, Some(false)=cancel
-        let center = ctx.screen_rect().center();
+        let center = ctx.content_rect().center();
         Window::new("Edit group")
             .collapsible(false)
             .resizable(true)
@@ -90,7 +90,7 @@ impl NativeWorkstationApp {
             .collapsible(false)
             .resizable(true)
             .movable(true)
-            .default_pos(ctx.screen_rect().center())
+            .default_pos(ctx.content_rect().center())
             .pivot(Align2::CENTER_CENTER)
             .default_width(320.0)
             .show(ctx, |ui| {
@@ -340,103 +340,100 @@ impl NativeWorkstationApp {
             let folder = &row.path;
             let members = members_by_folder.get(folder).unwrap_or(&no_members);
             let indent = row.depth as f32 * ui.spacing().indent;
-            egui::Frame::none()
-                .inner_margin(egui::Margin {
-                    left: indent,
-                    ..Default::default()
-                })
-                .show(ui, |ui| {
-                    let group_color = self.prefs.group_colors.get(folder).copied();
-                    let locked = self
-                        .prefs
-                        .group_locks
-                        .get(folder)
-                        .copied()
-                        .unwrap_or_default()
-                        .any();
-                    // A padlock precedes the name while the group is locked.
-                    let title = if locked {
-                        format!("{} {}", ph::LOCK, row.name)
+            let mut room = ui.available_rect_before_wrap();
+            room.min.x += indent;
+            ui.scope_builder(egui::UiBuilder::new().max_rect(room), |ui| {
+                let group_color = self.prefs.group_colors.get(folder).copied();
+                let locked = self
+                    .prefs
+                    .group_locks
+                    .get(folder)
+                    .copied()
+                    .unwrap_or_default()
+                    .any();
+                // A padlock precedes the name while the group is locked.
+                let title = if locked {
+                    format!("{} {}", ph::LOCK, row.name)
+                } else {
+                    row.name.clone()
+                };
+                let header = match group_color {
+                    Some([r, g, b]) => RichText::new(title)
+                        .color(Color32::from_rgb(r, g, b))
+                        .strong(),
+                    None => RichText::new(title).strong(),
+                };
+                // Honor the persisted collapsed state; a header click toggles it.
+                let collapsed = self.prefs.collapsed_groups.contains(folder);
+                let response = egui::CollapsingHeader::new(header)
+                    .open(Some(!collapsed))
+                    .show(ui, |ui| {
+                        show_members(
+                            ui,
+                            members,
+                            group_color,
+                            &group_names,
+                            &mut self.sessions_view.selected,
+                            &mut self.sessions_view.rename,
+                            &mut self.sessions_view.rename_focus,
+                            &mut self.sessions_view.rename_pending,
+                            &mut action,
+                            &mut session_drop,
+                            gradients,
+                            keyboard_owned,
+                            scroll_to.as_deref(),
+                            &mut clicked_row,
+                        );
+                    });
+                // A primary click on the header toggles (and persists) collapse.
+                if response.header_response.clicked() {
+                    if collapsed {
+                        self.prefs.collapsed_groups.remove(folder);
                     } else {
-                        row.name.clone()
-                    };
-                    let header = match group_color {
-                        Some([r, g, b]) => RichText::new(title)
-                            .color(Color32::from_rgb(r, g, b))
-                            .strong(),
-                        None => RichText::new(title).strong(),
-                    };
-                    // Honor the persisted collapsed state; a header click toggles it.
-                    let collapsed = self.prefs.collapsed_groups.contains(folder);
-                    let response = egui::CollapsingHeader::new(header)
-                        .open(Some(!collapsed))
-                        .show(ui, |ui| {
-                            show_members(
-                                ui,
-                                members,
-                                group_color,
-                                &group_names,
-                                &mut self.sessions_view.selected,
-                                &mut self.sessions_view.rename,
-                                &mut self.sessions_view.rename_focus,
-                                &mut self.sessions_view.rename_pending,
-                                &mut action,
-                                &mut session_drop,
-                                gradients,
-                                keyboard_owned,
-                                scroll_to.as_deref(),
-                                &mut clicked_row,
-                            );
-                        });
-                    // A primary click on the header toggles (and persists) collapse.
-                    if response.header_response.clicked() {
-                        if collapsed {
-                            self.prefs.collapsed_groups.remove(folder);
-                        } else {
-                            self.prefs.collapsed_groups.insert(folder.clone());
-                        }
-                        prefs_dirty = true;
+                        self.prefs.collapsed_groups.insert(folder.clone());
                     }
-                    // Right-click the group header for group-wide actions.
-                    response.header_response.context_menu(|ui| {
-                        // A parent holding only subfolders has nothing of its
-                        // own to connect.
-                        if !members.is_empty() {
-                            if ui
-                                .button(format!("Connect all ({})", members.len()))
-                                .clicked()
-                            {
-                                group_action = Some(GroupAction::ConnectAll(folder.clone()));
-                                ui.close_menu();
-                            }
-                            ui.separator();
-                        }
-                        if ui.button("Edit group\u{2026}").clicked() {
-                            group_action = Some(GroupAction::Edit(folder.clone()));
-                            ui.close_menu();
-                        }
-                        if ui.button("Ungroup sessions").clicked() {
-                            group_action = Some(GroupAction::Ungroup(folder.clone()));
-                            ui.close_menu();
+                    prefs_dirty = true;
+                }
+                // Right-click the group header for group-wide actions.
+                context_menu(&response.header_response, |ui| {
+                    // A parent holding only subfolders has nothing of its
+                    // own to connect.
+                    if !members.is_empty() {
+                        if ui
+                            .button(format!("Connect all ({})", members.len()))
+                            .clicked()
+                        {
+                            group_action = Some(GroupAction::ConnectAll(folder.clone()));
+                            ui.close();
                         }
                         ui.separator();
-                        if ui.button("Collapse all groups").clicked() {
-                            collapse_all = true;
-                            ui.close_menu();
-                        }
-                        if ui.button("Expand all groups").clicked() {
-                            expand_all = true;
-                            ui.close_menu();
-                        }
-                    });
+                    }
+                    if ui.button("Edit group\u{2026}").clicked() {
+                        group_action = Some(GroupAction::Edit(folder.clone()));
+                        ui.close();
+                    }
+                    if ui.button("Ungroup sessions").clicked() {
+                        group_action = Some(GroupAction::Ungroup(folder.clone()));
+                        ui.close();
+                    }
+                    ui.separator();
+                    if ui.button("Collapse all groups").clicked() {
+                        collapse_all = true;
+                        ui.close();
+                    }
+                    if ui.button("Expand all groups").clicked() {
+                        expand_all = true;
+                        ui.close();
+                    }
                 });
+            });
         }
         if let Some(members) = &ungrouped_members {
             // Ungrouped sessions live in their own collapsible "Ungrouped"
             // group (collapse state keyed by the empty string).
             let collapsed = self.prefs.collapsed_groups.contains("");
             let response = egui::CollapsingHeader::new(RichText::new("Ungrouped").weak())
-                .id_source("ungrouped-sessions")
+                .id_salt("ungrouped-sessions")
                 .open(Some(!collapsed))
                 .show(ui, |ui| {
                     show_members(

@@ -23,7 +23,7 @@ bar reports this machine too).
 
 ## 1. Shiny buttons with subtle highlights — done
 
-**The obstacle.** egui 0.28 draws a button's fill *inside* `Button::ui`, and
+**The obstacle.** egui draws a button's fill *inside* `Button::ui`, and
 `WidgetVisuals::weak_bg_fill` is a single `Color32`. There is no hook to shade
 it. Painting over the response rect afterwards covers the label.
 
@@ -196,7 +196,7 @@ Both items originally left open here are now done — see §10.
   "next" to advance to. Real support means reworking search into match
   positions with navigation. Not a menu entry.
 - **Detach a tab into its own window.** Needs a pane to move into its own
-  eframe viewport. eframe 0.28 supports deferred viewports, so it is feasible,
+  eframe viewport. eframe supports deferred viewports, so it is feasible,
   but it is an ownership change: which struct holds the pane, how input routes,
   how it rejoins.
 - **X11 / SSH / Toolbar / Misc settings tabs.** Deliberately absent from the

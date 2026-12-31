@@ -45,7 +45,6 @@ pub fn run_native_workstation() -> Result<(), eframe::Error> {
             .with_inner_size([1100.0, 720.0])
             .with_min_inner_size([900.0, 560.0])
             .with_icon(window_icon()),
-        follow_system_theme: true,
         ..Default::default()
     };
     // Through XWayland on a Wayland desktop unless the user chose native
@@ -71,6 +70,7 @@ pub fn run_native_workstation() -> Result<(), eframe::Error> {
         options,
         Box::new(|cc| {
             crate::terminal_fonts::install_terminal_fonts(&cc.egui_ctx);
+            set_text_sizes(&cc.egui_ctx);
             // The workstation owns Ctrl+=/Ctrl+- (terminal font size) and
             // Ctrl+0 (font reset), and the UI scale is a managed
             // preference; egui's built-in browser-style keyboard zoom

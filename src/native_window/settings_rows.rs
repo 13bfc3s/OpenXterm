@@ -9,8 +9,8 @@
 use super::*;
 use crate::controllers::settings_layout::{row_shape, RowShape};
 use eframe::egui::{
-    self, pos2, vec2, Align, Color32, Id, Layout, Rect, Response, RichText, Rounding, Sense, Shape,
-    Stroke, Ui, Vec2, WidgetInfo, WidgetType,
+    self, pos2, vec2, Align, Color32, CornerRadius, Id, Layout, Rect, Response, RichText, Sense,
+    Shape, Stroke, StrokeKind, Ui, Vec2, WidgetInfo, WidgetType,
 };
 
 /// Space between a card's edge and what is in it.
@@ -48,7 +48,7 @@ pub(super) fn settings_style(ui: &mut Ui) {
     // A row's words are part of its switch: a click on them is a click, not
     // the start of a text selection.
     style.interaction.selectable_labels = false;
-    let rounding = Rounding::same(5.0);
+    let rounding = CornerRadius::same(5);
     let widgets = &mut style.visuals.widgets;
     for state in [
         &mut widgets.noninteractive,
@@ -57,7 +57,7 @@ pub(super) fn settings_style(ui: &mut Ui) {
         &mut widgets.active,
         &mut widgets.open,
     ] {
-        state.rounding = rounding;
+        state.corner_radius = rounding;
     }
     // A scroll bar of its own beside the content, not one floating over it:
     // the cards span the page, and their right-hand edge would sit under it.
@@ -78,9 +78,9 @@ fn card_fill(visuals: &egui::Visuals) -> Color32 {
 
 fn card_frame(ui: &Ui) -> egui::Frame {
     let visuals = ui.visuals();
-    egui::Frame::none()
+    egui::Frame::new()
         .fill(card_fill(visuals))
-        .rounding(8.0)
+        .corner_radius(8.0)
         .stroke(Stroke::new(
             1.0_f32,
             visuals
@@ -256,16 +256,22 @@ fn row<R>(
         RowShape::Below => inner_width,
     };
 
-    let mut text = ui.child_ui_with_id_source(
-        Rect::from_min_size(pos2(left, top), vec2(text_width, MAX_ROW_TEXT_HEIGHT)),
-        Layout::top_down(Align::Min),
-        id.with("text"),
-        None,
+    let mut text = ui.new_child(
+        egui::UiBuilder::new()
+            .id_salt(id.with("text"))
+            .max_rect(Rect::from_min_size(
+                pos2(left, top),
+                vec2(text_width, MAX_ROW_TEXT_HEIGHT),
+            ))
+            .layout(Layout::top_down(Align::Min)),
     );
     if options.disabled {
         text.disable();
     }
     text.spacing_mut().item_spacing.y = 2.0;
+    // Only words here: the title's line is as tall as they are, not as tall
+    // as a button.
+    text.spacing_mut().interact_size.y = 0.0;
     text.horizontal_wrapped(|ui| {
         let title = ui.label(RichText::new(label).strong());
         // The found row's title takes the keyboard, so the next Tab is its
@@ -337,15 +343,7 @@ fn row<R>(
     // Under the control, so the control keeps its own clicks; never a Tab
     // stop, since the control is one already.
     let clicked = clickable && !options.disabled && {
-        let response = ui.interact(
-            row_rect,
-            id.with("row"),
-            Sense {
-                click: true,
-                drag: false,
-                focusable: false,
-            },
-        );
+        let response = ui.interact(row_rect, id.with("row"), Sense::CLICK);
         if response.hovered() {
             let fill = ui.visuals().widgets.hovered.weak_bg_fill;
             ui.painter().set(
@@ -357,11 +355,11 @@ fn row<R>(
         response.clicked()
     };
 
-    let mut control = ui.child_ui_with_id_source(
-        control_rect,
-        Layout::left_to_right(Align::Center),
-        id.with("control"),
-        None,
+    let mut control = ui.new_child(
+        egui::UiBuilder::new()
+            .id_salt(id.with("control"))
+            .max_rect(control_rect)
+            .layout(Layout::left_to_right(Align::Center)),
     );
     control.spacing_mut().item_spacing = vec2(8.0, 6.0);
     if options.disabled {
@@ -381,7 +379,12 @@ fn row<R>(
         let accent = ui.visuals().selection.stroke.color;
         ui.painter().set(
             mark,
-            Shape::rect_stroke(row_rect.shrink(2.0), 6.0, Stroke::new(1.5_f32, accent)),
+            Shape::rect_stroke(
+                row_rect.shrink(2.0),
+                6.0,
+                Stroke::new(1.5_f32, accent),
+                StrokeKind::Middle,
+            ),
         );
     }
     let placed = ui.allocate_rect(row_rect, Sense::hover());
@@ -393,12 +396,12 @@ fn row<R>(
 
 /// More of the setting above it: a gallery or a form, in the same card.
 pub(super) fn setting_body<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
-    egui::Frame::none()
+    egui::Frame::new()
         .inner_margin(egui::Margin {
-            left: CARD_PADDING.x,
-            right: CARD_PADDING.x,
-            top: 2.0,
-            bottom: 14.0,
+            left: CARD_PADDING.x as i8,
+            right: CARD_PADDING.x as i8,
+            top: 2,
+            bottom: 14,
         })
         .show(ui, |ui| {
             ui.set_min_width(ui.available_width());
@@ -417,8 +420,8 @@ pub(super) fn item_row<R>(
     actions: impl FnOnce(&mut Ui) -> R,
 ) -> R {
     row_divider(ui);
-    egui::Frame::none()
-        .inner_margin(egui::Margin::symmetric(CARD_PADDING.x, 8.0))
+    egui::Frame::new()
+        .inner_margin(egui::Margin::symmetric(CARD_PADDING.x as i8, 8))
         .show(ui, |ui| {
             ui.set_min_width(ui.available_width());
             ui.spacing_mut().item_spacing = vec2(8.0, 2.0);
@@ -448,7 +451,8 @@ pub(super) fn swatches_ui(ui: &mut Ui, colors: &[[u8; 3]]) {
             .rect_filled(at, 0.0, Color32::from_rgb(*r, *g, *b));
     }
     let outline = ui.visuals().widgets.noninteractive.bg_stroke;
-    ui.painter().rect_stroke(rect, 2.0, outline);
+    ui.painter()
+        .rect_stroke(rect, 2.0, outline, StrokeKind::Middle);
 }
 
 /// The button that opens and closes a gallery or a form under its row.
@@ -535,6 +539,7 @@ pub(super) fn nav_item(
                 rect.shrink(1.0),
                 6.0,
                 Stroke::new(1.5_f32, visuals.selection.stroke.color),
+                StrokeKind::Middle,
             );
         }
     }
@@ -584,7 +589,13 @@ pub(super) fn toggle_ui(ui: &mut Ui, on: &mut bool, label: &str) -> Response {
             )
         };
         let painter = ui.painter();
-        painter.rect(rect.shrink(0.5), radius, fill, Stroke::new(1.0_f32, edge));
+        painter.rect(
+            rect.shrink(0.5),
+            radius,
+            fill,
+            Stroke::new(1.0_f32, edge),
+            StrokeKind::Middle,
+        );
         let x = egui::lerp((rect.left() + radius)..=(rect.right() - radius), slide);
         painter.circle_filled(pos2(x, rect.center().y), radius - 4.5, knob);
         if response.has_focus() {
@@ -592,6 +603,7 @@ pub(super) fn toggle_ui(ui: &mut Ui, on: &mut bool, label: &str) -> Response {
                 rect.expand(2.5),
                 radius + 2.5,
                 Stroke::new(1.5_f32, visuals.selection.stroke.color),
+                StrokeKind::Middle,
             );
         }
     }
@@ -628,12 +640,12 @@ pub(super) fn pick_ui(
     at: Option<usize>,
 ) -> Option<usize> {
     let mut picked = None;
-    let combo = egui::ComboBox::from_id_source(("settings-choice", label))
+    let combo = egui::ComboBox::from_id_salt(("settings-choice", label))
         .selected_text(shown)
         // The caret every other button here opens with. egui's own is a solid
         // triangle that also points up where the list opens upward, which
         // from one row to the next reads as a different control.
-        .icon(|ui, rect, visuals, _, _| {
+        .icon(|ui, rect, visuals, _| {
             ui.painter().text(
                 rect.center(),
                 egui::Align2::CENTER_CENTER,
@@ -722,10 +734,11 @@ pub(super) fn settings_result_ui(
     reached: bool,
 ) -> Response {
     let shown = card_frame(ui)
-        .inner_margin(egui::Margin::symmetric(CARD_PADDING.x, 9.0))
+        .inner_margin(egui::Margin::symmetric(CARD_PADDING.x as i8, 9))
         .show(ui, |ui| {
             ui.set_min_width(ui.available_width());
             ui.spacing_mut().item_spacing.y = 2.0;
+            ui.spacing_mut().interact_size.y = 0.0;
             ui.horizontal_wrapped(|ui| {
                 ui.label(RichText::new(entry.label).strong());
                 let place = crate::controllers::settings_catalog::location(entry);
@@ -746,7 +759,8 @@ pub(super) fn settings_result_ui(
         } else {
             ui.visuals().widgets.hovered.bg_stroke
         };
-        ui.painter().rect_stroke(response.rect, 8.0, stroke);
+        ui.painter()
+            .rect_stroke(response.rect, 8.0, stroke, StrokeKind::Middle);
     }
     if reached {
         response.scroll_to_me(None);

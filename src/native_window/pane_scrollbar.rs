@@ -89,14 +89,7 @@ pub(super) fn overlay_scrollbar(
     if let Some(layout) = layout {
         let max_offset = max_scroll_offset(content_height, inner_rect.height());
         let visuals = ui.visuals().clone();
-        let tint = |color: eframe::egui::Color32| {
-            eframe::egui::Color32::from_rgba_unmultiplied(
-                color.r(),
-                color.g(),
-                color.b(),
-                (color.a() as f32 * alpha) as u8,
-            )
-        };
+        let tint = |color| translucent(color, alpha);
 
         // Handle: drag to scroll. The grab offset is remembered so the
         // handle tracks the pointer instead of jumping to center.

@@ -32,7 +32,7 @@ pub(super) fn rail_tab(
     use eframe::egui::{Color32, FontId, Sense, Stroke, Vec2};
 
     let width = ui.available_width();
-    let (icon, label) = ui.fonts(|fonts| {
+    let (icon, label) = ui.fonts_mut(|fonts| {
         (
             fonts.layout_no_wrap(
                 mode.rail_icon().to_string(),

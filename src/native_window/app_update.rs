@@ -82,7 +82,7 @@ impl NativeWorkstationApp {
             .collapsible(false)
             .resizable(true)
             .movable(true)
-            .default_pos(ctx.screen_rect().center())
+            .default_pos(ctx.content_rect().center())
             .pivot(Align2::CENTER_CENTER)
             .default_width(560.0)
             .open(&mut open)
@@ -187,7 +187,7 @@ impl NativeWorkstationApp {
                     ScrollArea::vertical()
                         .max_height(200.0)
                         .stick_to_bottom(true)
-                        .id_source("update-log")
+                        .id_salt("update-log")
                         .show(ui, |ui| {
                             for line in &state.log {
                                 ui.label(RichText::new(line).monospace().size(11.0));

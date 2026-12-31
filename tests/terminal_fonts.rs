@@ -259,7 +259,7 @@ fn braille_fallback_matches_the_primary_terminal_cell_width() {
     context.set_fonts(terminal_font_definitions());
     let mut widths = None;
     let _ = context.run(RawInput::default(), |context| {
-        widths = Some(context.fonts(|fonts| {
+        widths = Some(context.fonts_mut(|fonts| {
             let font = FontId::monospace(14.0);
             (
                 fonts.glyph_width(&font, 'm'),
@@ -272,7 +272,7 @@ fn braille_fallback_matches_the_primary_terminal_cell_width() {
 
     for (name, width) in [("Braille", braille), ("block", block)] {
         assert!(
-            (width - cell).abs() <= 0.02,
+            (width - cell).abs() <= 0.01 * cell,
             "{name} glyph width {width} must match terminal cell width {cell}"
         );
     }

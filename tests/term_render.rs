@@ -103,7 +103,7 @@ fn split_pane_rows_stack_vertically_inside_the_horizontal_layout() {
     // Match the real app: the bundled symbol font is appended to the
     // Monospace family, which is what fonts.row_height() measures.
     ctx.set_fonts(openxterm::terminal_fonts::terminal_font_definitions());
-    ctx.begin_frame(eframe::egui::RawInput {
+    ctx.begin_pass(eframe::egui::RawInput {
         screen_rect: Some(eframe::egui::Rect::from_min_size(
             eframe::egui::Pos2::ZERO,
             eframe::egui::vec2(800.0, 600.0),
@@ -115,7 +115,7 @@ fn split_pane_rows_stack_vertically_inside_the_horizontal_layout() {
     let mut rects: Vec<eframe::egui::Rect> = Vec::new();
     eframe::egui::CentralPanel::default().show(&ctx, |ui| {
         let font = FontId::monospace(14.0);
-        let line_height = ui.fonts(|fonts| fonts.row_height(&font));
+        let line_height = ui.fonts_mut(|fonts| fonts.row_height(&font));
         let lines = buffer.screen().styled_lines();
         let total = lines.len();
         // Replicate the split-pane nesting: a horizontal row wraps each
@@ -146,7 +146,7 @@ fn split_pane_rows_stack_vertically_inside_the_horizontal_layout() {
             );
         });
     });
-    let _ = ctx.end_frame();
+    let _ = ctx.end_pass();
 
     assert!(rects.len() >= 4, "expected a rect per rendered row");
     // Each row must begin at or below the previous row's bottom.
@@ -301,6 +301,134 @@ fn off_grid_glyphs_are_spaced_onto_the_cell_grid() {
             ("d".to_string(), -1.0),
         ]
     );
+}
+
+/// Glyphs that miss their cells by the same amount share a section, so a row
+/// of Chinese or of braille is one run and not one section a character.
+#[test]
+fn alike_off_grid_glyphs_share_a_run() {
+    use openxterm::term_render::{line_layout_on_grid, CellGrid};
+
+    let mut buffer = TerminalBuffer::new(20, 1);
+    buffer.feed("\u{65e5}\u{672c}\u{8a9e}ab".as_bytes());
+    let cells = &buffer.screen().styled_lines()[0];
+    let advance = |ch: char| if ch.is_ascii() { 6.0 } else { 10.0 };
+    let grid = CellGrid {
+        cell_width: 6.0,
+        advance: &advance,
+    };
+    let job = line_layout_on_grid(cells, FontId::monospace(12.0), &test_theme(), Some(&grid));
+    assert_eq!(job.sections.len(), 2);
+    assert_eq!(job.sections[0].format.extra_letter_spacing, 2.0);
+    assert_eq!(job.sections[1].leading_space, 2.0);
+}
+
+/// A combining mark takes no room, so the spacing that keeps a run on the grid
+/// must not be added for it: the cell gets a section of its own.
+#[test]
+fn a_combining_mark_does_not_push_the_row_off_the_grid() {
+    use openxterm::term_render::{line_layout_on_grid, CellGrid};
+
+    let mut buffer = TerminalBuffer::new(20, 1);
+    buffer.feed("abe\u{0301}cd".as_bytes());
+    let cells = &buffer.screen().styled_lines()[0];
+    let advance = |ch: char| if ch == '\u{0301}' { 0.0 } else { 6.25 };
+    let grid = CellGrid {
+        cell_width: 6.0,
+        advance: &advance,
+    };
+    let job = line_layout_on_grid(cells, FontId::monospace(12.0), &test_theme(), Some(&grid));
+    let laid: Vec<(String, f32, f32)> = job
+        .sections
+        .iter()
+        .map(|section| {
+            (
+                job.text[section.byte_range.clone()].to_string(),
+                section.leading_space,
+                section.format.extra_letter_spacing,
+            )
+        })
+        .collect();
+    assert_eq!(
+        laid,
+        vec![
+            ("ab".to_string(), 0.0, -0.25),
+            ("e\u{0301}".to_string(), -0.25, 0.0),
+            ("cd".to_string(), -0.25, -0.25),
+        ]
+    );
+}
+
+/// With the fonts the terminal really uses, every character of a long row is
+/// drawn in the cell the mouse, the cursor and the selection think it is in.
+/// The font's own advance is a fraction of a pixel off a cell, which over a
+/// row adds up to whole columns.
+#[test]
+fn every_column_of_a_long_row_is_drawn_on_the_cell_grid() {
+    use openxterm::native_window::terminal_cell_width;
+    use openxterm::term_render::{line_layout_on_grid, CellGrid};
+
+    let mut buffer = TerminalBuffer::new(120, 1);
+    buffer.feed("drwxr-xr-x \x1b[1;34msrc\x1b[0m \u{2502}\u{2500}\u{2588} \u{28ff} ".as_bytes());
+    buffer.feed(
+        "cafe\u{0301} \x1b[7mselected\x1b[0m \u{2192} \u{65e5}\u{672c} "
+            .repeat(4)
+            .as_bytes(),
+    );
+    let cells = buffer.screen().styled_lines()[0].clone();
+    assert!(cells.len() > 80, "a short row would hide the drift");
+
+    for pixels_per_point in [1.0_f32, 1.25, 1.5, 2.0] {
+        for size in [11.0, 13.0, 14.0, 15.0, 18.0] {
+            let ctx = eframe::egui::Context::default();
+            ctx.set_fonts(openxterm::terminal_fonts::terminal_font_definitions());
+            ctx.set_pixels_per_point(pixels_per_point);
+            let mut worst = (0.0_f32, 0);
+            // The scale takes effect from the second frame.
+            for _ in 0..2 {
+                let _ = ctx.run(eframe::egui::RawInput::default(), |ctx| {
+                    let font = FontId::monospace(size);
+                    let scale = ctx.pixels_per_point();
+                    worst = ctx.fonts_mut(|fonts| {
+                        let cell_width = terminal_cell_width(fonts.glyph_width(&font, 'm'), scale);
+                        let shared = std::cell::RefCell::new(fonts);
+                        let grid = CellGrid {
+                            cell_width,
+                            advance: &|ch| shared.borrow_mut().glyph_width(&font, ch),
+                        };
+                        let job =
+                            line_layout_on_grid(&cells, font.clone(), &test_theme(), Some(&grid));
+                        let galley = shared.borrow_mut().layout_job(job);
+                        let mut columns = cells
+                            .iter()
+                            .enumerate()
+                            .filter(|(_, cell)| !cell.is_wide_continuation())
+                            .map(|(column, _)| column);
+                        let mut worst = (0.0_f32, 0);
+                        for glyph in &galley.rows[0].glyphs {
+                            if glyph.chr == '\u{0301}' {
+                                continue;
+                            }
+                            let column = columns.next().expect("a glyph per cell");
+                            let off = (glyph.pos.x - column as f32 * cell_width).abs() * scale;
+                            if off > worst.0 {
+                                worst = (off, column);
+                            }
+                        }
+                        assert_eq!(columns.next(), None);
+                        worst
+                    });
+                });
+            }
+            assert_eq!(ctx.pixels_per_point(), pixels_per_point);
+            assert!(
+                worst.0 < 0.1,
+                "at {size} pt and {pixels_per_point}x, column {} is {} pixels off",
+                worst.1,
+                worst.0
+            );
+        }
+    }
 }
 
 /// Without a grid, or when every glyph is already cell-wide, the layout is

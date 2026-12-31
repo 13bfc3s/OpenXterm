@@ -13,7 +13,7 @@ all-features = false
 # Any advisory against a locked crate fails. An exception goes in `ignore`
 # with the advisory id and why it is acceptable.
 ignore = [
-    # ttf-parser is unmaintained, not vulnerable. egui 0.28 parses fonts with
+    # ttf-parser is unmaintained, not vulnerable. egui 0.33 parses fonts with
     # it (through ab_glyph), and the tests read the bundled symbol font with
     # it. It goes when egui moves to a maintained parser; until then the only
     # fonts it reads are ones OpenXterm ships or the user installed.
@@ -46,8 +46,8 @@ confidence-threshold = 0.9
 # to the font files, whose license texts every package carries
 # (assets/licenses/egui-fonts).
 [[licenses.exceptions]]
-crate = "epaint"
-allow = ["OFL-1.1", "LicenseRef-UFL-1.0"]
+crate = "epaint_default_fonts"
+allow = ["OFL-1.1", "Ubuntu-font-1.0"]
 
 [bans]
 multiple-versions = "allow"

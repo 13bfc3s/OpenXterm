@@ -48,16 +48,34 @@ pub fn gradient_stops(
     (top, bottom)
 }
 
+/// `color`, see-through: `alpha` of it, from 0 to 1, over what is below.
+///
+/// Scaled in linear light, which comes out brighter than egui's own helpers
+/// (`from_white_alpha`, `linear_multiply`): they did the same up to 0.31, and
+/// every see-through color here was picked to look right this way.
+pub(super) fn translucent(color: eframe::egui::Color32, alpha: f32) -> eframe::egui::Color32 {
+    use eframe::egui::ecolor::{gamma_u8_from_linear_f32, linear_f32_from_gamma_u8};
+
+    let alpha = alpha.clamp(0.0, 1.0);
+    let scale = |channel| gamma_u8_from_linear_f32(linear_f32_from_gamma_u8(channel) * alpha);
+    eframe::egui::Color32::from_rgba_premultiplied(
+        scale(color.r()),
+        scale(color.g()),
+        scale(color.b()),
+        (f32::from(color.a()) * alpha).round() as u8,
+    )
+}
+
 /// The color of the hairline highlight along a surface's top edge - the "shiny"
 /// part. Brighter than the gradient's own top stop so the edge catches light,
 /// and translucent so it works over any fill.
 pub fn highlight_stroke_color(dark: bool) -> eframe::egui::Color32 {
     if dark {
-        eframe::egui::Color32::from_white_alpha(26)
+        translucent(eframe::egui::Color32::WHITE, 0.1)
     } else {
         // A white hairline is invisible on a light surface, so the cue there is
         // a faint dark line along the bottom instead, applied by the caller.
-        eframe::egui::Color32::from_white_alpha(80)
+        translucent(eframe::egui::Color32::WHITE, 0.31)
     }
 }
 
@@ -176,7 +194,7 @@ pub(super) const GRADIENT_ARC_STEPS: usize = 6;
 /// Returned rather than painted so a caller can batch it with other shapes.
 pub fn rounded_vertical_gradient(
     rect: eframe::egui::Rect,
-    rounding: eframe::egui::Rounding,
+    rounding: eframe::egui::CornerRadius,
     top: eframe::egui::Color32,
     bottom: eframe::egui::Color32,
 ) -> eframe::egui::Shape {
@@ -190,10 +208,10 @@ pub fn rounded_vertical_gradient(
     let limit = rect.width().min(rect.height()) / 2.0;
     let clamp = |radius: f32| radius.clamp(0.0, limit);
     let (nw, ne, se, sw) = (
-        clamp(rounding.nw),
-        clamp(rounding.ne),
-        clamp(rounding.se),
-        clamp(rounding.sw),
+        clamp(rounding.nw.into()),
+        clamp(rounding.ne.into()),
+        clamp(rounding.se.into()),
+        clamp(rounding.sw.into()),
     );
     // Screen space has y growing downward, so an angle of 1.5 quarter-turns
     // points up. Listed so the sweeps join end to start and the angle rises
@@ -259,7 +277,7 @@ pub fn rounded_vertical_gradient(
 /// held button read as pushed in rather than merely recolored.
 pub fn raised_surface_shapes(
     rect: eframe::egui::Rect,
-    rounding: eframe::egui::Rounding,
+    rounding: eframe::egui::CornerRadius,
     base: eframe::egui::Color32,
     dark: bool,
     strength: f32,
@@ -280,7 +298,7 @@ pub fn raised_surface_shapes(
     if !pressed {
         // Inset past the corner arcs so the hairline stays on the straight run
         // of the top edge rather than cutting across the curves.
-        let inset = rounding.nw.max(rounding.ne).max(0.0);
+        let inset = f32::from(rounding.nw.max(rounding.ne));
         let (left, right) = (rect.left() + inset, rect.right() - inset);
         if right > left {
             let y = rect.top() + 0.5;
@@ -319,11 +337,11 @@ pub const GLOSS_STRENGTH: f32 = 0.085;
 /// [`NativeWindow::gloss_slot`].
 pub fn gloss_shapes(
     rect: eframe::egui::Rect,
-    rounding: eframe::egui::Rounding,
+    rounding: eframe::egui::CornerRadius,
     dark: bool,
     strength: f32,
 ) -> Vec<eframe::egui::Shape> {
-    use eframe::egui::{pos2, Color32, Rect, Rounding, Shape, Stroke};
+    use eframe::egui::{pos2, Color32, CornerRadius, Rect, Shape, Stroke};
 
     if !rect.is_positive() {
         return Vec::new();
@@ -331,7 +349,7 @@ pub fn gloss_shapes(
     // Light themes get a shallower wash for the same reason light gradients do:
     // the delta that reads as subtle against a dark surface reads as dirty
     // against a near-white one.
-    let alpha = (strength.clamp(0.0, 0.5) * if dark { 1.0 } else { 0.6 } * 255.0) as u8;
+    let alpha = strength.clamp(0.0, 0.5) * if dark { 1.0 } else { 0.6 };
     let middle = rect.center().y;
     let upper = Rect::from_x_y_ranges(rect.x_range(), rect.top()..=middle);
     let lower = Rect::from_x_y_ranges(rect.x_range(), middle..=rect.bottom());
@@ -340,28 +358,28 @@ pub fn gloss_shapes(
     let mut shapes = vec![
         rounded_vertical_gradient(
             upper,
-            Rounding {
+            CornerRadius {
                 nw: rounding.nw,
                 ne: rounding.ne,
-                sw: 0.0,
-                se: 0.0,
+                sw: 0,
+                se: 0,
             },
-            Color32::from_white_alpha(alpha),
+            translucent(Color32::WHITE, alpha),
             Color32::TRANSPARENT,
         ),
         rounded_vertical_gradient(
             lower,
-            Rounding {
-                nw: 0.0,
-                ne: 0.0,
+            CornerRadius {
+                nw: 0,
+                ne: 0,
                 sw: rounding.sw,
                 se: rounding.se,
             },
             Color32::TRANSPARENT,
-            Color32::from_black_alpha(alpha),
+            translucent(Color32::BLACK, alpha),
         ),
     ];
-    let inset = rounding.nw.max(rounding.ne).max(0.0);
+    let inset = f32::from(rounding.nw.max(rounding.ne));
     let (left, right) = (rect.left() + inset, rect.right() - inset);
     if right > left {
         let y = rect.top() + 0.5;
@@ -397,7 +415,7 @@ pub fn paint_gloss(
     ui: &eframe::egui::Ui,
     slot: Option<eframe::egui::layers::ShapeIdx>,
     rect: eframe::egui::Rect,
-    rounding: eframe::egui::Rounding,
+    rounding: eframe::egui::CornerRadius,
 ) {
     let Some(slot) = slot else {
         return;
@@ -440,7 +458,7 @@ pub fn shiny_button(
     let shapes = raised_surface_shapes(
         // `Button::ui` expands the frame it paints by the same amount.
         response.rect.expand2(Vec2::splat(visuals.expansion)),
-        visuals.rounding,
+        visuals.corner_radius,
         visuals.weak_bg_fill,
         ui.visuals().dark_mode,
         BUTTON_GRADIENT_STRENGTH,

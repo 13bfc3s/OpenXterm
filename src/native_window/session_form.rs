@@ -346,7 +346,7 @@ pub fn session_choice_label<'a>(value: &'a str, choices: &[(&'a str, &'a str)]) 
 /// Up and Down on a focused dropdown step its choice, as a closed GTK combo
 /// box does; `at` is the current choice among `count`. Returns the new one.
 ///
-/// egui 0.28's dropdowns take no arrow keys: Down moved the focus to the
+/// egui's own dropdowns take no arrow keys: Down moved the focus to the
 /// widget below, behind the open list, and Enter then opened that one, so
 /// no dropdown could be changed without the mouse (found in the
 /// keyboard-only pass of #150). The focus lock keeps the arrows here.
@@ -395,7 +395,7 @@ pub(super) fn session_choice(
     choices: &[(&str, &str)],
 ) {
     let shown = session_choice_label(value, choices).to_string();
-    let combo = eframe::egui::ComboBox::from_id_source(id)
+    let combo = eframe::egui::ComboBox::from_id_salt(id)
         .selected_text(shown)
         .width(280.0)
         .show_ui(ui, |ui| {
