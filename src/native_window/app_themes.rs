@@ -3,17 +3,76 @@
 use super::*;
 
 impl NativeWorkstationApp {
-    /// The custom color scheme editor in Settings: list, edit, and build
-    /// themes with color pickers instead of hand-editing prefs.json.
-    pub(super) fn show_ui_theme_editor(&mut self, ui: &mut eframe::egui::Ui) {
+    /// The custom window schemes in Settings: the ones saved, and a form that
+    /// builds one with color pickers instead of hand-editing prefs.json.
+    pub(super) fn show_ui_theme_editor(
+        &mut self,
+        ui: &mut eframe::egui::Ui,
+        ctx: SettingsPageContext,
+    ) {
+        use eframe::egui::RichText;
+
+        setting_row(ui, ctx, "Custom window schemes", |ui| {
+            let drawer = SettingsDrawer::WindowSchemeForm;
+            let opened = drawer_button(ui, &mut self.settings_view.drawer, drawer, "New scheme");
+            // A new one, not the saved scheme last edited. A draft that was
+            // never saved is kept.
+            let name = &self.settings_view.ui_theme_form.name;
+            if opened && self.prefs.custom_ui_themes.iter().any(|t| t.name == *name) {
+                self.settings_view.ui_theme_form = Default::default();
+            }
+        });
+        if self.settings_view.drawer == Some(SettingsDrawer::WindowSchemeForm) {
+            setting_body(ui, |ui| self.ui_theme_form(ui));
+        }
+        let mut remove: Option<usize> = None;
+        let mut edit: Option<usize> = None;
+        for (index, theme) in self.prefs.custom_ui_themes.iter().enumerate() {
+            let colors = [
+                theme.background,
+                theme.panel,
+                theme.widget,
+                theme.accent,
+                theme.text,
+            ];
+            item_row(
+                ui,
+                &theme.name,
+                |ui| {
+                    let base = if theme.dark { "Dark" } else { "Light" };
+                    ui.label(RichText::new(base).small().weak());
+                },
+                |ui| {
+                    if ui.button("Remove").clicked() {
+                        remove = Some(index);
+                    }
+                    if ui.button("Edit").clicked() {
+                        edit = Some(index);
+                    }
+                    swatches_ui(ui, &colors);
+                },
+            );
+        }
+        if let Some(index) = edit {
+            self.settings_view.ui_theme_form = self.prefs.custom_ui_themes[index].clone();
+            self.settings_view.drawer = Some(SettingsDrawer::WindowSchemeForm);
+        }
+        if let Some(index) = remove {
+            let removed = self.prefs.custom_ui_themes.remove(index);
+            // Deselect a removed scheme so the UI reverts to its preset.
+            if self.prefs.ui_theme_custom.as_deref() == Some(removed.name.as_str()) {
+                self.prefs.ui_theme_custom = None;
+            }
+            let _ = self.prefs.save();
+        }
+    }
+
+    fn ui_theme_form(&mut self, ui: &mut eframe::egui::Ui) {
         use crate::controllers::theme_palette;
 
-        ui.weak(concat!(
-            "Saved schemes join the presets in the gallery above. Edit copies a ",
-            "scheme into the form; saving under the same name updates it, and ",
-            "saving selects it."
-        ));
-
+        ui.weak(
+            "Saving under a name you already used updates that scheme. Saving also selects it.",
+        );
         // Ten colors is a lot to pick by hand, and the derivation that builds
         // the nineteen imported schemes' chrome works on any scheme at all - so
         // it is offered as a starting point rather than reserved for the
@@ -23,11 +82,10 @@ impl NativeWorkstationApp {
             if ui
                 .button(format!("Start from '{scheme_name}'"))
                 .on_hover_text(concat!(
-                    "Derives all ten chrome colors from the selected terminal ",
-                    "color scheme - its background and foreground become the ",
-                    "surface ramp and the text, and its most colorful bright ",
-                    "ANSI slot becomes the accent. Loaded into the form below, ",
-                    "not saved, so you can adjust it first."
+                    "Works out all ten colors from the terminal scheme you use: ",
+                    "its background and text, and its most colorful bright color ",
+                    "as the accent. They go into the form below, not saved, so ",
+                    "you can adjust them first."
                 ))
                 .clicked()
             {
@@ -54,7 +112,7 @@ impl NativeWorkstationApp {
                 taken.extend(self.prefs.custom_ui_themes.iter().map(|t| t.name.clone()));
                 self.settings_view.ui_theme_form =
                     palette.to_config(crate::controllers::scheme_io::unique_name(
-                        &format!("{scheme_name} chrome"),
+                        &format!("{scheme_name} window"),
                         &taken,
                     ));
             }
@@ -83,122 +141,54 @@ impl NativeWorkstationApp {
         });
         ui.add_space(6.0);
 
-        let mut remove: Option<usize> = None;
-        let mut edit: Option<usize> = None;
-        eframe::egui::Grid::new("custom_ui_themes")
-            .num_columns(4)
-            .striped(true)
+        let form = &mut self.settings_view.ui_theme_form;
+        settings_form(ui, "custom-window-scheme", |ui| {
+            ui.label("Name");
+            form_field(ui, &mut form.name, "");
+            ui.end_row();
+            ui.label("Dark");
+            ui.horizontal(|ui| {
+                toggle_ui(ui, &mut form.dark, "Dark");
+                ui.weak("Shadows and scrollbars for a dark background");
+            });
+            ui.end_row();
+        });
+        ui.add_space(6.0);
+        // Four to a line where they fit, two where they do not.
+        let mut colors = [
+            ("Background", &mut form.background),
+            ("Panels", &mut form.panel),
+            ("Text fields", &mut form.inset),
+            ("Striped rows", &mut form.striped),
+            ("Buttons", &mut form.widget),
+            ("Button, hovered", &mut form.widget_hover),
+            ("Button, pressed", &mut form.widget_active),
+            ("Outlines", &mut form.outline),
+            ("Text", &mut form.text),
+            ("Accent", &mut form.accent),
+        ];
+        let columns = if ui.available_width() < 560.0 { 2 } else { 4 };
+        eframe::egui::Grid::new("custom-window-scheme-colors")
+            .num_columns(columns)
+            .spacing([14.0, 6.0])
             .show(ui, |ui| {
-                for (index, theme) in self.prefs.custom_ui_themes.iter().enumerate() {
-                    ui.label(&theme.name);
-                    ui.horizontal(|ui| {
-                        // Swatch strip previews the key palette slots.
-                        for [r, g, b] in [
-                            theme.background,
-                            theme.panel,
-                            theme.widget,
-                            theme.accent,
-                            theme.text,
-                        ] {
-                            let (rect, _) = ui.allocate_exact_size(
-                                eframe::egui::vec2(12.0, 12.0),
-                                eframe::egui::Sense::hover(),
-                            );
-                            ui.painter().rect_filled(
-                                rect,
-                                2.0,
-                                eframe::egui::Color32::from_rgb(r, g, b),
-                            );
-                        }
-                    });
-                    if ui.small_button("Edit").clicked() {
-                        edit = Some(index);
-                    }
-                    if ui.small_button("Remove").clicked() {
-                        remove = Some(index);
+                for line in colors.chunks_mut(columns) {
+                    for (label, color) in line {
+                        ui.horizontal(|ui| {
+                            ui.color_edit_button_srgb(color);
+                            ui.label(*label);
+                        });
                     }
                     ui.end_row();
                 }
             });
-        if let Some(index) = edit {
-            self.settings_view.ui_theme_form = self.prefs.custom_ui_themes[index].clone();
-        }
-        if let Some(index) = remove {
-            let removed = self.prefs.custom_ui_themes.remove(index);
-            // Deselect a removed scheme so the UI reverts to its preset.
-            if self.prefs.ui_theme_custom.as_deref() == Some(removed.name.as_str()) {
-                self.prefs.ui_theme_custom = None;
-            }
-            let _ = self.prefs.save();
-        }
-
-        eframe::egui::Grid::new("custom_ui_theme_form")
-            .num_columns(4)
-            .spacing([10.0, 6.0])
-            .show(ui, |ui| {
-                ui.label("Name");
-                ui.add(
-                    eframe::egui::TextEdit::singleline(&mut self.settings_view.ui_theme_form.name)
-                        .desired_width(140.0),
-                );
-                ui.checkbox(&mut self.settings_view.ui_theme_form.dark, "Dark base");
-                ui.end_row();
-
-                // Each labeled color picker edits one palette slot.
-                let swatch = |ui: &mut eframe::egui::Ui, label: &str, color: &mut [u8; 3]| {
-                    ui.horizontal(|ui| {
-                        ui.color_edit_button_srgb(color);
-                        ui.label(label);
-                    });
-                };
-                swatch(
-                    ui,
-                    "Background",
-                    &mut self.settings_view.ui_theme_form.background,
-                );
-                swatch(ui, "Panels", &mut self.settings_view.ui_theme_form.panel);
-                swatch(ui, "Inset", &mut self.settings_view.ui_theme_form.inset);
-                swatch(ui, "Striped", &mut self.settings_view.ui_theme_form.striped);
-                ui.end_row();
-                swatch(ui, "Widget", &mut self.settings_view.ui_theme_form.widget);
-                swatch(
-                    ui,
-                    "Widget hover",
-                    &mut self.settings_view.ui_theme_form.widget_hover,
-                );
-                swatch(
-                    ui,
-                    "Widget active",
-                    &mut self.settings_view.ui_theme_form.widget_active,
-                );
-                swatch(ui, "Outline", &mut self.settings_view.ui_theme_form.outline);
-                ui.end_row();
-                swatch(ui, "Text", &mut self.settings_view.ui_theme_form.text);
-                swatch(ui, "Accent", &mut self.settings_view.ui_theme_form.accent);
-                ui.end_row();
-            });
+        ui.add_space(4.0);
 
         // The draft's own readability, live. Building ten colors by eye is
         // exactly where a 2.4:1 panel gets saved and selected without anyone
         // noticing until they try to read something on it.
         let draft = theme_palette::ChromePalette::from_config(&self.settings_view.ui_theme_form);
-        let readings = theme_palette::chrome_contrast(&draft);
-        ui.horizontal_wrapped(|ui| {
-            ui.label(eframe::egui::RichText::new("This draft").small().strong());
-            for reading in &readings {
-                ui.separator();
-                contrast_reading_ui(ui, reading);
-            }
-        });
-        if let Some(worst) = theme_palette::weakest(&readings) {
-            if !worst.grade.passes_body_text() {
-                ui.label(
-                    eframe::egui::RichText::new(worst.grade.advice())
-                        .small()
-                        .weak(),
-                );
-            }
-        }
+        chrome_contrast_ui(ui, "This draft", &draft);
         ui.add_space(4.0);
 
         ui.horizontal(|ui| {
@@ -229,6 +219,7 @@ impl NativeWorkstationApp {
                     self.prefs.ui_theme_custom = Some(name);
                     self.settings_view.ui_theme_form =
                         crate::ui_prefs::CustomUiThemeConfig::default();
+                    self.settings_view.drawer = None;
                     let _ = self.prefs.save();
                     self.notices.acknowledge_all();
                 }
@@ -247,33 +238,23 @@ impl NativeWorkstationApp {
     /// box that just showed you a scheme is the box you paste the next one
     /// into. The formats and their error messages are
     /// [`crate::controllers::scheme_io`].
-    pub(super) fn show_scheme_transfer(&mut self, ui: &mut eframe::egui::Ui) {
+    pub(super) fn show_scheme_transfer(
+        &mut self,
+        ui: &mut eframe::egui::Ui,
+        ctx: SettingsPageContext,
+    ) {
+        setting_row(ui, ctx, "Import or export a color scheme", |ui| {
+            let drawer = SettingsDrawer::SchemeTransfer;
+            drawer_button(ui, &mut self.settings_view.drawer, drawer, "Open");
+        });
+        if self.settings_view.drawer == Some(SettingsDrawer::SchemeTransfer) {
+            setting_body(ui, |ui| self.scheme_transfer_form(ui));
+        }
+    }
+
+    fn scheme_transfer_form(&mut self, ui: &mut eframe::egui::Ui) {
         use crate::controllers::scheme_io;
         use eframe::egui::RichText;
-
-        ui.add_space(8.0);
-        ui.separator();
-        ui.horizontal(|ui| {
-            let label = if self.settings_view.scheme_transfer_open {
-                "\u{25be} Import or export a scheme"
-            } else {
-                "\u{25b8} Import or export a scheme"
-            };
-            if ui
-                .selectable_label(self.settings_view.scheme_transfer_open, label)
-                .on_hover_text(
-                    "Reads terminal.sexy JSON, Windows Terminal JSON, and Xresources. \
-                     Writes terminal.sexy JSON, which this box and terminal.sexy's own \
-                     editor both read back.",
-                )
-                .clicked()
-            {
-                self.settings_view.scheme_transfer_open = !self.settings_view.scheme_transfer_open;
-            }
-        });
-        if !self.settings_view.scheme_transfer_open {
-            return;
-        }
 
         ui.horizontal_wrapped(|ui| {
             if ui
@@ -389,15 +370,57 @@ impl NativeWorkstationApp {
         }
     }
 
-    pub(super) fn show_theme_editor(&mut self, ui: &mut eframe::egui::Ui) {
-        use crate::controllers::theme_palette;
-        use eframe::egui::Grid;
+    /// The custom terminal schemes in Settings: the ones saved, and the form
+    /// that builds one.
+    pub(super) fn show_theme_editor(
+        &mut self,
+        ui: &mut eframe::egui::Ui,
+        ctx: SettingsPageContext,
+    ) {
+        setting_row(ui, ctx, "Custom terminal schemes", |ui| {
+            let drawer = SettingsDrawer::TerminalSchemeForm;
+            let opened = drawer_button(ui, &mut self.settings_view.drawer, drawer, "New scheme");
+            let name = &self.settings_view.theme_form.name;
+            if opened && self.prefs.custom_themes.iter().any(|t| t.name == *name) {
+                self.settings_view.theme_form = Default::default();
+            }
+        });
+        if self.settings_view.drawer == Some(SettingsDrawer::TerminalSchemeForm) {
+            setting_body(ui, |ui| self.terminal_theme_form(ui));
+        }
+        let mut remove: Option<usize> = None;
+        let mut edit: Option<usize> = None;
+        for (index, theme) in self.prefs.custom_themes.iter().enumerate() {
+            let mut colors = vec![theme.foreground, theme.background];
+            colors.extend(theme.ansi.iter().take(8));
+            item_row(
+                ui,
+                &theme.name,
+                |ui| swatches_ui(ui, &colors),
+                |ui| {
+                    if ui.button("Remove").clicked() {
+                        remove = Some(index);
+                    }
+                    if ui.button("Edit").clicked() {
+                        edit = Some(index);
+                    }
+                },
+            );
+        }
+        if let Some(index) = edit {
+            self.settings_view.theme_form = self.prefs.custom_themes[index].clone();
+            self.settings_view.drawer = Some(SettingsDrawer::TerminalSchemeForm);
+        }
+        if let Some(index) = remove {
+            self.prefs.custom_themes.remove(index);
+            let _ = self.prefs.save();
+        }
+    }
 
-        ui.weak(concat!(
-            "Saved schemes join the built-ins in every scheme gallery and in ",
-            "the terminal profiles. Edit copies an existing scheme into the ",
-            "form; saving under the same name updates it."
-        ));
+    fn terminal_theme_form(&mut self, ui: &mut eframe::egui::Ui) {
+        use crate::controllers::theme_palette;
+
+        ui.weak("Saving under a name you already used updates that scheme.");
         ui.horizontal_wrapped(|ui| {
             let selected = self.prefs.terminal_theme.clone();
             if ui
@@ -430,70 +453,28 @@ impl NativeWorkstationApp {
             }
         });
         ui.add_space(6.0);
-        let mut remove: Option<usize> = None;
-        let mut edit: Option<usize> = None;
-        Grid::new("custom_themes")
-            .num_columns(4)
-            .striped(true)
-            .show(ui, |ui| {
-                for (index, theme) in self.prefs.custom_themes.iter().enumerate() {
-                    ui.label(&theme.name);
-                    ui.horizontal(|ui| {
-                        // A small swatch strip previews the scheme.
-                        for color in [theme.foreground, theme.background]
-                            .iter()
-                            .chain(theme.ansi.iter().take(8))
-                        {
-                            let [r, g, b] = *color;
-                            let (rect, _) = ui.allocate_exact_size(
-                                eframe::egui::vec2(12.0, 12.0),
-                                eframe::egui::Sense::hover(),
-                            );
-                            ui.painter().rect_filled(
-                                rect,
-                                2.0,
-                                eframe::egui::Color32::from_rgb(r, g, b),
-                            );
-                        }
-                    });
-                    if ui.small_button("Edit").clicked() {
-                        edit = Some(index);
-                    }
-                    if ui.small_button("Remove").clicked() {
-                        remove = Some(index);
-                    }
-                    ui.end_row();
-                }
-            });
-        if let Some(index) = edit {
-            self.settings_view.theme_form = self.prefs.custom_themes[index].clone();
-        }
-        if let Some(index) = remove {
-            self.prefs.custom_themes.remove(index);
-            let _ = self.prefs.save();
-        }
-
-        ui.horizontal(|ui| {
+        settings_form(ui, "custom-terminal-scheme", |ui| {
+            let form = &mut self.settings_view.theme_form;
             ui.label("Name");
-            ui.add(
-                eframe::egui::TextEdit::singleline(&mut self.settings_view.theme_form.name)
-                    .desired_width(140.0),
-            );
+            form_field(ui, &mut form.name, "");
+            ui.end_row();
             ui.label("Text");
-            ui.color_edit_button_srgb(&mut self.settings_view.theme_form.foreground);
-            ui.label("Background");
-            ui.color_edit_button_srgb(&mut self.settings_view.theme_form.background);
-        });
-        ui.horizontal(|ui| {
-            ui.label("ANSI 0-7 ");
-            for color in &mut self.settings_view.theme_form.ansi[..8] {
-                ui.color_edit_button_srgb(color);
-            }
-        });
-        ui.horizontal(|ui| {
-            ui.label("ANSI 8-15");
-            for color in &mut self.settings_view.theme_form.ansi[8..] {
-                ui.color_edit_button_srgb(color);
+            ui.horizontal(|ui| {
+                ui.color_edit_button_srgb(&mut form.foreground);
+                ui.label("on");
+                ui.color_edit_button_srgb(&mut form.background);
+            });
+            ui.end_row();
+            let (normal, bright) = form.ansi.split_at_mut(8);
+            for (label, colors) in [("ANSI 0-7", normal), ("ANSI 8-15", bright)] {
+                ui.label(label);
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 4.0;
+                    for color in colors {
+                        ui.color_edit_button_srgb(color);
+                    }
+                });
+                ui.end_row();
             }
         });
         // The draft's own readability. `terminal_contrast` also names the slots
@@ -504,13 +485,7 @@ impl NativeWorkstationApp {
             self.settings_view.theme_form.foreground,
             &self.settings_view.theme_form.ansi,
         );
-        let color = if report.text_grade.passes_body_text() {
-            ui.visuals().weak_text_color()
-        } else {
-            eframe::egui::Color32::from_rgb(230, 160, 60)
-        };
-        ui.colored_label(color, format!("This draft \u{2014} {}", report.summary()))
-            .on_hover_text(report.text_grade.advice());
+        terminal_contrast_ui(ui, &report, "This draft: ");
         ui.add_space(4.0);
 
         ui.horizontal(|ui| {
@@ -538,6 +513,7 @@ impl NativeWorkstationApp {
                         self.prefs.custom_themes.push(theme);
                     }
                     self.settings_view.theme_form = crate::ui_prefs::CustomThemeConfig::default();
+                    self.settings_view.drawer = None;
                     let _ = self.prefs.save();
                     self.notices.acknowledge_all();
                 }

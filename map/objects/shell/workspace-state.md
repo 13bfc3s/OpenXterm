@@ -3,7 +3,7 @@ type: object
 cluster: shell
 universe: live
 status: verified
-verified: 2026-12-17 @ 8608798
+verified: 2026-12-17 @ 1ef1ddc
 entity: src/workspace_state.rs
 description: "Persisted workspace layout (`workspace.json`): tabs, splits, panes, origins"
 ---
@@ -18,7 +18,7 @@ Autosave never replaces a saved layout with an empty one while the restore offer
 
 ## Shape
 
-- `WorkspaceTab`: `src/workspace_state.rs:111`
+- `WorkspaceTab`: `src/workspace_state.rs:113`
 - autosave: `src/controllers/workspace_autosave.rs:78`
 - migration: `src/controllers/workspace_migration.rs:34`
 

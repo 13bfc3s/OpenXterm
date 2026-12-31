@@ -1,7 +1,7 @@
 ---
 type: process
 status: verified
-verified: 2026-12-17 @ 8608798
+verified: 2026-12-17 @ 1ef1ddc
 description: "A tab splits into panes; typed or pasted input can go to every pane"
 consumes: [../objects/terminal/terminal-workspace.md]
 produces: [../objects/terminal/terminal-workspace.md]
@@ -21,7 +21,7 @@ Remapping four pane-indexed vectors together is the known hazard (ticket 18); th
 
 ## Steps
 
-1. Open/add split: `src/native_window/app_panes.rs:155`
+1. Open/add split: `src/native_window/app_panes.rs:229`
 2. Broadcast targets: `src/controllers/broadcast_targets.rs:28`
 3. Deliver paste: `src/native_window/app_paste.rs:49`
 

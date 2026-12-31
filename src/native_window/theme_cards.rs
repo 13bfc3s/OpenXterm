@@ -1,11 +1,10 @@
-//! Theme gallery cards and settings groups.
+//! Theme gallery cards.
 
 use super::*;
 
-/// A theme gallery card's footprint. Wide enough for a two-word scheme name at
-/// the default text size, short enough that four fit across the Settings
-/// pop-over.
-pub const THEME_CARD_SIZE: [f32; 2] = [166.0, 84.0];
+/// The picture's height on a theme gallery card. The card is as wide as the
+/// gallery's columns make it.
+const CARD_PREVIEW_HEIGHT: f32 = 50.0;
 
 /// How a card previews its scheme.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -30,10 +29,10 @@ pub(super) fn theme_card_ui(
     card: &crate::controllers::theme_gallery::ThemeCard,
     selected: bool,
     kind: ThemeCardKind,
+    [width, height]: [f32; 2],
 ) -> eframe::egui::Response {
     use eframe::egui::{pos2, vec2, Align2, Color32, FontId, Rect, Rounding, Sense, Stroke};
 
-    let [width, height] = THEME_CARD_SIZE;
     let (rect, response) = ui.allocate_exact_size(vec2(width, height), Sense::click());
     if !ui.is_rect_visible(rect) {
         return response;
@@ -42,7 +41,7 @@ pub(super) fn theme_card_ui(
     let at = |index: usize| card.swatches.get(index).copied().unwrap_or([0, 0, 0]);
     let painter = ui.painter().with_clip_rect(rect);
     let rounding = Rounding::same(6.0_f32);
-    let preview = Rect::from_min_size(rect.min, vec2(width, 50.0));
+    let preview = Rect::from_min_size(rect.min, vec2(width, CARD_PREVIEW_HEIGHT));
 
     painter.rect_filled(preview, rounding, color(at(0)));
     match kind {
@@ -106,7 +105,7 @@ pub(super) fn theme_card_ui(
         pos2(rect.min.x + 2.0, preview.max.y + 4.0),
         Align2::LEFT_TOP,
         &card.label,
-        FontId::proportional(12.0),
+        FontId::proportional(12.5),
         text_color,
     );
     if let Some(author) = &card.author {
@@ -114,7 +113,7 @@ pub(super) fn theme_card_ui(
             pos2(rect.min.x + 2.0, preview.max.y + 19.0),
             Align2::LEFT_TOP,
             format!("by {author}"),
-            FontId::proportional(10.0),
+            FontId::proportional(11.0),
             weak_color,
         );
     } else if card.custom {
@@ -122,7 +121,7 @@ pub(super) fn theme_card_ui(
             pos2(rect.min.x + 2.0, preview.max.y + 19.0),
             Align2::LEFT_TOP,
             "yours",
-            FontId::proportional(10.0),
+            FontId::proportional(11.0),
             weak_color,
         );
     }
@@ -174,20 +173,20 @@ pub(super) fn theme_gallery_ui(
     noun: &str,
     kind: ThemeCardKind,
 ) -> Option<String> {
+    use crate::controllers::settings_layout::{card_columns, CARD_GAP};
     use crate::controllers::theme_gallery::{filter, result_summary, sections, Tone};
-    use eframe::egui::RichText;
+    use eframe::egui::{vec2, RichText};
 
-    ui.horizontal(|ui| {
-        ui.label(egui_phosphor::regular::MAGNIFYING_GLASS);
+    ui.horizontal_wrapped(|ui| {
         ui.add(
             eframe::egui::TextEdit::singleline(query)
-                .hint_text("name or author\u{2026}")
-                .desired_width(150.0),
+                .hint_text(format!(
+                    "{}  Name or author",
+                    egui_phosphor::regular::MAGNIFYING_GLASS
+                ))
+                .margin(vec2(8.0, 5.0))
+                .desired_width(170.0),
         );
-        if !query.is_empty() && ui.small_button("Clear").clicked() {
-            query.clear();
-        }
-        ui.separator();
         for option in Tone::ALL {
             if ui
                 .selectable_label(*tone == option, option.label())
@@ -201,6 +200,9 @@ pub(super) fn theme_gallery_ui(
                 *tone = option;
             }
         }
+        if !query.is_empty() && ui.button("Clear").clicked() {
+            query.clear();
+        }
     });
     let shown = filter(cards, query, *tone);
     ui.label(
@@ -210,31 +212,34 @@ pub(super) fn theme_gallery_ui(
     );
     ui.add_space(4.0);
 
+    // Laid out in full, scrolled by the page. The gallery used to scroll on
+    // its own inside the page, so the wheel moved one or the other depending
+    // on where the pointer happened to be.
+    let (columns, card_width) = card_columns(ui.available_width());
     let mut picked = None;
-    eframe::egui::ScrollArea::vertical()
-        .max_height(250.0)
-        .auto_shrink([false, true])
-        // Keyed by which gallery this is, not by its noun: two galleries with
-        // the same id would share a scroll position, and egui resolves an id
-        // clash silently.
-        .id_source(match kind {
-            ThemeCardKind::Chrome => "theme-gallery-chrome",
-            ThemeCardKind::Terminal => "theme-gallery-terminal",
-        })
-        .show(ui, |ui| {
-            for (section, bucket) in sections(&shown) {
-                ui.label(RichText::new(section).small().strong().weak());
-                ui.horizontal_wrapped(|ui| {
-                    for card in bucket {
+    ui.scope(|ui| {
+        ui.spacing_mut().item_spacing = vec2(CARD_GAP, 8.0);
+        for (section, bucket) in sections(&shown) {
+            ui.label(RichText::new(section).small().strong());
+            // Room for a second line only where a card has one.
+            let two_lines = bucket
+                .iter()
+                .any(|card| card.author.is_some() || card.custom);
+            let height = CARD_PREVIEW_HEIGHT + if two_lines { 36.0 } else { 21.0 };
+            for line in bucket.chunks(columns) {
+                ui.horizontal(|ui| {
+                    for card in line {
                         let selected = selected_key == Some(card.key.as_str());
-                        if theme_card_ui(ui, card, selected, kind).clicked() {
+                        let size = [card_width, height];
+                        if theme_card_ui(ui, card, selected, kind, size).clicked() {
                             picked = Some(card.key.clone());
                         }
                     }
                 });
-                ui.add_space(6.0);
             }
-        });
+            ui.add_space(4.0);
+        }
+    });
     picked
 }
 
@@ -247,117 +252,52 @@ pub(super) fn contrast_reading_ui(
     ui: &mut eframe::egui::Ui,
     reading: &crate::controllers::theme_palette::ContrastReading,
 ) {
-    use eframe::egui::Color32;
-
     let color = if reading.grade.passes_body_text() {
         ui.visuals().weak_text_color()
     } else {
-        Color32::from_rgb(230, 160, 60)
+        ui.visuals().warn_fg_color
     };
     ui.colored_label(color, reading.summary())
         .on_hover_text(reading.grade.advice());
 }
 
-/// What a settings page needs to know about itself while it draws.
-///
-/// Copied out of the app struct before the page body runs, because every group
-/// on the page takes a closure that borrows the app mutably - so the page's own
-/// identity cannot be read from `self` inside one.
-#[derive(Clone, Copy)]
-pub(super) struct SettingsPageContext {
-    pub(super) page: crate::controllers::settings_catalog::SettingsPage,
-    /// A group the search has just jumped to, outlined for this visit.
-    pub(super) focus: Option<&'static str>,
+/// How readable a window scheme is, surface by surface, and what to make of
+/// the weakest one when it falls short.
+pub(super) fn chrome_contrast_ui(
+    ui: &mut eframe::egui::Ui,
+    title: &str,
+    palette: &crate::controllers::theme_palette::ChromePalette,
+) {
+    use crate::controllers::theme_palette::{chrome_contrast, weakest};
+    use eframe::egui::RichText;
+
+    let readings = chrome_contrast(palette);
+    ui.horizontal_wrapped(|ui| {
+        ui.label(RichText::new(title).strong());
+        for reading in &readings {
+            contrast_reading_ui(ui, reading);
+        }
+    });
+    if let Some(worst) = weakest(&readings).filter(|worst| !worst.grade.passes_body_text()) {
+        ui.label(RichText::new(worst.grade.advice()).small().weak());
+    }
 }
 
-/// A labeled group of related settings: a caption, a line of context, and a
-/// bordered frame.
-///
-/// This is the unit each settings page is built from, so a page reads as a few
-/// introduced groups rather than one undifferentiated column of rows.
-///
-/// The caption's sentence is looked up in
-/// [`crate::controllers::settings_catalog::GROUPS`] by title. A title with no
-/// entry there draws no sentence at all rather than a blank line that would
-/// read as a rendering fault - which is also the failure mode of a typo, so the
-/// two lists are worth diffing after renaming a group:
-///
-/// ```sh
-/// grep -o 'settings_group(ui, ctx, "[^"]*"' -r src/native_window/ | sed 's/.*"\(.*\)"/\1/' | sort
-/// grep -o 'title: "[^"]*"' src/controllers/settings_catalog.rs | sed 's/title: "\(.*\)"/\1/' | sort
-/// ```
-///
-/// The catalog side is held together by tests (every setting's group exists,
-/// every group has a setting); this last hop cannot be, because the titles the
-/// shell draws are literals in a draw path no test can enter.
-pub(super) fn settings_group<R>(
+/// How readable a terminal scheme is, after `lead`.
+pub(super) fn terminal_contrast_ui(
     ui: &mut eframe::egui::Ui,
-    ctx: SettingsPageContext,
-    title: &str,
-    add: impl FnOnce(&mut eframe::egui::Ui) -> R,
-) -> R {
-    use eframe::egui::{Frame, RichText, Stroke};
-
-    let focused = ctx.focus == Some(title);
-    // Taken once per jump from the search: the group is scrolled to and
-    // given the keyboard on that frame only.
-    let jumped = focused
-        && ui
-            .ctx()
-            .data_mut(|data| data.remove_temp::<bool>(SETTINGS_JUMP_PENDING.into()))
-            == Some(true);
-    ui.horizontal(|ui| {
-        // The found group's heading takes the keyboard, so the next Tab is
-        // its first setting; the jump used to leave focus on the cleared
-        // search field's old place, and Tab went somewhere off screen. Only
-        // that one heading is a Tab stop, and only while it is outlined.
-        let label = ui.label(RichText::new(title).strong());
-        // By the title, not egui's running count: the jump frame also draws
-        // the search results, so a counted id changes on the next frame and
-        // the focus pointed at a widget that was no longer there.
-        let heading = ui.interact(
-            label.rect,
-            eframe::egui::Id::new(("settings-group-heading", title)),
-            if focused {
-                eframe::egui::Sense::focusable_noninteractive()
-            } else {
-                eframe::egui::Sense::hover()
-            },
-        );
-        heading.widget_info(|| {
-            eframe::egui::WidgetInfo::labeled(eframe::egui::WidgetType::Label, true, title)
-        });
-        if jumped {
-            heading.request_focus();
-        }
-        if heading.has_focus() {
-            ui.painter()
-                .rect_stroke(heading.rect.expand(2.0), 2.0, ui.visuals().selection.stroke);
-        }
-        if focused {
-            // Names why this one group is outlined, so the highlight reads as
-            // an answer to the search rather than as a selection the user made.
-            ui.label(RichText::new("\u{25c0} from search").small().weak());
-        }
-    });
-    if let Some(blurb) = crate::controllers::settings_catalog::group_blurb(ctx.page, title) {
-        ui.label(RichText::new(blurb).small().weak());
-    }
-    let mut frame = Frame::group(ui.style());
-    if focused {
-        frame = frame.stroke(Stroke::new(1.5_f32, ui.visuals().selection.stroke.color));
-    }
-    // Full width, so every group lines up with the page rather than ending
-    // where its widest line of text does.
-    let shown = frame.show(ui, |ui| {
-        ui.set_min_width(ui.available_width());
-        add(ui)
-    });
-    // Brought into view once per jump from the search, not every frame, so
-    // the page can still be scrolled away from it while the outline stays.
-    if jumped {
-        shown.response.scroll_to_me(Some(eframe::egui::Align::TOP));
-    }
-    ui.add_space(10.0);
-    shown.inner
+    report: &crate::controllers::theme_palette::TerminalContrast,
+    lead: &str,
+) {
+    let color = if report.text_grade.passes_body_text() {
+        ui.visuals().weak_text_color()
+    } else {
+        ui.visuals().warn_fg_color
+    };
+    ui.colored_label(color, format!("{lead}{}", report.summary()))
+        .on_hover_text(format!(
+            "{} A slot listed as low contrast is under 3:1 against this scheme's \
+             background - slot 0 usually is, by design.",
+            report.text_grade.advice()
+        ));
 }

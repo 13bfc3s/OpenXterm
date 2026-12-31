@@ -24,6 +24,12 @@ haystack: `Dawn` and `Mostly Bright` sound alike and only one of them is light,
 and nothing short of selecting a scheme and looking at the window told you
 which.
 
+In Settings the galleries, like the scheme and profile forms, start closed: the
+row shows the scheme in use and its colors, and its button opens the gallery
+under it. One is open at a time, and the page scrolls it - a gallery that
+scrolled inside the page took the wheel or not depending on where the pointer
+was.
+
 Each card previews the scheme in the scheme's own colors - a chrome card as a
 miniature window (panel band, widget, accent, text), a terminal card as its
 background carrying all sixteen ANSI slots and a line of sample text. Above the
@@ -44,7 +50,7 @@ foreground happens to match the gallery background must still be selectable.
 
 ## Readability is measured, not guessed
 
-Every scheme gallery and both scheme editors show a **WCAG contrast readout**:
+Every open scheme gallery and both scheme forms show a **WCAG contrast readout**:
 the ratio of the scheme's text against each of the three surfaces most of the
 window is covered by (window, panels, widgets) for a chrome scheme, and
 text-on-background plus the ANSI slots that fall under 3:1 for a terminal
@@ -132,16 +138,26 @@ Terminal list". They did not fix having to guess *which* page, so the Settings
 window has a search box over `controllers::settings_catalog`: every setting on
 every page, with its description, the words people actually use for it
 (`right-click` finds Mouse paste), and the keyboard gesture that does the same
-thing (`ctrl+shift+b` finds the sidebar toggle). Clicking a result switches to
-its page and outlines the group holding it.
+thing (`ctrl+shift+b` finds the sidebar toggle). The results take the page's
+place while there is something in the box; opening one shows its page with that
+setting's row outlined and scrolled into view.
 
-The catalog also gives every group a sentence of context, drawn under its
-caption - so a group is introduced rather than being a bare border around some
-rows. Two tests hold the catalog's own tables together: every setting's group
-must exist for its page, and every group must have at least one setting under
-it. The last hop - the group titles the shell actually draws - is checked by
-diffing the two lists, because those titles are literals in a draw path no test
-can enter; the two `grep`s are in the doc comment on `settings_group`.
+A page draws each row's title, sentence and shortcut from the catalog
+(`settings_rows::setting_row` looks the entry up by page and label), so the
+words on the page and the words the search matches cannot drift apart. Tests
+hold the rest together: every setting's group exists for its page, every group
+has a setting, no page uses a label twice, and
+`every_setting_the_search_offers_has_a_row_to_land_on` draws each page with no
+display and checks that the jump found its row.
+
+## A settings row
+
+A row is the setting's name, one plain sentence, and its control lined up on the
+right; an on/off setting is a switch. `controllers::settings_layout` decides the
+shape: when the window is too narrow for the words to stay readable beside the
+control, the control goes under them, and the pages list keeps only its icons.
+A new setting is an entry in the catalog and one `setting_row` (or `toggle_row`,
+`choice_row`) with the same label.
 
 ## Bundled scheme credits
 

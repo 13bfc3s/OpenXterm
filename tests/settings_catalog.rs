@@ -3,13 +3,13 @@
 use std::collections::HashSet;
 
 use openxterm::controllers::settings_catalog::{
-    entries_for, group_blurb, groups_for, location, search, SettingsPage, CATALOG, GROUPS,
+    entries_for, entry, group_blurb, groups_for, location, search, SettingsPage, CATALOG, GROUPS,
     MAX_VISIBLE_RESULTS,
 };
 
 #[test]
 fn every_page_has_a_label_and_a_summary_that_explains_it() {
-    // The tab row iterates ALL, so a variant missing from it is unreachable.
+    // The page list iterates ALL, so a variant missing from it is unreachable.
     assert_eq!(SettingsPage::ALL.len(), 6);
     let mut labels = HashSet::new();
     for page in SettingsPage::ALL {
@@ -34,7 +34,7 @@ fn settings_opens_on_general() {
     // page happened to be last in the enum.
     assert_eq!(SettingsPage::default(), SettingsPage::General);
     assert_eq!(SettingsPage::General.order(), 0);
-    // Order follows the tab row, which is what search results are sorted by.
+    // Order follows the page list, which is what search results are sorted by.
     assert!(SettingsPage::General.order() < SettingsPage::Snippets.order());
 }
 
@@ -139,8 +139,7 @@ fn every_setting_is_described_and_placed() {
 
 #[test]
 fn an_empty_query_finds_nothing_rather_than_everything() {
-    // The result list sits above the page it is searching. Showing all thirty
-    // settings the moment the box is focused would bury the page.
+    // Results take the page's place, so an empty box must leave the page there.
     assert!(search("").is_empty());
     assert!(search("   ").is_empty());
 }
@@ -176,7 +175,7 @@ fn the_search_finds_a_setting_by_what_people_call_it() {
         .any(|hit| hit.label == "Remote clipboard"));
     assert!(search("prefs.json")
         .iter()
-        .any(|hit| hit.label == "File locations"));
+        .any(|hit| hit.label == "Preferences file"));
     assert!(search("xresources")
         .iter()
         .any(|hit| hit.label.contains("Import")));
@@ -226,8 +225,7 @@ fn a_result_says_where_it_lives() {
         location(hits[0]),
         "Logging \u{203a} Session history on disk"
     );
-    // Enough results are shown to answer a vague query without the list
-    // pushing the page it is searching off screen.
+    // Enough to answer a vague query, and few enough to read.
     const { assert!(MAX_VISIBLE_RESULTS >= 4 && MAX_VISIBLE_RESULTS <= 10) };
 }
 
@@ -254,4 +252,32 @@ fn paste_safety_is_found_by_searching_for_multiline() {
     let hits = search("multiline");
 
     assert!(hits.iter().any(|entry| entry.label == "Paste safety"));
+}
+
+#[test]
+fn a_setting_is_looked_up_by_page_and_label() {
+    // The pages draw each row's title and sentence from here, so a label is
+    // unique on its page and not only within its group.
+    for listed in CATALOG {
+        assert_eq!(
+            entry(listed.page, listed.label),
+            Some(listed),
+            "{:?} \u{203a} {}",
+            listed.page,
+            listed.label
+        );
+    }
+    assert_eq!(entry(SettingsPage::General, "Bell"), None);
+    assert_eq!(entry(SettingsPage::Terminal, "bell"), None);
+}
+
+#[test]
+fn settings_that_were_missing_from_the_search_are_in_it() {
+    for (query, label) in [
+        ("persistent", "Persistent local shells"),
+        ("motion", "Reduce motion"),
+        ("wayland", "Use native Wayland"),
+    ] {
+        assert_eq!(search(query)[0].label, label, "{query}");
+    }
 }

@@ -5,7 +5,7 @@
 On an X11 desktop the window is an X11 window. On a Wayland desktop that also
 runs XWayland, it opens through XWayland by default, because only there can
 it accept files dropped from a file manager. **Settings › General › Use
-native Wayland on a Wayland desktop** opens it as a native Wayland window
+native Wayland** opens it as a native Wayland window
 instead (sharper text at fractional scaling, no drag-and-drop uploads); it
 takes effect at the next start. `OPENXTERM_BACKEND=x11` or
 `OPENXTERM_BACKEND=wayland` overrides the setting for one run.

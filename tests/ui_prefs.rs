@@ -1303,3 +1303,18 @@ fn profile_font_families_are_distinct_sorted_and_skip_blanks() {
     assert_eq!(prefs.profile_font_family(Some("d")), None);
     assert_eq!(prefs.profile_font_family(None), None);
 }
+
+#[test]
+fn a_profile_is_summed_up_by_what_it_sets() {
+    let mut profile = openxterm::ui_prefs::TerminalProfileConfig {
+        name: "Work".to_string(),
+        ..openxterm::ui_prefs::TerminalProfileConfig::default()
+    };
+    assert_eq!(profile.summary(), "Uses your normal settings");
+    profile.shell = Some("  ".to_string());
+    assert_eq!(profile.summary(), "Uses your normal settings");
+    profile.shell = Some("/bin/zsh".to_string());
+    profile.font_size = Some(16.0);
+    profile.working_directory = Some("~/src/work".to_string());
+    assert_eq!(profile.summary(), "/bin/zsh \u{b7} 16 pt \u{b7} ~/src/work");
+}

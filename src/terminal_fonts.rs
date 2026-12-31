@@ -189,6 +189,8 @@ pub const UI_ICON_GLYPHS: &[(&str, &str)] = &[
     ("ARROWS_IN", egui_phosphor::regular::ARROWS_IN),
     ("ARROWS_OUT", egui_phosphor::regular::ARROWS_OUT),
     ("BROADCAST", egui_phosphor::regular::BROADCAST),
+    ("CARET_DOWN", egui_phosphor::regular::CARET_DOWN),
+    ("CARET_UP", egui_phosphor::regular::CARET_UP),
     ("CLIPBOARD_TEXT", egui_phosphor::regular::CLIPBOARD_TEXT),
     (
         "CLOCK_COUNTER_CLOCKWISE",
