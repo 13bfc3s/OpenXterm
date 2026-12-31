@@ -29,6 +29,9 @@ pub(super) struct SettingsView {
     /// The setting the search has just jumped to, outlined for one visit so
     /// the eye lands on it. Cleared by the next page change.
     pub(super) focus: Option<&'static crate::controllers::settings_catalog::SettingEntry>,
+    /// Keeps the open window above the main one; `None` while it is closed,
+    /// and on native Wayland.
+    pub(super) above: Option<crate::x11_stacking::KeepAbove>,
     /// The gallery or form that is open under its row.
     pub(super) drawer: Option<SettingsDrawer>,
     /// Filter box and lightness filter over the chrome theme gallery.

@@ -12,6 +12,7 @@ pub mod diagnostics;
 pub mod embedded_terminal;
 pub mod file_browser;
 pub mod folder_portal;
+pub mod frame_pacing;
 pub mod ftp;
 pub mod host_keys;
 pub mod host_stats;
@@ -44,6 +45,7 @@ pub mod workspace_state;
 pub mod workstation;
 pub mod x11;
 pub mod x11_pointer;
+pub mod x11_stacking;
 
 /// Product display name.
 pub const APP_NAME: &str = "OpenXterm";

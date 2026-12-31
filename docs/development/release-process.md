@@ -328,6 +328,11 @@ cover this).
 - [ ] Settings › Terminal › Reduce motion "On": `tput bel` shows a still
       border, blinking text stays lit, groups open without animating. With
       the desktop's animations off and the setting "As the desktop", the same.
+- [ ] On a Wayland desktop, with a terminal printing constantly: the terminal
+      keeps its speed with Settings open, with another application covering
+      Settings, and with **Tools › Network Tools** behind the main window or
+      minimized. Clicking the main window leaves Settings on top. The same with
+      `OPENXTERM_BACKEND=wayland`.
 - [ ] With a colour-blindness filter (or a greyscale display), tab states and
       tunnel states are still told apart by shape and word.
 
