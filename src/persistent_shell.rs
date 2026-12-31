@@ -22,11 +22,30 @@ const RESIZE: u32 = CLOSE - 1;
 const LIMIT: usize = 65536;
 const INTERVAL: Duration = Duration::from_secs(5);
 
-fn base(id: u64) -> io::Result<PathBuf> {
-    let dir = crate::ui_prefs::config_file_path("recovery")
+/// The folder the checkpoints and sockets are in, made if it is not there.
+fn recovery_folder() -> io::Result<PathBuf> {
+    let folder = crate::ui_prefs::config_file_path("recovery")
         .ok_or_else(|| io::Error::other("missing config directory"))?;
-    secure_storage::ensure_private_dir(&dir)?;
-    Ok(dir.canonicalize()?.join(format!("{id:016x}")))
+    secure_storage::ensure_private_dir(&folder)?;
+    folder.canonicalize()
+}
+
+fn checkpoint(folder: &Path, id: u64) -> PathBuf {
+    folder.join(format!("{id:016x}"))
+}
+
+/// The command that starts the owner of shell `id`, `binary` being OpenXterm.
+///
+/// The folder is an argument because a profile can start the shell in another
+/// directory, where a relative settings folder would lead elsewhere. It must
+/// not go in the environment: the shell inherits that, and so does everything
+/// run in it.
+pub fn daemon_command(binary: &Path, id: u64, shell: &str, folder: &Path) -> Command {
+    let mut command = Command::new(binary);
+    command
+        .args(["--daemon", &id.to_string(), shell])
+        .arg(folder);
+    command
 }
 
 pub(crate) struct Client {
@@ -43,7 +62,8 @@ impl Client {
                 u64::from_ne_bytes(bytes)
             }
         };
-        let path = base(id)?.with_extension("sock");
+        let folder = recovery_folder()?;
+        let path = checkpoint(&folder, id).with_extension("sock");
         let socket = match UnixStream::connect(&path) {
             Ok(socket) => socket,
             Err(e)
@@ -52,13 +72,8 @@ impl Client {
                     io::ErrorKind::NotFound | io::ErrorKind::ConnectionRefused
                 ) =>
             {
-                let mut cmd = Command::new(std::env::current_exe()?);
-                // Preserve the configuration root if a profile changes the working directory.
-                if let Some(root) = path.parent().and_then(Path::parent) {
-                    cmd.env("OPENXTERM_CONFIG_DIR", root);
-                }
-                cmd.args(["--daemon", &id.to_string(), shell])
-                    .stdin(Stdio::null())
+                let mut cmd = daemon_command(&std::env::current_exe()?, id, shell, &folder);
+                cmd.stdin(Stdio::null())
                     .stdout(Stdio::null())
                     .stderr(Stdio::null());
                 if let Some(dir) = cwd {
@@ -216,9 +231,10 @@ fn size(cols: u16, rows: u16) -> PtySize {
 }
 
 /// Internal --daemon entry point. The command comes from the local profile,
-/// never from a saved checkpoint or a socket request.
-pub fn serve(id: u64, shell: String) -> io::Result<()> {
-    let path = base(id)?;
+/// never from a saved checkpoint or a socket request. `folder` is where the
+/// client looks for the socket; see [`daemon_command`].
+pub fn serve(id: u64, shell: String, folder: &Path) -> io::Result<()> {
+    let path = checkpoint(folder, id);
     let socket = path.with_extension("sock");
     let lock = secure_storage::open_private_append(&path.with_extension("lock"))?;
     rustix::fs::flock(&lock, rustix::fs::FlockOperation::NonBlockingLockExclusive)?;

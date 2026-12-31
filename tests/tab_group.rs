@@ -195,11 +195,10 @@ fn a_persistent_shell_has_a_group_too() {
         return;
     }
     let root = temp_dir("daemon-group");
-    let mut daemon = Command::new(BINARY)
-        .args(["--daemon", "43", "/bin/sh"])
-        .env("OPENXTERM_CONFIG_DIR", &root)
-        .spawn()
-        .unwrap();
+    let mut daemon =
+        openxterm::persistent_shell::daemon_command(Path::new(BINARY), 43, "/bin/sh", &root)
+            .spawn()
+            .unwrap();
     let cgroup = Path::new("/proc")
         .join(daemon.id().to_string())
         .join("cgroup");
