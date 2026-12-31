@@ -161,6 +161,7 @@ pub fn terminal_cell_width(advance: f32, pixels_per_point: f32) -> f32 {
 
 /// Show `add_contents` in a window of its own on the desktop, and say whether
 /// it was closed this frame (its close button, or Escape while it has focus).
+/// With a dropdown or color picker open, Escape closes that and not the window.
 ///
 /// Settings, the keyboard shortcuts and the other tool windows used to be
 /// drawn inside the main window, so they could not be moved beside it or onto
@@ -174,6 +175,20 @@ pub(super) fn show_os_window(
     size: [f32; 2],
     add_contents: impl FnOnce(&mut eframe::egui::Ui),
 ) -> bool {
+    let frame = eframe::egui::Frame::central_panel(&ctx.style());
+    show_os_window_framed(ctx, id, title, size, frame, add_contents)
+}
+
+/// [`show_os_window`] with its contents in `frame`, for a window that draws
+/// to its own edges.
+pub(super) fn show_os_window_framed(
+    ctx: &eframe::egui::Context,
+    id: impl std::hash::Hash,
+    title: &str,
+    size: [f32; 2],
+    frame: eframe::egui::Frame,
+    add_contents: impl FnOnce(&mut eframe::egui::Ui),
+) -> bool {
     use eframe::egui::{ViewportBuilder, ViewportClass, ViewportId};
 
     let builder = ViewportBuilder::default()
@@ -181,6 +196,12 @@ pub(super) fn show_os_window(
         .with_inner_size(size)
         .with_min_inner_size([320.0, 200.0]);
     ctx.show_viewport_immediate(ViewportId::from_hash_of(id), builder, |ctx, class| {
+        // Asked before the contents draw: a popup that Escape closes is
+        // already gone by the end of the frame.
+        let in_popup = ctx.memory(|memory| memory.any_popup_open());
+        let escape = |ctx: &eframe::egui::Context| {
+            !in_popup && ctx.input(|input| input.key_pressed(eframe::egui::Key::Escape))
+        };
         if class == ViewportClass::Embedded {
             let mut open = true;
             eframe::egui::Window::new(title)
@@ -188,9 +209,11 @@ pub(super) fn show_os_window(
                 .default_size(size)
                 .open(&mut open)
                 .show(ctx, add_contents);
-            return !open || ctx.input(|input| input.key_pressed(eframe::egui::Key::Escape));
+            return !open || escape(ctx);
         }
-        eframe::egui::CentralPanel::default().show(ctx, add_contents);
+        eframe::egui::CentralPanel::default()
+            .frame(frame)
+            .show(ctx, add_contents);
         // A key pressed here reaches this window's input, not the main
         // window's, so the main window's shortcuts never see it. Quit is the
         // one that must work from anywhere: it asks the main window to close,
@@ -210,8 +233,6 @@ pub(super) fn show_os_window(
                 eframe::egui::ViewportCommand::Close,
             );
         }
-        quit || ctx.input(|input| {
-            input.viewport().close_requested() || input.key_pressed(eframe::egui::Key::Escape)
-        })
+        quit || escape(ctx) || ctx.input(|input| input.viewport().close_requested())
     })
 }

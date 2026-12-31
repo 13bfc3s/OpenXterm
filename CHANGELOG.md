@@ -8,6 +8,22 @@ for the GitHub release, and refuses to publish if the section is missing.
 
 ## Unreleased
 
+### A simpler Settings window
+
+- The pages are listed down the left, with the search box above them. The open
+  page fills the rest of the window.
+- Every setting is one row: its name, one plain sentence, and its control on the
+  right. On/off settings are switches.
+- The color scheme galleries and the forms for schemes, profiles and snippets
+  stay closed until you open them.
+- Search results take the page's place while you type, and opening one takes you
+  to that setting's own row, not only its group. **Persistent local shells** and
+  **Reduce motion** can now be found by searching.
+- The window works at narrow widths: the page list keeps only its icons, and
+  controls move under their words.
+- Escape on an open dropdown closes the dropdown. It used to close the whole
+  window.
+
 ## 0.4.1
 
 ### A runaway program no longer closes every tab

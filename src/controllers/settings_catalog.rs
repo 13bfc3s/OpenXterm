@@ -63,26 +63,23 @@ impl SettingsPage {
         }
     }
 
-    /// One line under the tab row saying what the page covers, so the page is
+    /// One line under the page's name saying what the page covers, so the page is
     /// self-describing rather than a bare grid of labels.
     pub const fn summary(self) -> &'static str {
         match self {
-            Self::General => "Interface scale, resize locks, and where OpenXterm keeps its files.",
-            Self::Appearance => {
-                "Colors, accent, and layout for the OpenXterm window itself \u{2014} the terminal's \
-                 own colors are on the Terminal page."
-            }
-            Self::Terminal => "Text, colors, scrollback, and behavior inside terminal panes.",
+            Self::General => "The window, starting and quitting, and the remote files pane.",
+            Self::Appearance => "Colors and layout of the OpenXterm window itself.",
+            Self::Terminal => "Text, colors and behavior inside terminals.",
             Self::Clipboard => {
-                "Which keys and mouse buttons copy and paste, and what applications may do."
+                "How you copy and paste, and what programs may do with your clipboard."
             }
-            Self::Logging => "Whether terminal output is written to disk, and how much is kept.",
-            Self::Snippets => "Saved commands available from every terminal tab's Snippets menu.",
+            Self::Logging => "Whether terminal output is saved to disk, and how much is kept.",
+            Self::Snippets => "Commands you use often, ready to send to a terminal.",
         }
     }
 
     /// Position in [`SettingsPage::ALL`], so search results can be ordered the
-    /// way the tab row is.
+    /// way the page list is.
     pub fn order(self) -> usize {
         Self::ALL
             .iter()
@@ -106,110 +103,88 @@ pub struct SettingsGroup {
 pub const GROUPS: &[SettingsGroup] = &[
     SettingsGroup {
         page: SettingsPage::General,
-        title: "Interface scale",
-        blurb: "Zoom the whole window. Independent of the terminal's own font size.",
+        title: "Window",
+        blurb: "How big the OpenXterm window draws, and how it opens on a Wayland desktop.",
+    },
+    SettingsGroup {
+        page: SettingsPage::General,
+        title: "Starting and quitting",
+        blurb: "What OpenXterm does when it opens and when it closes.",
     },
     SettingsGroup {
         page: SettingsPage::General,
         title: "Remote files pane",
-        blurb: "What the sidebar does when you open a session that can speak SFTP.",
+        blurb: "The file browser in the sidebar, for sessions that can transfer files.",
     },
     SettingsGroup {
         page: SettingsPage::General,
         title: "Resize locks",
-        blurb: "Freeze parts of the layout so a stray mouse gesture cannot disturb it. \
-                Keyboard shortcuts and these settings keep working.",
-    },
-    SettingsGroup {
-        page: SettingsPage::General,
-        title: "Window system",
-        blurb: "How the window opens on a Wayland desktop.",
-    },
-    SettingsGroup {
-        page: SettingsPage::General,
-        title: "Quitting",
-        blurb: "What happens when you close OpenXterm with sessions still connected.",
-    },
-    SettingsGroup {
-        page: SettingsPage::General,
-        title: "Updates",
-        blurb: "Whether OpenXterm asks git about its upstream branch at launch.",
+        blurb: "Stop a stray mouse gesture from changing the layout. Keyboard shortcuts \
+                and these settings keep working.",
     },
     SettingsGroup {
         page: SettingsPage::General,
         title: "Configuration files",
-        blurb: "Where preferences, schemes and saved sessions live on disk.",
+        blurb: "Where your settings and sessions are saved. Color schemes and profiles \
+                can also be edited in prefs.json.",
     },
     SettingsGroup {
         page: SettingsPage::Appearance,
-        title: "Application color scheme",
-        blurb: "The window's own colors. Pick a scheme, or filter the gallery by name, \
-                author or lightness.",
+        title: "Colors",
+        blurb: "The window's own colors. Terminal colors are on the Terminal page.",
     },
     SettingsGroup {
         page: SettingsPage::Appearance,
-        title: "Accent color",
-        blurb: "Override the selected scheme's highlight color without building a whole \
-                scheme of your own.",
+        title: "Layout",
+        blurb: "Which parts of the window are shown.",
     },
     SettingsGroup {
         page: SettingsPage::Appearance,
-        title: "Surfaces",
-        blurb: "How panels and buttons are shaded.",
-    },
-    SettingsGroup {
-        page: SettingsPage::Appearance,
-        title: "Sidebar",
-        blurb: "The contextual panel down the left-hand side.",
-    },
-    SettingsGroup {
-        page: SettingsPage::Appearance,
-        title: "Custom chrome schemes",
-        blurb: "Build a window scheme slot by slot, or derive one from any terminal \
-                color scheme in a single click.",
+        title: "Your window schemes",
+        blurb: "Color schemes you made for the window. They join the built-in ones above.",
     },
     SettingsGroup {
         page: SettingsPage::Terminal,
         title: "Text and colors",
-        blurb: "What terminal output looks like: its color scheme, typeface and size.",
-    },
-    SettingsGroup {
-        page: SettingsPage::Terminal,
-        title: "Custom color schemes",
-        blurb: "Build a terminal scheme from its background, foreground and sixteen ANSI \
-                slots, or bring one in from elsewhere.",
-    },
-    SettingsGroup {
-        page: SettingsPage::Terminal,
-        title: "Terminal profiles",
-        blurb: "Named presets for shell, scheme and font size, assignable per saved session.",
+        blurb: "What terminal text looks like.",
     },
     SettingsGroup {
         page: SettingsPage::Terminal,
         title: "Behavior",
-        blurb: "How a pane reacts to output, the bell, and clicked links.",
+        blurb: "How terminals react to output, clicks and quitting.",
+    },
+    SettingsGroup {
+        page: SettingsPage::Terminal,
+        title: "Terminal profiles",
+        blurb: "Presets for a saved session or a new local terminal.",
+    },
+    SettingsGroup {
+        page: SettingsPage::Terminal,
+        title: "Your terminal schemes",
+        blurb: "Color schemes you made or imported. They join the built-in ones above.",
     },
     SettingsGroup {
         page: SettingsPage::Clipboard,
         title: "Copy and paste",
-        blurb: "Whichever chord you bind to the clipboard, the other half of the pair \
-                still reaches the shell as its control byte.",
+        blurb: "Which keys and mouse buttons copy and paste. The key combination you \
+                don't pick still reaches the shell.",
     },
     SettingsGroup {
         page: SettingsPage::Clipboard,
         title: "Terminal applications",
-        blurb: "What a program running in a pane \u{2014} local or remote \u{2014} may do to \
-                your desktop clipboard.",
+        blurb: "What a program running in a terminal, here or on a server, may do with \
+                your clipboard.",
     },
     SettingsGroup {
         page: SettingsPage::Logging,
         title: "Session history on disk",
-        blurb: "Off by default: captured output can contain secrets echoed to the terminal.",
+        blurb: "Off by default, because terminal output can contain passwords and other \
+                secrets.",
     },
     SettingsGroup {
         page: SettingsPage::Snippets,
-        title: "Snippets",
-        blurb: "Commands you keep, sendable to any terminal tab from the Snippets menu.",
+        title: "Your snippets",
+        blurb: "Commands you can send to any terminal from its Snippets menu.",
     },
 ];
 
@@ -219,9 +194,11 @@ pub struct SettingEntry {
     pub page: SettingsPage,
     /// The [`SettingsGroup::title`] this setting sits under.
     pub group: &'static str,
-    /// The row's label, as the page draws it.
+    /// The row's title. The page finds the entry by it, so a row and the
+    /// search result leading to it can never say different things.
     pub label: &'static str,
-    /// What the setting does, in one line.
+    /// What the setting does, in one or two sentences: the line under the
+    /// title on the page, and under the result in the search.
     pub blurb: &'static str,
     /// Words someone would type looking for this, that are not already in the
     /// label. Synonyms and the names of the things it affects.
@@ -235,17 +212,55 @@ pub struct SettingEntry {
 pub const CATALOG: &[SettingEntry] = &[
     SettingEntry {
         page: SettingsPage::General,
-        group: "Interface scale",
+        group: "Window",
         label: "UI scale",
-        blurb: "Zooms the whole window - chrome, sidebar and terminal together.",
-        keywords: &["zoom", "dpi", "hidpi", "bigger", "smaller", "size", "text"],
+        blurb: "Zooms the whole window: menus, sidebar and terminal together.",
+        keywords: &[
+            "zoom",
+            "dpi",
+            "hidpi",
+            "bigger",
+            "smaller",
+            "size",
+            "text",
+            "interface",
+        ],
         shortcut: Some("Ctrl+Shift+wheel"),
+    },
+    SettingEntry {
+        page: SettingsPage::General,
+        group: "Window",
+        label: "Use native Wayland",
+        blurb: "Sharper text with fractional scaling, but files dragged in from a file \
+                manager are not received. Takes effect the next time OpenXterm starts.",
+        keywords: &[
+            "wayland", "xwayland", "x11", "drag", "drop", "scaling", "blurry",
+        ],
+        shortcut: None,
+    },
+    SettingEntry {
+        page: SettingsPage::General,
+        group: "Starting and quitting",
+        label: "Check for updates on launch",
+        blurb: "Looks for a newer version in the background. Off by default, because it \
+                uses the network every time you start.",
+        keywords: &["update", "upgrade", "git", "fetch", "version", "network"],
+        shortcut: None,
+    },
+    SettingEntry {
+        page: SettingsPage::General,
+        group: "Starting and quitting",
+        label: "Ask before quitting while connected",
+        blurb: "Lists the sessions, tunnels and transfers that quitting would end, and \
+                waits for your answer.",
+        keywords: &["quit", "exit", "close", "confirm", "disconnect", "warn"],
+        shortcut: Some("Ctrl+Shift+Q"),
     },
     SettingEntry {
         page: SettingsPage::General,
         group: "Remote files pane",
         label: "Show on connect",
-        blurb: "Opens the sidebar on Remote files when a session that can speak SFTP opens.",
+        blurb: "Opens the pane when a session that can speak SFTP connects.",
         keywords: &["sftp", "files", "browser", "sidebar", "workstation"],
         shortcut: None,
     },
@@ -253,7 +268,7 @@ pub const CATALOG: &[SettingEntry] = &[
         page: SettingsPage::General,
         group: "Remote files pane",
         label: "Follow the terminal automatically",
-        blurb: "Moves the remote files pane whenever the shell changes directory.",
+        blurb: "Moves the pane whenever the shell changes folder.",
         keywords: &["sftp", "cwd", "directory", "osc7", "track", "follow"],
         shortcut: None,
     },
@@ -261,7 +276,7 @@ pub const CATALOG: &[SettingEntry] = &[
         page: SettingsPage::General,
         group: "Remote files pane",
         label: "Open folders with a single click",
-        blurb: "Enters a folder in the sidebar file panes on one click instead of two.",
+        blurb: "When off, one click selects a folder and a double click opens it.",
         keywords: &[
             "sftp", "files", "click", "double", "navigate", "folder", "open",
         ],
@@ -271,8 +286,7 @@ pub const CATALOG: &[SettingEntry] = &[
         page: SettingsPage::General,
         group: "Remote files pane",
         label: "Transfers at once per session",
-        blurb:
-            "How many uploads and downloads run together for one session; the rest wait as queued.",
+        blurb: "Uploads and downloads beyond this number wait in the queue.",
         keywords: &[
             "sftp",
             "transfer",
@@ -289,7 +303,7 @@ pub const CATALOG: &[SettingEntry] = &[
         page: SettingsPage::General,
         group: "Resize locks",
         label: "Lock panel dividers",
-        blurb: "Ignores drags on the sidebar edge and the pane splitters.",
+        blurb: "Ignores drags on the sidebar edge and between split panes.",
         keywords: &["freeze", "splitter", "divider", "drag", "layout", "sidebar"],
         shortcut: None,
     },
@@ -297,7 +311,7 @@ pub const CATALOG: &[SettingEntry] = &[
         page: SettingsPage::General,
         group: "Resize locks",
         label: "Lock UI scale",
-        blurb: "Ignores the whole-window zoom gesture; the slider still works.",
+        blurb: "Ignores the whole-window zoom gesture. The slider still works.",
         keywords: &["freeze", "zoom", "wheel", "scroll"],
         shortcut: Some("Ctrl+Shift+wheel"),
     },
@@ -305,60 +319,50 @@ pub const CATALOG: &[SettingEntry] = &[
         page: SettingsPage::General,
         group: "Resize locks",
         label: "Lock terminal font zoom",
-        blurb: "Ignores the font-size gesture; the keyboard shortcuts still work.",
+        blurb: "Ignores the font size gesture. The keyboard shortcuts still work.",
         keywords: &["freeze", "font", "zoom", "wheel", "scroll"],
         shortcut: Some("Ctrl+wheel"),
     },
     SettingEntry {
         page: SettingsPage::General,
-        group: "Window system",
-        label: "Use native Wayland",
-        blurb:
-            "Native Wayland instead of XWayland; files dropped from a file manager need XWayland.",
-        keywords: &[
-            "wayland", "xwayland", "x11", "drag", "drop", "scaling", "blurry",
-        ],
-        shortcut: None,
-    },
-    SettingEntry {
-        page: SettingsPage::General,
-        group: "Quitting",
-        label: "Ask before quitting while connected",
-        blurb: "Lists the sessions, tunnels and transfers quitting would end, and waits for Quit.",
-        keywords: &["quit", "exit", "close", "confirm", "disconnect", "warn"],
-        shortcut: Some("Ctrl+Shift+Q"),
-    },
-    SettingEntry {
-        page: SettingsPage::General,
-        group: "Updates",
-        label: "Check for updates on launch",
-        blurb: "Runs git fetch in the background at startup and notes when upstream is ahead.",
-        keywords: &["update", "upgrade", "git", "fetch", "version", "network"],
-        shortcut: None,
-    },
-    SettingEntry {
-        page: SettingsPage::General,
         group: "Configuration files",
-        label: "File locations",
-        blurb: "The resolved paths to prefs.json and the saved-session store.",
+        label: "Preferences file",
+        blurb: "Your settings, color schemes and profiles, in prefs.json.",
         keywords: &[
             "prefs.json",
             "config",
             "path",
             "folder",
             "directory",
-            "sessions",
             "where",
+            "location",
+        ],
+        shortcut: None,
+    },
+    SettingEntry {
+        page: SettingsPage::General,
+        group: "Configuration files",
+        label: "Saved sessions file",
+        blurb: "The connections you have saved.",
+        keywords: &[
+            "sessions",
+            "config",
+            "path",
+            "folder",
+            "directory",
+            "where",
+            "location",
         ],
         shortcut: None,
     },
     SettingEntry {
         page: SettingsPage::Appearance,
-        group: "Application color scheme",
-        label: "UI color scheme",
-        blurb: "The window's palette, from the gallery of built-in and custom schemes.",
+        group: "Colors",
+        label: "Window color scheme",
+        blurb: "The colors of menus, panels and buttons.",
         keywords: &[
             "theme",
+            "ui",
             "chrome",
             "dark",
             "light",
@@ -373,35 +377,37 @@ pub const CATALOG: &[SettingEntry] = &[
     },
     SettingEntry {
         page: SettingsPage::Appearance,
-        group: "Accent color",
+        group: "Colors",
         label: "Accent color",
-        blurb: "The highlight used for selection, links and pressed controls.",
+        blurb: "The highlight used for selections, links and pressed buttons.",
         keywords: &["accent", "highlight", "selection", "link", "colour", "tint"],
         shortcut: None,
     },
     SettingEntry {
         page: SettingsPage::Appearance,
-        group: "Surfaces",
+        group: "Colors",
         label: "Gradients and highlights",
-        blurb: "Subtle vertical shading with a lit top edge, or flat fills.",
-        keywords: &["gradient", "gloss", "flat", "shading", "shiny", "buttons"],
+        blurb: "Soft shading on panels and buttons. Turn it off for flat colors.",
+        keywords: &[
+            "gradient", "gloss", "flat", "shading", "shiny", "buttons", "surfaces",
+        ],
         shortcut: None,
     },
     SettingEntry {
         page: SettingsPage::Appearance,
-        group: "Sidebar",
+        group: "Layout",
         label: "Show the contextual sidebar",
-        blurb: "The panel holding saved sessions, remote files and session details.",
+        blurb: "The panel with your saved sessions, remote files and session details.",
         keywords: &["sidebar", "panel", "hide", "show", "collapse"],
         shortcut: Some("Ctrl+Shift+B"),
     },
     SettingEntry {
         page: SettingsPage::Appearance,
-        group: "Custom chrome schemes",
-        label: "Custom chrome schemes",
-        blurb: "Build a window scheme, or derive one from a terminal color scheme.",
+        group: "Your window schemes",
+        label: "Custom window schemes",
+        blurb: "Build one color by color, or start from a terminal color scheme.",
         keywords: &[
-            "custom", "editor", "swatch", "build", "derive", "match", "contrast",
+            "custom", "chrome", "editor", "swatch", "build", "derive", "match", "contrast",
         ],
         shortcut: None,
     },
@@ -409,7 +415,7 @@ pub const CATALOG: &[SettingEntry] = &[
         page: SettingsPage::Terminal,
         group: "Text and colors",
         label: "Terminal color scheme",
-        blurb: "The background, foreground and sixteen ANSI colors terminal output uses.",
+        blurb: "The text, background and sixteen ANSI colors that terminals use.",
         keywords: &[
             "theme",
             "ansi",
@@ -424,7 +430,7 @@ pub const CATALOG: &[SettingEntry] = &[
         page: SettingsPage::Terminal,
         group: "Text and colors",
         label: "Font",
-        blurb: "Which installed monospace family terminal text is drawn in.",
+        blurb: "The monospace fonts installed on this computer.",
         keywords: &["font", "typeface", "family", "monospace", "ligatures"],
         shortcut: None,
     },
@@ -432,16 +438,106 @@ pub const CATALOG: &[SettingEntry] = &[
         page: SettingsPage::Terminal,
         group: "Text and colors",
         label: "Font size",
-        blurb: "Terminal text size in points, 8 to 32.",
+        blurb: "Text size in points, from 8 to 32.",
         keywords: &["font", "size", "points", "zoom", "bigger", "smaller"],
         shortcut: Some("Ctrl+= / Ctrl+- / Ctrl+wheel"),
     },
     SettingEntry {
         page: SettingsPage::Terminal,
-        group: "Custom color schemes",
+        group: "Behavior",
+        label: "Persistent local shells",
+        blurb: "Keeps new local shells running after you quit, and brings them back next \
+                time. Their recent output and folders are saved unencrypted on this \
+                computer.",
+        keywords: &[
+            "persist",
+            "restore",
+            "resume",
+            "recover",
+            "keep",
+            "background",
+            "daemon",
+            "folder",
+            "directory",
+        ],
+        shortcut: None,
+    },
+    SettingEntry {
+        page: SettingsPage::Terminal,
+        group: "Behavior",
+        label: "Scrollback",
+        blurb: "How many lines each terminal keeps above the screen.",
+        keywords: &["scrollback", "buffer", "lines", "history", "scroll"],
+        shortcut: None,
+    },
+    SettingEntry {
+        page: SettingsPage::Terminal,
+        group: "Behavior",
+        label: "Bell",
+        blurb: "What happens when a program rings the terminal bell.",
+        keywords: &["bell", "beep", "flash", "visual", "alert", "sound"],
+        shortcut: None,
+    },
+    SettingEntry {
+        page: SettingsPage::Terminal,
+        group: "Behavior",
+        label: "Reduce motion",
+        blurb: "Shows the bell as a still border, keeps blinking text lit and skips \
+                animations.",
+        keywords: &[
+            "motion",
+            "animation",
+            "blink",
+            "flash",
+            "accessibility",
+            "still",
+        ],
+        shortcut: None,
+    },
+    SettingEntry {
+        page: SettingsPage::Terminal,
+        group: "Behavior",
+        label: "Output highlighting",
+        blurb: "Colors web links, IP addresses and errors in output that has no color of \
+                its own.",
+        keywords: &["highlight", "url", "ip", "error", "warning", "colorize"],
+        shortcut: None,
+    },
+    SettingEntry {
+        page: SettingsPage::Terminal,
+        group: "Behavior",
+        label: "Ask before opening links",
+        blurb: "Shows the address first when you open a link from a terminal.",
+        keywords: &[
+            "link", "links", "url", "browser", "follow", "warn", "confirm",
+        ],
+        shortcut: Some("Ctrl+click"),
+    },
+    SettingEntry {
+        page: SettingsPage::Terminal,
+        group: "Terminal profiles",
+        label: "Saved profiles",
+        blurb: "A shell, colors, font and folder under one name. Anything left empty \
+                uses your normal settings.",
+        keywords: &["profile", "preset", "shell", "bash", "zsh", "per-session"],
+        shortcut: None,
+    },
+    SettingEntry {
+        page: SettingsPage::Terminal,
+        group: "Your terminal schemes",
+        label: "Custom terminal schemes",
+        blurb: "Build one from its text, background and sixteen ANSI colors.",
+        keywords: &[
+            "custom", "editor", "swatch", "build", "ansi", "palette", "contrast",
+        ],
+        shortcut: None,
+    },
+    SettingEntry {
+        page: SettingsPage::Terminal,
+        group: "Your terminal schemes",
         label: "Import or export a color scheme",
-        blurb: "Paste in a scheme from terminal.sexy, Windows Terminal or Xresources, \
-                or copy one out to share.",
+        blurb: "Paste one in from terminal.sexy, Windows Terminal or Xresources, or copy \
+                one out to share.",
         keywords: &[
             "import",
             "export",
@@ -457,59 +553,27 @@ pub const CATALOG: &[SettingEntry] = &[
         shortcut: None,
     },
     SettingEntry {
-        page: SettingsPage::Terminal,
-        group: "Terminal profiles",
-        label: "Terminal profiles",
-        blurb: "Named shell/scheme/size presets, assignable to a saved session.",
-        keywords: &["profile", "preset", "shell", "bash", "zsh", "per-session"],
-        shortcut: None,
-    },
-    SettingEntry {
-        page: SettingsPage::Terminal,
-        group: "Behavior",
-        label: "Scrollback",
-        blurb: "How many lines are kept above the live screen, per pane.",
-        keywords: &["scrollback", "buffer", "lines", "history", "scroll"],
-        shortcut: None,
-    },
-    SettingEntry {
-        page: SettingsPage::Terminal,
-        group: "Behavior",
-        label: "Bell",
-        blurb: "What happens when an application rings the terminal bell.",
-        keywords: &["bell", "beep", "flash", "visual", "alert", "sound"],
-        shortcut: None,
-    },
-    SettingEntry {
-        page: SettingsPage::Terminal,
-        group: "Behavior",
-        label: "Output highlighting",
-        blurb: "Tints URLs, IP addresses and error keywords in otherwise-uncolored output.",
-        keywords: &["highlight", "url", "ip", "error", "warning", "colorize"],
-        shortcut: None,
-    },
-    SettingEntry {
-        page: SettingsPage::Terminal,
-        group: "Behavior",
-        label: "Links",
-        blurb: "Whether a clicked link is confirmed before it opens in the browser.",
-        keywords: &["link", "url", "browser", "open", "warn", "confirm"],
-        shortcut: Some("Ctrl+click"),
-    },
-    SettingEntry {
         page: SettingsPage::Clipboard,
         group: "Copy and paste",
-        label: "Selection",
-        blurb: "Copies the terminal selection to the clipboard as soon as the drag ends.",
-        keywords: &["select", "copy", "mouse", "drag", "primary", "automatic"],
+        label: "Copy on select",
+        blurb: "Copies text as soon as you finish selecting it. When off, use the copy \
+                shortcut.",
+        keywords: &[
+            "select",
+            "selection",
+            "copy",
+            "mouse",
+            "drag",
+            "primary",
+            "automatic",
+        ],
         shortcut: None,
     },
     SettingEntry {
         page: SettingsPage::Clipboard,
         group: "Copy and paste",
         label: "Paste safety",
-        blurb:
-            "Shows a paste before sending it when it would run several lines or hides characters.",
+        blurb: "Shows a paste first when it would run several lines or has hidden characters.",
         keywords: &[
             "paste",
             "multi-line",
@@ -524,24 +588,32 @@ pub const CATALOG: &[SettingEntry] = &[
     SettingEntry {
         page: SettingsPage::Clipboard,
         group: "Copy and paste",
-        label: "Copy chord",
-        blurb: "Which of Ctrl+C and Ctrl+Shift+C copies; the other sends the interrupt.",
-        keywords: &["ctrl+c", "ctrl+shift+c", "keyboard", "interrupt", "sigint"],
-        shortcut: Some("Ctrl+C / Ctrl+Shift+C"),
+        label: "Copy shortcut",
+        blurb: "The other one sends the interrupt to the running program.",
+        keywords: &[
+            "chord",
+            "ctrl+c",
+            "ctrl+shift+c",
+            "keyboard",
+            "interrupt",
+            "sigint",
+        ],
+        shortcut: None,
     },
     SettingEntry {
         page: SettingsPage::Clipboard,
         group: "Copy and paste",
-        label: "Paste chord",
-        blurb: "Which of Ctrl+V and Ctrl+Shift+V pastes; the other sends its control byte.",
-        keywords: &["ctrl+v", "ctrl+shift+v", "keyboard"],
-        shortcut: Some("Ctrl+V / Ctrl+Shift+V"),
+        label: "Paste shortcut",
+        blurb: "The other one is sent to the running program.",
+        keywords: &["chord", "ctrl+v", "ctrl+shift+v", "keyboard"],
+        shortcut: None,
     },
     SettingEntry {
         page: SettingsPage::Clipboard,
         group: "Copy and paste",
         label: "Mouse paste",
-        blurb: "Which mouse button pastes into a terminal, or neither.",
+        blurb: "Which mouse button pastes. With right-click, the terminal menu moves to \
+                Shift+right-click.",
         keywords: &[
             "right-click",
             "right click",
@@ -556,7 +628,7 @@ pub const CATALOG: &[SettingEntry] = &[
         page: SettingsPage::Clipboard,
         group: "Terminal applications",
         label: "Remote clipboard",
-        blurb: "Whether a program may write to your clipboard with OSC 52 - tmux and vim do.",
+        blurb: "Lets a program such as tmux or vim copy to your clipboard (OSC 52).",
         keywords: &[
             "osc52", "osc 52", "remote", "tmux", "vim", "security", "allow",
         ],
@@ -566,7 +638,8 @@ pub const CATALOG: &[SettingEntry] = &[
         page: SettingsPage::Logging,
         group: "Session history on disk",
         label: "Save history",
-        blurb: "Writes each remote host's output to its own append-only log file.",
+        blurb: "Writes each remote host's output to its own log file. Reconnecting adds \
+                to the same file.",
         keywords: &["log", "logging", "record", "transcript", "audit", "disk"],
         shortcut: None,
     },
@@ -574,15 +647,23 @@ pub const CATALOG: &[SettingEntry] = &[
         page: SettingsPage::Logging,
         group: "Session history on disk",
         label: "Storage folder",
-        blurb: "Where the logs and saved transcripts go; the resolved path is always shown.",
-        keywords: &["folder", "path", "directory", "where", "output", "location"],
+        blurb: "Where the logs go, and where Save terminal text puts its files.",
+        keywords: &[
+            "folder",
+            "path",
+            "directory",
+            "where",
+            "output",
+            "location",
+            "transcript",
+        ],
         shortcut: None,
     },
     SettingEntry {
         page: SettingsPage::Logging,
         group: "Session history on disk",
         label: "Retention",
-        blurb: "How a log is bounded: a line cap, a size cap, or unlimited.",
+        blurb: "How much of each log is kept: a number of lines, a size, or everything.",
         keywords: &[
             "retention",
             "lines",
@@ -597,9 +678,10 @@ pub const CATALOG: &[SettingEntry] = &[
     },
     SettingEntry {
         page: SettingsPage::Snippets,
-        group: "Snippets",
+        group: "Your snippets",
         label: "Saved snippets",
-        blurb: "Commands sendable to any pane; auto-run ones execute immediately.",
+        blurb: "Auto-run ones run at once. The others wait at the prompt so you can edit \
+                them. While Broadcast is on, a snippet goes to every open pane.",
         keywords: &[
             "snippet",
             "command",
@@ -631,6 +713,12 @@ pub fn group_blurb(page: SettingsPage, title: &str) -> Option<&'static str> {
 /// The settings on one page, in catalog order.
 pub fn entries_for(page: SettingsPage) -> impl Iterator<Item = &'static SettingEntry> {
     CATALOG.iter().filter(move |entry| entry.page == page)
+}
+
+/// The setting called `label` on `page`, which is what a settings row draws
+/// its title, its sentence and its shortcut from.
+pub fn entry(page: SettingsPage, label: &str) -> Option<&'static SettingEntry> {
+    entries_for(page).find(|entry| entry.label == label)
 }
 
 /// How well one search term matches one entry; 0 means it does not.
@@ -690,7 +778,7 @@ fn term_score(entry: &SettingEntry, term: &str) -> u32 {
 ///
 /// Every term has to hit something, so a second word narrows the result rather
 /// than widening it: `paste mouse` is one setting, not seven. Ties fall back to
-/// the tab row's own order and then the label, so the list never reorders itself
+/// the page list's own order and then the label, so the list never reorders itself
 /// between two keystrokes that scored the same.
 pub fn search(query: &str) -> Vec<&'static SettingEntry> {
     let query = query.trim().to_lowercase();
@@ -723,9 +811,9 @@ pub fn search(query: &str) -> Vec<&'static SettingEntry> {
 
 /// How many results the search list shows before it says how many are left.
 ///
-/// The list sits above the page it is searching, so a long one pushes the
-/// settings themselves off screen - which is the opposite of the point.
-pub const MAX_VISIBLE_RESULTS: usize = 6;
+/// The results take the page's place, so the limit is what a person reads
+/// before it is quicker to type another word.
+pub const MAX_VISIBLE_RESULTS: usize = 10;
 
 /// `"Appearance \u{203a} Sidebar"` - where a result lives, as one string.
 pub fn location(entry: &SettingEntry) -> String {
