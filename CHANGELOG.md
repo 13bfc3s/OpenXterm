@@ -8,6 +8,8 @@ for the GitHub release, and refuses to publish if the section is missing.
 
 ## Unreleased
 
+## 0.6.0
+
 ### Safer D-Bus and file libraries
 
 - The libraries that talk to your keyring and to the desktop's file picker are
