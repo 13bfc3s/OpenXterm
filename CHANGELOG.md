@@ -8,6 +8,8 @@ for the GitHub release, and refuses to publish if the section is missing.
 
 ## Unreleased
 
+## 0.7.0
+
 ### A new look
 
 - The window is redrawn: calmer colors with fewer lines and no gradients, tabs
