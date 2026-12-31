@@ -225,6 +225,7 @@ impl NativeWorkstationApp {
                         term_rect.shrink(0.5),
                         0.0,
                         eframe::egui::Stroke::new(1.0_f32, chrome),
+                        eframe::egui::StrokeKind::Middle,
                     );
                 }
                 // Say what the empty cell is for. Without it a fresh split is
@@ -236,7 +237,7 @@ impl NativeWorkstationApp {
                 {
                     // Wrapped to the pane and clipped to it: a narrow pane
                     // otherwise spilled the line into its neighbour.
-                    let galley = ui.fonts(|fonts| {
+                    let galley = ui.fonts_mut(|fonts| {
                         fonts.layout(
                             "Empty pane \u{2014} pick a session from the menu above".to_string(),
                             eframe::egui::FontId::proportional(12.0),
@@ -323,6 +324,7 @@ impl NativeWorkstationApp {
                     term_rect.shrink(0.5),
                     0.0,
                     eframe::egui::Stroke::new(1.0_f32, chrome),
+                    eframe::egui::StrokeKind::Middle,
                 );
             }
         };
@@ -456,6 +458,7 @@ impl NativeWorkstationApp {
                                                     1.0_f32,
                                                     inactive_tab_fill(ui.visuals(), None),
                                                 ),
+                                                eframe::egui::StrokeKind::Middle,
                                             );
                                         }
                                     },
@@ -477,6 +480,7 @@ impl NativeWorkstationApp {
                 split_rect.shrink(1.0),
                 2.0,
                 eframe::egui::Stroke::new(2.0_f32, BROADCAST_WARNING_COLOR),
+                eframe::egui::StrokeKind::Middle,
             );
         }
         if divider_reset {
@@ -917,13 +921,13 @@ impl NativeWorkstationApp {
                     job.append(&value, 0.0, egui::TextFormat::simple(font.clone(), strong));
                     (
                         format!("{name} {value}"),
-                        ui.fonts(|fonts| fonts.layout_job(job)),
+                        ui.fonts_mut(|fonts| fonts.layout_job(job)),
                     )
                 })
                 .collect();
             let title_text = format!("{icon} {title}");
             let title_width = ui
-                .fonts(|fonts| fonts.layout_no_wrap(title_text.clone(), font.clone(), strong))
+                .fonts_mut(|fonts| fonts.layout_no_wrap(title_text.clone(), font.clone(), strong))
                 .size()
                 .x;
             // A separator is its own spacing (egui draws it 6 points wide)
@@ -931,7 +935,7 @@ impl NativeWorkstationApp {
             // was clipped at the panel's edge ("+2 mo").
             let gap = 2.0 * ui.spacing().item_spacing.x + 6.0 + 1.0;
             let more_width = ui
-                .fonts(|fonts| fonts.layout_no_wrap("+99 more".into(), font.clone(), weak))
+                .fonts_mut(|fonts| fonts.layout_no_wrap("+99 more".into(), font.clone(), weak))
                 .size()
                 .x;
             let widths: Vec<f32> = metrics.iter().map(|(_, galley)| galley.size().x).collect();
@@ -962,18 +966,17 @@ impl NativeWorkstationApp {
                     }
                 })
                 .response;
-            response
-                .on_hover_text("Right-click to choose which metrics to show")
-                .context_menu(|ui| {
-                    ui.checkbox(&mut config.enabled, "Show host status bar");
-                    ui.separator();
-                    for (metric, label, on) in config.entries() {
-                        let mut on = on;
-                        if ui.checkbox(&mut on, label).changed() {
-                            config.toggle(metric, on);
-                        }
+            let response = response.on_hover_text("Right-click to choose which metrics to show");
+            context_menu(&response, |ui| {
+                ui.checkbox(&mut config.enabled, "Show host status bar");
+                ui.separator();
+                for (metric, label, on) in config.entries() {
+                    let mut on = on;
+                    if ui.checkbox(&mut on, label).changed() {
+                        config.toggle(metric, on);
                     }
-                });
+                }
+            });
         });
         if config != self.prefs.host_stats {
             self.prefs.host_stats = config;

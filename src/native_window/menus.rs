@@ -212,15 +212,12 @@ pub fn menu_bar_ui(
     }
     let mut chosen: Option<MenuCommand> = None;
     let mut open_menu: Option<usize> = None;
-    eframe::egui::menu::bar(ui, |ui| {
+    eframe::egui::MenuBar::new().ui(ui, |ui| {
         for (index, menu) in menus.iter().enumerate() {
             let keyboard_item = cursor
                 .filter(|cursor| cursor.menu == index)
                 .and_then(|cursor| cursor.item);
-            let shown = ui.menu_button(menu.title, |ui| {
-                // Noted here: egui 0.28 hands back the contents' result only
-                // on the frame a menu closes, so this is the one sign it is
-                // open.
+            let shown = menu_button(ui, menu.title, |ui| {
                 open_menu = Some(index);
                 let mut picked: Option<MenuCommand> = None;
                 for (item_index, item) in menu.items.iter().enumerate() {
@@ -250,12 +247,13 @@ pub fn menu_bar_ui(
                                     response.rect,
                                     2.0,
                                     ui.visuals().selection.stroke,
+                                    eframe::egui::StrokeKind::Middle,
                                 );
                                 response.scroll_to_me(None);
                             }
                             if response.clicked() || (on_cursor && activate) {
                                 picked = Some(command.clone());
-                                ui.close_menu();
+                                ui.close();
                             }
                         }
                     }
@@ -281,7 +279,7 @@ pub fn menu_bar_ui(
     });
     if let Some(menu) = switch_to {
         // The open menu closes as the other opens (one menu at a time).
-        ui.close_menu();
+        ui.close();
         cursor = Some(MenuCursor {
             menu,
             item: None,
@@ -407,4 +405,51 @@ pub fn should_focus_terminal_search(
     has_active_terminal: bool,
 ) -> bool {
     shortcut == WorkstationShortcut::FocusTerminalSearch && has_active_terminal
+}
+
+/// A menu closes when an item closes it or on a click outside. egui's default
+/// is any click, which would shut a menu of checkboxes after the first one and
+/// make a click on a heading look like a choice.
+fn menu_config() -> eframe::egui::containers::menu::MenuConfig {
+    eframe::egui::containers::menu::MenuConfig::new()
+        .close_behavior(eframe::egui::PopupCloseBehavior::CloseOnClickOutside)
+}
+
+/// A button that opens a menu, or a submenu where it is already in one. Every
+/// menu here is opened through this or [`context_menu`], so that they all
+/// close alike.
+pub(super) fn menu_button<'a, R>(
+    ui: &mut eframe::egui::Ui,
+    title: impl eframe::egui::IntoAtoms<'a>,
+    contents: impl FnOnce(&mut eframe::egui::Ui) -> R,
+) -> eframe::egui::InnerResponse<Option<R>> {
+    use eframe::egui::containers::menu::{is_in_menu, MenuButton, SubMenuButton};
+
+    let (response, inner) = if is_in_menu(ui) {
+        SubMenuButton::new(title)
+            .config(menu_config())
+            .ui(ui, contents)
+    } else {
+        MenuButton::new(title)
+            .config(menu_config())
+            .ui(ui, contents)
+    };
+    eframe::egui::InnerResponse::new(inner.map(|inner| inner.inner), response)
+}
+
+/// The menu a right-click on `response` opens. `Some` while it is open.
+pub(super) fn context_menu(
+    response: &eframe::egui::Response,
+    contents: impl FnOnce(&mut eframe::egui::Ui),
+) -> Option<eframe::egui::InnerResponse<()>> {
+    eframe::egui::Popup::context_menu(response)
+        .close_behavior(menu_config().close_behavior)
+        .show(contents)
+}
+
+/// Put `text` on the clipboard. Nothing to copy leaves what is there.
+pub(super) fn copy_text(ctx: &eframe::egui::Context, text: String) {
+    if !text.is_empty() {
+        ctx.copy_text(text);
+    }
 }

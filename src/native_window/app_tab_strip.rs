@@ -90,72 +90,66 @@ impl NativeWorkstationApp {
             );
             let mut launcher_ui = pinned_new_tab_launcher_ui(ui, launcher_rect);
             if strip_overflowed {
-                launcher_ui
-                    .menu_button(egui_phosphor::regular::CARET_DOWN, |ui| {
-                        if ui
-                            .selectable_label(self.active_tab == TabView::Home, "Home")
-                            .clicked()
-                        {
-                            select_tab = Some(TabView::Home);
-                            ui.close_menu();
-                        }
-                        if self.sftp.tab_open
-                            && ui
-                                .selectable_label(self.active_tab == TabView::Sftp, "SFTP")
-                                .clicked()
-                        {
-                            select_tab = Some(TabView::Sftp);
-                            ui.close_menu();
-                        }
-                        ui.separator();
-                        for (index, tab) in self.terminal_tabs.iter().enumerate() {
-                            let label =
-                                format!("{}. {}", index + 1, tab.tab_label(&self.terminals));
-                            if ui
-                                .selectable_label(
-                                    self.active_tab == TabView::Terminal(index),
-                                    label,
-                                )
-                                .clicked()
-                            {
-                                select_tab = Some(TabView::Terminal(index));
-                                ui.close_menu();
-                            }
-                        }
-                    })
-                    .response
-                    .on_hover_text("All open tabs");
-            }
-            let launcher = launcher_ui
-                .menu_button("+", |ui| {
-                    if ui.button("Local terminal  Ctrl+Shift+T").clicked() {
-                        launch_local = true;
-                        ui.close_menu();
+                menu_button(&mut launcher_ui, egui_phosphor::regular::CARET_DOWN, |ui| {
+                    if ui
+                        .selectable_label(self.active_tab == TabView::Home, "Home")
+                        .clicked()
+                    {
+                        select_tab = Some(TabView::Home);
+                        ui.close();
                     }
-                    let names = self.model.session_names();
-                    if !names.is_empty() {
-                        ui.separator();
-                        ui.label("Saved sessions");
-                        let (visible, overflow) = quick_launch_menu_sessions(&names, 8);
-                        for name in visible {
-                            if ui.button(name).clicked() {
-                                launch_session = Some(name.clone());
-                                ui.close_menu();
-                            }
-                        }
-                        if overflow && ui.button("More in Sessions\u{2026}").clicked() {
-                            open_sessions_view = true;
-                            ui.close_menu();
-                        }
+                    if self.sftp.tab_open
+                        && ui
+                            .selectable_label(self.active_tab == TabView::Sftp, "SFTP")
+                            .clicked()
+                    {
+                        select_tab = Some(TabView::Sftp);
+                        ui.close();
                     }
                     ui.separator();
-                    if ui.button("New session\u{2026}").clicked() {
-                        new_session = true;
-                        ui.close_menu();
+                    for (index, tab) in self.terminal_tabs.iter().enumerate() {
+                        let label = format!("{}. {}", index + 1, tab.tab_label(&self.terminals));
+                        if ui
+                            .selectable_label(self.active_tab == TabView::Terminal(index), label)
+                            .clicked()
+                        {
+                            select_tab = Some(TabView::Terminal(index));
+                            ui.close();
+                        }
                     }
                 })
                 .response
-                .on_hover_text("Open a new terminal or session");
+                .on_hover_text("All open tabs");
+            }
+            let launcher = menu_button(&mut launcher_ui, "+", |ui| {
+                if ui.button("Local terminal  Ctrl+Shift+T").clicked() {
+                    launch_local = true;
+                    ui.close();
+                }
+                let names = self.model.session_names();
+                if !names.is_empty() {
+                    ui.separator();
+                    ui.label("Saved sessions");
+                    let (visible, overflow) = quick_launch_menu_sessions(&names, 8);
+                    for name in visible {
+                        if ui.button(name).clicked() {
+                            launch_session = Some(name.clone());
+                            ui.close();
+                        }
+                    }
+                    if overflow && ui.button("More in Sessions\u{2026}").clicked() {
+                        open_sessions_view = true;
+                        ui.close();
+                    }
+                }
+                ui.separator();
+                if ui.button("New session\u{2026}").clicked() {
+                    new_session = true;
+                    ui.close();
+                }
+            })
+            .response
+            .on_hover_text("Open a new terminal or session");
             launcher.widget_info(|| {
                 egui::WidgetInfo::labeled(
                     egui::WidgetType::Button,
@@ -201,7 +195,7 @@ impl NativeWorkstationApp {
                 // present, so a label would just cost tab-strip width.
                 let home_selected = self.active_tab == TabView::Home;
                 let home = ui
-                    .add(eframe::egui::SelectableLabel::new(
+                    .add(eframe::egui::Button::selectable(
                         home_selected,
                         eframe::egui::RichText::new(egui_phosphor::regular::HOUSE).size(16.0),
                     ))
@@ -253,10 +247,7 @@ impl NativeWorkstationApp {
                         &sftp_title,
                     );
                     let sftp = ui
-                        .add(eframe::egui::SelectableLabel::new(
-                            sftp_selected,
-                            sftp_label,
-                        ))
+                        .add(eframe::egui::Button::selectable(sftp_selected, sftp_label))
                         .on_hover_text(format!(
                             "SFTP: browse and transfer files · {}",
                             tab_indicator_label(sftp_indicator)
@@ -383,20 +374,20 @@ impl NativeWorkstationApp {
                             };
                             // Rounded top, flat bottom: a tab shape that
                             // terminates into the divider line below.
-                            let rounding = egui::Rounding {
-                                nw: 5.0,
-                                ne: 5.0,
-                                sw: 0.0,
-                                se: 0.0,
+                            let rounding = egui::CornerRadius {
+                                nw: 5,
+                                ne: 5,
+                                sw: 0,
+                                se: 0,
                             };
-                            let inner = egui::Frame::none()
+                            let inner = egui::Frame::new()
                                 .fill(fill)
-                                .rounding(rounding)
+                                .corner_radius(rounding)
                                 .inner_margin(egui::Margin {
-                                    left: 8.0,
-                                    right: 8.0,
-                                    top: 3.0,
-                                    bottom: 3.0,
+                                    left: 8,
+                                    right: 8,
+                                    top: 3,
+                                    bottom: 3,
                                 })
                                 .show(ui, |ui| {
                                     // Above the fill, below the label. The gloss
@@ -425,8 +416,11 @@ impl NativeWorkstationApp {
                         let response = if is_dragged {
                             egui::DragAndDrop::set_payload(ui.ctx(), TabDragPayload(index));
                             let layer_id = egui::LayerId::new(egui::Order::Tooltip, drag_id);
-                            let (frame_resp, close_rect) =
-                                ui.with_layer_id(layer_id, |ui| render_tab(ui, label)).inner;
+                            let (frame_resp, close_rect) = ui
+                                .scope_builder(egui::UiBuilder::new().layer_id(layer_id), |ui| {
+                                    render_tab(ui, label)
+                                })
+                                .inner;
                             ui.painter().text(
                                 close_rect.center(),
                                 egui::Align2::CENTER_CENTER,
@@ -510,10 +504,10 @@ impl NativeWorkstationApp {
                         {
                             move_tab = Some((source.0, index));
                         }
-                        response.context_menu(|ui| {
+                        context_menu(&response, |ui| {
                             if ui.button("Open new tab  Ctrl+Shift+T").clicked() {
                                 launch_local = true;
-                                ui.close_menu();
+                                ui.close();
                             }
                             ui.separator();
                             if ui.button("Set tab title\u{2026}").clicked() {
@@ -523,7 +517,7 @@ impl NativeWorkstationApp {
                                         .map_or_else(String::new, EmbeddedTerminal::display_title)
                                 });
                                 rename_request = Some((index, seed));
-                                ui.close_menu();
+                                ui.close();
                             }
                             if ui
                                 .add_enabled(
@@ -539,17 +533,17 @@ impl NativeWorkstationApp {
                                 .clicked()
                             {
                                 duplicate_tab = Some(index);
-                                ui.close_menu();
+                                ui.close();
                             }
                             // The toolbar's Split layouts, for this tab
                             // rather than whichever is selected.
-                            ui.menu_button("Split", |ui| {
+                            menu_button(ui, "Split", |ui| {
                                 for (label, preset) in
                                     crate::controllers::split_layout::SPLIT_PRESETS
                                 {
                                     if ui.button(label).clicked() {
                                         split_tab = Some((index, preset));
-                                        ui.close_menu();
+                                        ui.close();
                                     }
                                 }
                             });
@@ -560,7 +554,7 @@ impl NativeWorkstationApp {
                                 .clicked()
                             {
                                 save_text = Some(index);
-                                ui.close_menu();
+                                ui.close();
                             }
                             let print_tools = available_print_tools();
                             if ui
@@ -574,7 +568,7 @@ impl NativeWorkstationApp {
                                 .clicked()
                             {
                                 print_text = Some(index);
-                                ui.close_menu();
+                                ui.close();
                             }
                             let log = tab
                                 .active_terminal()
@@ -592,12 +586,12 @@ impl NativeWorkstationApp {
                                 .clicked()
                             {
                                 open_log = log;
-                                ui.close_menu();
+                                ui.close();
                             }
                             ui.separator();
                             if ui.button("Find in terminal  Ctrl+Shift+F").clicked() {
                                 find_in_terminal = true;
-                                ui.close_menu();
+                                ui.close();
                             }
                             let broadcasting = match self.active_tab {
                                 TabView::Terminal(index) => self.broadcast_is_on(index),
@@ -616,7 +610,7 @@ impl NativeWorkstationApp {
                                 .clicked()
                             {
                                 toggle_broadcast = true;
-                                ui.close_menu();
+                                ui.close();
                             }
                             ui.separator();
                             let move_left = tab_move_target(index, true, tab_count);
@@ -628,7 +622,7 @@ impl NativeWorkstationApp {
                                 .clicked()
                             {
                                 move_tab = move_left.map(|target| (index, target));
-                                ui.close_menu();
+                                ui.close();
                             }
                             let move_right = tab_move_target(index, false, tab_count);
                             if ui
@@ -639,21 +633,21 @@ impl NativeWorkstationApp {
                                 .clicked()
                             {
                                 move_tab = move_right.map(|target| (index, target));
-                                ui.close_menu();
+                                ui.close();
                             }
                             ui.separator();
                             if ui.button("Close current tab  Ctrl+Shift+W").clicked() {
                                 close_tab = Some(index);
-                                ui.close_menu();
+                                ui.close();
                             }
                             if tab_count > 1 && ui.button("Close other tabs").clicked() {
                                 close_others = Some(index);
-                                ui.close_menu();
+                                ui.close();
                             }
                             ui.separator();
                             if ui.button("Quit OpenXterm").clicked() {
                                 quit_requested = true;
-                                ui.close_menu();
+                                ui.close();
                             }
                         });
                     }

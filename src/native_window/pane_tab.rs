@@ -54,20 +54,20 @@ pub(super) fn pane_tab(
         maximize_active,
     } = input;
     let mut requests = Vec::new();
-    let rounding = eframe::egui::Rounding {
-        nw: 5.0,
-        ne: 5.0,
-        sw: 0.0,
-        se: 0.0,
+    let rounding = eframe::egui::CornerRadius {
+        nw: 5,
+        ne: 5,
+        sw: 0,
+        se: 0,
     };
-    let response = eframe::egui::Frame::none()
+    let response = eframe::egui::Frame::new()
         .fill(chrome)
-        .rounding(rounding)
+        .corner_radius(rounding)
         .inner_margin(eframe::egui::Margin {
-            left: 8.0,
-            right: 8.0,
-            top: 1.0,
-            bottom: 1.0,
+            left: 8,
+            right: 8,
+            top: 1,
+            bottom: 1,
         })
         .show(ui, |ui| {
             // The full width of the pane, so the tab and the border under it
@@ -96,8 +96,10 @@ pub(super) fn pane_tab(
                     // with named entries cannot be misread that
                     // way, and it has room to say what each entry
                     // does.
-                    let menu =
-                        ui.menu_button(eframe::egui::RichText::new(pane_title).size(11.0), |ui| {
+                    let menu = menu_button(
+                        ui,
+                        eframe::egui::RichText::new(pane_title).size(11.0),
+                        |ui| {
                             ui.label("Show in this pane");
                             if pickable.is_empty() {
                                 ui.label("No other tabs to show here.");
@@ -105,7 +107,7 @@ pub(super) fn pane_tab(
                             for (tab_index, label) in pickable {
                                 if ui.button(label).clicked() {
                                     requests.push(PaneTabRequest::Bind(*tab_index));
-                                    ui.close_menu();
+                                    ui.close();
                                 }
                             }
                             ui.separator();
@@ -119,7 +121,7 @@ pub(super) fn pane_tab(
                                 .clicked()
                             {
                                 requests.push(PaneTabRequest::Spawn);
-                                ui.close_menu();
+                                ui.close();
                             }
                             // Exclusion is offered only while the
                             // tab is broadcasting. Off a broadcast
@@ -140,7 +142,7 @@ pub(super) fn pane_tab(
                                 };
                                 if ui.button(zoom).clicked() {
                                     requests.push(PaneTabRequest::Maximize);
-                                    ui.close_menu();
+                                    ui.close();
                                 }
                             }
                             if has_slot {
@@ -154,7 +156,7 @@ pub(super) fn pane_tab(
                                     .clicked()
                                 {
                                     requests.push(PaneTabRequest::Unbind);
-                                    ui.close_menu();
+                                    ui.close();
                                 }
                                 if ui
                                     .button("End this session")
@@ -162,10 +164,11 @@ pub(super) fn pane_tab(
                                     .clicked()
                                 {
                                     requests.push(PaneTabRequest::Close);
-                                    ui.close_menu();
+                                    ui.close();
                                 }
                             }
-                        });
+                        },
+                    );
                     menu.response.on_hover_text(if has_slot {
                         "What this pane shows, and what to do with it"
                     } else {

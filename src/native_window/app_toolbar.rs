@@ -138,42 +138,40 @@ impl NativeWorkstationApp {
                     //
                     // Outside the "needs an active terminal" group below: a
                     // layout opens with or without a terminal to carry.
-                    let split = ui
-                        .menu_button(
-                            toolbar_button_text(
-                                ph::SQUARE_SPLIT_HORIZONTAL,
-                                "Split",
-                                labels.secondary_labels(),
-                            ),
-                            |ui| {
-                                for (label, preset) in
-                                    crate::controllers::split_layout::SPLIT_PRESETS
-                                {
-                                    let icon = match preset.orientation {
-                                        SplitOrientation::Columns => ph::SQUARE_SPLIT_HORIZONTAL,
-                                        SplitOrientation::Rows => ph::SQUARE_SPLIT_VERTICAL,
-                                        SplitOrientation::Grid => ph::GRID_FOUR,
-                                    };
-                                    if ui.button(format!("{icon}  {label}")).clicked() {
-                                        preset_requested = Some(PresetRequest::Layout(preset));
-                                        ui.close_menu();
-                                    }
+                    let split = menu_button(
+                        ui,
+                        toolbar_button_text(
+                            ph::SQUARE_SPLIT_HORIZONTAL,
+                            "Split",
+                            labels.secondary_labels(),
+                        ),
+                        |ui| {
+                            for (label, preset) in crate::controllers::split_layout::SPLIT_PRESETS {
+                                let icon = match preset.orientation {
+                                    SplitOrientation::Columns => ph::SQUARE_SPLIT_HORIZONTAL,
+                                    SplitOrientation::Rows => ph::SQUARE_SPLIT_VERTICAL,
+                                    SplitOrientation::Grid => ph::GRID_FOUR,
+                                };
+                                if ui.button(format!("{icon}  {label}")).clicked() {
+                                    preset_requested = Some(PresetRequest::Layout(preset));
+                                    ui.close();
                                 }
-                                ui.separator();
-                                if ui
-                                    .button("Empty layout")
-                                    .on_hover_text("Blank panes, to fill with sessions one by one")
-                                    .clicked()
-                                {
-                                    preset_requested = Some(PresetRequest::Empty);
-                                    ui.close_menu();
-                                }
-                            },
-                        )
-                        .response
-                        .on_hover_text(
-                            "Split: vertical (Ctrl+Shift+D), horizontal (Ctrl+Shift+E) or grid",
-                        );
+                            }
+                            ui.separator();
+                            if ui
+                                .button("Empty layout")
+                                .on_hover_text("Blank panes, to fill with sessions one by one")
+                                .clicked()
+                            {
+                                preset_requested = Some(PresetRequest::Empty);
+                                ui.close();
+                            }
+                        },
+                    )
+                    .response
+                    .on_hover_text(
+                        "Split: vertical (Ctrl+Shift+D), horizontal (Ctrl+Shift+E) or grid",
+                    );
                     accessible_name(&split, "Split");
                     // Only while a split tab is showing, because they act on
                     // that tab.
@@ -246,7 +244,7 @@ impl NativeWorkstationApp {
                             // The label says which pane rather than which
                             // terminal, because the exclusion is a property of
                             // the slot.
-                            ui.menu_button(format!("{} Targets", ph::LIST_CHECKS), |ui| {
+                            menu_button(ui, format!("{} Targets", ph::LIST_CHECKS), |ui| {
                                 ui.horizontal(|ui| {
                                     if ui.button("Include all").clicked() {
                                         set_all_excluded = Some(false);
@@ -317,76 +315,73 @@ impl NativeWorkstationApp {
                                 copy_screen = true;
                             }
                         }
-                        let options = ui
-                            .menu_button(
-                                toolbar_button_text(
-                                    ph::SLIDERS_HORIZONTAL,
-                                    "Options",
-                                    labels.secondary_labels(),
-                                ),
-                                |ui| {
-                                    ui.label("Color scheme");
-                                    let mut names: Vec<String> =
-                                        crate::term_render::builtin_themes()
-                                            .iter()
-                                            .map(|theme| theme.name.to_string())
-                                            .collect();
-                                    names.extend(
-                                        self.prefs
-                                            .custom_themes
-                                            .iter()
-                                            .map(|theme| theme.name.clone()),
-                                    );
-                                    for name in names {
-                                        let selected = self.prefs.terminal_theme == name;
-                                        if ui.selectable_label(selected, &name).clicked() {
-                                            self.prefs.terminal_theme = name;
-                                            prefs_dirty = true;
-                                            ui.close_menu();
-                                        }
+                        let options = menu_button(
+                            ui,
+                            toolbar_button_text(
+                                ph::SLIDERS_HORIZONTAL,
+                                "Options",
+                                labels.secondary_labels(),
+                            ),
+                            |ui| {
+                                ui.label("Color scheme");
+                                let mut names: Vec<String> = crate::term_render::builtin_themes()
+                                    .iter()
+                                    .map(|theme| theme.name.to_string())
+                                    .collect();
+                                names.extend(
+                                    self.prefs
+                                        .custom_themes
+                                        .iter()
+                                        .map(|theme| theme.name.clone()),
+                                );
+                                for name in names {
+                                    let selected = self.prefs.terminal_theme == name;
+                                    if ui.selectable_label(selected, &name).clicked() {
+                                        self.prefs.terminal_theme = name;
+                                        prefs_dirty = true;
+                                        ui.close();
                                     }
-                                    ui.separator();
-                                    if ui
-                                        .checkbox(
-                                            &mut self.prefs.copy_on_select,
-                                            "Copy selection to clipboard",
-                                        )
-                                        .changed()
+                                }
+                                ui.separator();
+                                if ui
+                                    .checkbox(
+                                        &mut self.prefs.copy_on_select,
+                                        "Copy selection to clipboard",
+                                    )
+                                    .changed()
+                                {
+                                    prefs_dirty = true;
+                                }
+                                if ui
+                                    .checkbox(
+                                        &mut self.prefs.highlight_output,
+                                        "Highlight URLs, IPs, and errors",
+                                    )
+                                    .changed()
+                                {
+                                    prefs_dirty = true;
+                                }
+                                ui.separator();
+                                ui.horizontal(|ui| {
+                                    ui.label("Font size");
+                                    if ui.small_button("-").clicked() && self.prefs.font_size > 8.0
                                     {
+                                        self.prefs.font_size -= 1.0;
                                         prefs_dirty = true;
                                     }
-                                    if ui
-                                        .checkbox(
-                                            &mut self.prefs.highlight_output,
-                                            "Highlight URLs, IPs, and errors",
-                                        )
-                                        .changed()
+                                    ui.label(format!("{:.0}", self.prefs.font_size));
+                                    if ui.small_button("+").clicked() && self.prefs.font_size < 32.0
                                     {
+                                        self.prefs.font_size += 1.0;
                                         prefs_dirty = true;
                                     }
-                                    ui.separator();
-                                    ui.horizontal(|ui| {
-                                        ui.label("Font size");
-                                        if ui.small_button("-").clicked()
-                                            && self.prefs.font_size > 8.0
-                                        {
-                                            self.prefs.font_size -= 1.0;
-                                            prefs_dirty = true;
-                                        }
-                                        ui.label(format!("{:.0}", self.prefs.font_size));
-                                        if ui.small_button("+").clicked()
-                                            && self.prefs.font_size < 32.0
-                                        {
-                                            self.prefs.font_size += 1.0;
-                                            prefs_dirty = true;
-                                        }
-                                    });
-                                    ui.separator();
-                                    if ui.button("Copy selection now").clicked() {
-                                        copy_selection = true;
-                                        ui.close_menu();
-                                    }
-                                    if ui
+                                });
+                                ui.separator();
+                                if ui.button("Copy selection now").clicked() {
+                                    copy_selection = true;
+                                    ui.close();
+                                }
+                                if ui
                                     .button("Clear scrollback")
                                     .on_hover_text(
                                         "Drop the focused pane's history; the live screen stays",
@@ -394,48 +389,40 @@ impl NativeWorkstationApp {
                                     .clicked()
                                 {
                                     clear_scrollback_clicked = true;
-                                    ui.close_menu();
+                                    ui.close();
                                 }
-                                },
-                            )
-                            .response
-                            .on_hover_text(
-                                "Options: theme, selection and font settings for the terminal",
-                            );
+                            },
+                        )
+                        .response
+                        .on_hover_text(
+                            "Options: theme, selection and font settings for the terminal",
+                        );
                         accessible_name(&options, "Terminal options");
-                        let snippets = ui
-                            .menu_button(
-                                toolbar_button_text(
-                                    ph::CODE,
-                                    "Snippets",
-                                    labels.secondary_labels(),
-                                ),
-                                |ui| {
-                                    if self.prefs.snippets.is_empty() {
-                                        ui.label("No snippets yet; add them in Settings.");
+                        let snippets = menu_button(
+                            ui,
+                            toolbar_button_text(ph::CODE, "Snippets", labels.secondary_labels()),
+                            |ui| {
+                                if self.prefs.snippets.is_empty() {
+                                    ui.label("No snippets yet; add them in Settings.");
+                                }
+                                for snippet in &self.prefs.snippets {
+                                    let label = if snippet.auto_run {
+                                        format!("{} \u{23ce}", snippet.name)
+                                    } else {
+                                        snippet.name.clone()
+                                    };
+                                    if ui.button(label).on_hover_text(&snippet.command).clicked() {
+                                        send_snippet = Some(snippet.name.clone());
+                                        ui.close();
                                     }
-                                    for snippet in &self.prefs.snippets {
-                                        let label = if snippet.auto_run {
-                                            format!("{} \u{23ce}", snippet.name)
-                                        } else {
-                                            snippet.name.clone()
-                                        };
-                                        if ui
-                                            .button(label)
-                                            .on_hover_text(&snippet.command)
-                                            .clicked()
-                                        {
-                                            send_snippet = Some(snippet.name.clone());
-                                            ui.close_menu();
-                                        }
-                                    }
-                                },
-                            )
-                            .response
-                            .on_hover_text(concat!(
-                                "Snippets: send a saved command to the focused pane ",
-                                "(or every pane while Broadcast is on)"
-                            ));
+                                }
+                            },
+                        )
+                        .response
+                        .on_hover_text(concat!(
+                            "Snippets: send a saved command to the focused pane ",
+                            "(or every pane while Broadcast is on)"
+                        ));
                         accessible_name(&snippets, "Snippets");
                     });
                     ui.separator();
@@ -629,7 +616,7 @@ impl NativeWorkstationApp {
                     .and_then(|id| self.terminals.get(id))
                 {
                     let text = terminal.lines().join("\n");
-                    ctx.output_mut(|out| out.copied_text = text);
+                    copy_text(ctx, text);
                 }
             }
             if clear_scrollback_clicked {
@@ -652,7 +639,7 @@ impl NativeWorkstationApp {
                     .and_then(|id| self.terminals.get(id))
                 {
                     let (start, end) = selection.ordered();
-                    ctx.output_mut(|out| out.copied_text = terminal.text_in_range(start, end));
+                    copy_text(ctx, terminal.text_in_range(start, end));
                 }
             }
         }

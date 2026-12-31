@@ -1,6 +1,6 @@
 //! Where the pointer is over the window while files are dragged onto it.
 //!
-//! winit (0.29) reports that something is hovering but not where: the XDND
+//! winit (0.30) reports that something is hovering but not where: the XDND
 //! position messages carry the coordinates, and winit drops them. To outline
 //! the folder a drop would go into, the file panes need the position. Two
 //! sources, best first:

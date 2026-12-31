@@ -113,7 +113,7 @@ impl NativeWorkstationApp {
                 })
                 .collect();
             eframe::egui::Frame::group(ui.style())
-                .inner_margin(eframe::egui::Margin::same(8.0))
+                .inner_margin(eframe::egui::Margin::same(8))
                 .show(ui, |ui| {
                     ui.set_width(ui.available_width());
                     ui.horizontal_wrapped(|ui| {
@@ -511,7 +511,7 @@ impl NativeWorkstationApp {
                 .selected_profile
                 .clone()
                 .unwrap_or_else(|| "(default)".to_string());
-            let combo = eframe::egui::ComboBox::from_id_source("local-profile")
+            let combo = eframe::egui::ComboBox::from_id_salt("local-profile")
                 .selected_text(selected_label)
                 .show_ui(ui, |ui| {
                     if ui

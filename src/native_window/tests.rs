@@ -1108,3 +1108,43 @@ fn every_settings_drawer_opens_on_its_page() {
         assert_eq!(app.settings_view.drawer, Some(drawer), "{drawer:?}");
     }
 }
+
+/// Every see-through color was picked against this math. egui's own helpers
+/// changed to a darker one, which dimmed every highlight and gradient.
+#[test]
+fn see_through_colors_are_scaled_in_linear_light() {
+    use eframe::egui::Color32;
+
+    let tenth = translucent(Color32::WHITE, 0.1);
+    assert_eq!(tenth.a(), 26);
+    assert!((85..=95).contains(&tenth.r()), "{tenth:?}");
+    assert_eq!(translucent(Color32::RED, 1.0), Color32::RED);
+    assert_eq!(translucent(Color32::RED, 0.0), Color32::TRANSPARENT);
+}
+
+/// egui's defaults for these differ between its light and dark visuals, and
+/// from one version to the next. A scheme the user made gets them too.
+#[test]
+fn every_scheme_shares_one_text_weight_and_slider_shape() {
+    use eframe::egui::{epaint::AlphaFromCoverage, style::HandleShape};
+
+    let mut schemes: Vec<ResolvedUiScheme> = crate::ui_prefs::UiTheme::ALL
+        .iter()
+        .map(|theme| ResolvedUiScheme::Builtin(*theme))
+        .collect();
+    schemes.push(ResolvedUiScheme::Custom(
+        crate::ui_prefs::CustomUiThemeConfig::default(),
+    ));
+    for scheme in schemes {
+        for system_dark in [true, false] {
+            let visuals = visuals_for_scheme(&scheme, system_dark);
+            assert_eq!(visuals.handle_shape, HandleShape::Circle, "{scheme:?}");
+            assert_eq!(
+                visuals.text_alpha_from_coverage,
+                AlphaFromCoverage::Gamma(0.55),
+                "{scheme:?}"
+            );
+            assert!(visuals.weak_text_color.is_some(), "{scheme:?}");
+        }
+    }
+}

@@ -46,13 +46,11 @@ What this release does not do, so nobody finds out the hard way.
   when the font cannot combine them, within their columns.
 - Settings and the session-management windows are separate windows; their
   placement is your window manager's.
-- **Screen readers do not work yet.** OpenXterm runs and nothing crashes
-  with Orca on, but Orca reads nothing from its window. On GNOME 49 with
-  Orca 50 (checked 2026-10-29) Orca logged that the accessibility tree
-  OpenXterm exposes does not match what it expects (`AccessibleId` of the
-  wrong type, no `/org/a11y/atspi/cache`). That tree comes from the UI
-  toolkit (egui 0.28 with AccessKit 0.12), which predates those AT-SPI
-  changes. The fix is a toolkit upgrade, tracked in #150. Every workflow can
+- **Screen readers work only in part.** Checked 2026-12-31 with Orca in a
+  GNOME session on XWayland, stepping through the main window with Tab: Orca
+  read its buttons and what its text fields are for. It read nothing from the
+  Settings window. Reading a terminal's output has not been checked. The rest
+  is tracked in #150. Every workflow can
   be done from the keyboard alone ([keyboard shortcuts](../design/keyboard-shortcuts.md)).
 
 ## Host keys

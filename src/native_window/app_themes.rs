@@ -279,7 +279,7 @@ impl NativeWorkstationApp {
                     rgb(theme.foreground),
                     &theme.ansi.map(rgb),
                 );
-                ui.output_mut(|out| out.copied_text = text.clone());
+                copy_text(ui.ctx(), text.clone());
                 self.settings_view.scheme_transfer = text;
                 self.notices
                     .info(format!("copied '{}' to the clipboard", theme.name));

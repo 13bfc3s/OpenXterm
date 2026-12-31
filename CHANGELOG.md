@@ -12,10 +12,24 @@ for the GitHub release, and refuses to publish if the section is missing.
 
 - The libraries that talk to your keyring and to the desktop's file picker are
   updated for published security problems: another program on your desktop could
-  cut OpenXterm off from D-Bus or make it use up memory. An older copy, used
-  only for screen reader support, stays until the window toolkit is updated.
+  cut OpenXterm off from D-Bus or make it use up memory. That includes the
+  older copy that screen reader support used.
 - Saved passwords are kept as they were, and older versions can still read
   them.
+
+### A newer window toolkit
+
+- The library that draws the window is five versions newer (egui 0.33). The
+  window is meant to look and work as it did before.
+- **Fixed: accented letters typed in a terminal could be lost.** In the default
+  XWayland window with an input method running, `´` and then `e` typed nothing.
+  It now types `é`.
+- Terminal text is drawn at its exact size at every zoom. At a few sizes a
+  column is one pixel wider or narrower than before, so a different number fits:
+  at 14 pt, zooming to 125% or 150% now shows slightly fewer columns.
+- Screen readers are told the window's name and what each text field is for.
+  Settings is still not read; see the
+  [known limitations](docs/user/limitations.md).
 
 ## 0.5.0
 

@@ -149,7 +149,8 @@ pub fn workstation_shortcut(
 }
 
 /// The width of a terminal cell in points: the font's advance rounded to
-/// whole physical pixels, as egui's text layout places each glyph.
+/// whole physical pixels, so every column starts on one. The font is spaced to
+/// match; see [`crate::term_render::line_layout_on_grid`].
 pub fn terminal_cell_width(advance: f32, pixels_per_point: f32) -> f32 {
     let pixels_per_point = if pixels_per_point > 0.0 {
         pixels_per_point
@@ -168,7 +169,7 @@ fn draw_without_waiting(ctx: &eframe::egui::Context) {
     });
     ctx.layer_painter(eframe::egui::LayerId::background())
         .add(eframe::egui::PaintCallback {
-            rect: ctx.screen_rect(),
+            rect: ctx.content_rect(),
             callback: std::sync::Arc::new(callback),
         });
 }
@@ -185,9 +186,9 @@ pub(super) fn show_inside_main_window(
 ) -> bool {
     use eframe::egui::{Align2, Frame, Margin, Window};
 
-    let in_popup = ctx.memory(|memory| memory.any_popup_open());
+    let in_popup = eframe::egui::Popup::is_any_open(ctx);
     // The main window can be smaller than the size asked for.
-    let room = ctx.screen_rect().shrink2(eframe::egui::vec2(24.0, 40.0));
+    let room = ctx.content_rect().shrink2(eframe::egui::vec2(24.0, 40.0));
     let mut open = true;
     Window::new(title)
         .collapsible(false)
@@ -220,7 +221,7 @@ pub(super) fn show_os_window(
     id: impl std::hash::Hash,
     title: &str,
     size: [f32; 2],
-    add_contents: impl FnOnce(&mut eframe::egui::Ui),
+    add_contents: impl FnMut(&mut eframe::egui::Ui),
 ) -> bool {
     let frame = eframe::egui::Frame::central_panel(&ctx.style());
     let kind = eframe::egui::X11WindowType::Normal;
@@ -237,7 +238,7 @@ pub(super) fn show_os_window_framed(
     size: [f32; 2],
     frame: eframe::egui::Frame,
     kind: eframe::egui::X11WindowType,
-    add_contents: impl FnOnce(&mut eframe::egui::Ui),
+    mut add_contents: impl FnMut(&mut eframe::egui::Ui),
 ) -> bool {
     use eframe::egui::{ViewportBuilder, ViewportClass, ViewportId};
 
@@ -247,12 +248,12 @@ pub(super) fn show_os_window_framed(
         .with_min_inner_size([320.0, 200.0])
         .with_window_type(kind);
     ctx.show_viewport_immediate(ViewportId::from_hash_of(id), builder, |ctx, class| {
-        if class != ViewportClass::Embedded && ctx.frame_nr() < 3 {
+        if class != ViewportClass::Embedded && ctx.cumulative_frame_nr() < 3 {
             draw_without_waiting(ctx);
         }
         // Asked before the contents draw: a popup that Escape closes is
         // already gone by the end of the frame.
-        let in_popup = ctx.memory(|memory| memory.any_popup_open());
+        let in_popup = eframe::egui::Popup::is_any_open(ctx);
         let escape = |ctx: &eframe::egui::Context| {
             !in_popup && ctx.input(|input| input.key_pressed(eframe::egui::Key::Escape))
         };
@@ -262,12 +263,12 @@ pub(super) fn show_os_window_framed(
                 .collapsible(false)
                 .default_size(size)
                 .open(&mut open)
-                .show(ctx, add_contents);
+                .show(ctx, &mut add_contents);
             return !open || escape(ctx);
         }
         eframe::egui::CentralPanel::default()
             .frame(frame)
-            .show(ctx, add_contents);
+            .show(ctx, &mut add_contents);
         // A key pressed here reaches this window's input, not the main
         // window's, so the main window's shortcuts never see it. Quit is the
         // one that must work from anywhere: it asks the main window to close,

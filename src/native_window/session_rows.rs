@@ -78,12 +78,12 @@ pub(super) fn show_members(
                 egui::Stroke::NONE
             };
             let text_color = effective.map(contrast_text_color);
-            let rounding = egui::Rounding::same(4.0);
-            let inner = egui::Frame::none()
+            let rounding = egui::CornerRadius::same(4);
+            let inner = egui::Frame::new()
                 .fill(fill)
                 .stroke(stroke)
-                .rounding(rounding)
-                .inner_margin(egui::Margin::symmetric(6.0, 3.0))
+                .corner_radius(rounding)
+                .inner_margin(egui::Margin::symmetric(6, 3))
                 .show(ui, |ui| {
                     // Above the fill, below the label, so a session's own
                     // or its group's accent color is lit rather than
@@ -112,7 +112,11 @@ pub(super) fn show_members(
         if is_dragged {
             egui::DragAndDrop::set_payload(ui.ctx(), SessionDragPayload(name.clone()));
             let layer_id = egui::LayerId::new(egui::Order::Tooltip, drag_id);
-            let rect = ui.with_layer_id(layer_id, |ui| render_row(ui)).inner;
+            let rect = ui
+                .scope_builder(egui::UiBuilder::new().layer_id(layer_id), |ui| {
+                    render_row(ui)
+                })
+                .inner;
             if let Some(pointer) = ui.ctx().pointer_interact_pos() {
                 let delta = pointer - rect.center();
                 ui.ctx().transform_layer_shapes(
@@ -128,8 +132,12 @@ pub(super) fn show_members(
         // The keyboard's row: a second, outer ring while the list
         // has the keys, so it reads as focused, not just selected.
         if keyboard_owned && is_selected {
-            ui.painter()
-                .rect_stroke(rect.expand(2.0), 5.0, ui.visuals().selection.stroke);
+            ui.painter().rect_stroke(
+                rect.expand(2.0),
+                5.0,
+                ui.visuals().selection.stroke,
+                eframe::egui::StrokeKind::Middle,
+            );
         }
         if scroll_to == Some(name.as_str()) {
             response.scroll_to_me(None);
@@ -205,8 +213,12 @@ pub(super) fn show_members(
                         ui.painter().hline(rect.x_range(), rect.bottom(), stroke);
                     }
                     DropZone::Onto => {
-                        ui.painter()
-                            .rect_stroke(rect, egui::Rounding::same(4.0), stroke);
+                        ui.painter().rect_stroke(
+                            rect,
+                            egui::CornerRadius::same(4),
+                            stroke,
+                            eframe::egui::StrokeKind::Middle,
+                        );
                     }
                 }
             }
@@ -216,24 +228,24 @@ pub(super) fn show_members(
                 *drop = Some((payload.0.clone(), name.clone(), zone()));
             }
         }
-        response.context_menu(|ui| {
+        context_menu(&response, |ui| {
             for entry in session_context_actions(name) {
                 if matches!(entry, SessionAction::Edit(_)) {
                     ui.separator();
                 }
                 if ui.button(entry.label()).clicked() {
                     *action = Some(entry);
-                    ui.close_menu();
+                    ui.close();
                 }
             }
             // Move-to-group submenu: existing groups, ungroup, or a
             // freshly named group.
             ui.separator();
-            ui.menu_button("Move to group", |ui| {
+            menu_button(ui, "Move to group", |ui| {
                 for group in groups {
                     if ui.button(group).clicked() {
                         *action = Some(SessionAction::MoveToGroup(name.clone(), group.clone()));
-                        ui.close_menu();
+                        ui.close();
                     }
                 }
                 if !groups.is_empty() {
@@ -241,11 +253,11 @@ pub(super) fn show_members(
                 }
                 if ui.button("New group\u{2026}").clicked() {
                     *action = Some(SessionAction::MoveToNewGroup(name.clone()));
-                    ui.close_menu();
+                    ui.close();
                 }
                 if ui.button("Ungroup").clicked() {
                     *action = Some(SessionAction::MoveToGroup(name.clone(), String::new()));
-                    ui.close_menu();
+                    ui.close();
                 }
             });
         });

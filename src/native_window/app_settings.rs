@@ -88,7 +88,7 @@ impl NativeWorkstationApp {
             .resizable(false)
             .show_separator_line(false)
             .frame(
-                egui::Frame::none()
+                egui::Frame::new()
                     .fill(nav_fill(ui.visuals()))
                     .inner_margin(nav_margin),
             )
@@ -100,11 +100,11 @@ impl NativeWorkstationApp {
                 self.settings_page_list(ui, named);
             });
         egui::CentralPanel::default()
-            .frame(egui::Frame::none().inner_margin(egui::Margin {
-                left: if named { 22.0 } else { 12.0 },
-                right: 6.0,
-                top: 14.0,
-                bottom: 0.0,
+            .frame(egui::Frame::new().inner_margin(egui::Margin {
+                left: if named { 22 } else { 12 },
+                right: 6,
+                top: 14,
+                bottom: 0,
             }))
             .show_inside(ui, |ui| {
                 if !named {
@@ -121,7 +121,7 @@ impl NativeWorkstationApp {
                 };
                 egui::ScrollArea::vertical()
                     .auto_shrink([false; 2])
-                    .id_source(scroll_id)
+                    .id_salt(scroll_id)
                     .show(ui, |ui| {
                         ui.set_max_width(layout::page_width(ui.available_width() - 8.0));
                         if searching {
@@ -357,7 +357,7 @@ impl NativeWorkstationApp {
                 };
                 setting_row_with(ui, ctx, label, options, |ui| {
                     if ui.button("Copy path").clicked() {
-                        ui.output_mut(|out| out.copied_text = path.clone());
+                        copy_text(ui.ctx(), path.clone());
                         self.notices.info("path copied to the clipboard");
                     }
                 });

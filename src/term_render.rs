@@ -178,16 +178,18 @@ pub struct CellGrid<'a> {
 
 /// [`line_layout`], keeping every glyph on the character grid.
 ///
-/// A row is laid out as text, so each glyph advances by its own width. For
-/// the terminal font that is the cell width, but a glyph from a fallback font
-/// (CJK, symbols, a prompt's icons) has its own width, and everything after
-/// it drifted off the grid the mouse is mapped to: a selection started a
-/// character or two left of where it was drawn. Each such glyph is given its
-/// own section, and what it is short of (or over) its cells - two for a wide
-/// character - is added before whatever follows, as that section's leading
-/// space. (Leading space, because egui applies letter spacing only between
-/// glyphs of one section, never to a lone glyph.) Plain ASCII is left in
-/// ordinary runs.
+/// A row is laid out as text, so each glyph advances by its own width, and
+/// that is not the cell's. The terminal font's is a fraction of a pixel off
+/// (a cell is a whole number of pixels), which adds up to several columns
+/// along a row; a glyph from a fallback font (CJK, symbols, a prompt's icons)
+/// can be off by more. Left alone the text drifts off the grid the mouse is
+/// mapped to, and a selection starts left or right of where it was drawn.
+///
+/// So each run is letter-spaced by what its glyphs are short of (or over)
+/// their cells - two for a wide character - and only glyphs that are short by
+/// the same share a run. egui spaces between the glyphs of a section, never
+/// after the last, so what the last is short of is added before whatever
+/// follows, as that section's leading space.
 pub fn line_layout_on_grid(
     cells: &[Cell],
     font: FontId,
@@ -200,10 +202,10 @@ pub fn line_layout_on_grid(
         return job;
     }
 
-    let mut run = String::new();
-    let mut run_style = cells[0].style;
-    // How far the last off-grid glyph left the pen from its cell boundary,
-    // made up at the start of the next section.
+    // What an ordinary character is short of its cell.
+    let ascii_short = grid.map_or(0.0, |grid| grid.cell_width - (grid.advance)('m'));
+    let mut run = Run::new(cells[0].style, ascii_short);
+    // How far the last section left the pen from its cell boundary.
     let mut owed = 0.0_f32;
     for (index, cell) in cells.iter().enumerate() {
         // The hidden half of a wide character: the lead glyph already
@@ -211,57 +213,76 @@ pub fn line_layout_on_grid(
         if cell.is_wide_continuation() {
             continue;
         }
-        let off_grid = grid.and_then(|grid| {
-            if cell.character.is_ascii() {
-                return None;
-            }
-            let span = if cells.get(index + 1).is_some_and(Cell::is_wide_continuation) {
-                2.0
-            } else {
-                1.0
-            };
-            let glyphs = composed_glyphs(
-                &cell
-                    .glyph()
-                    .filter(|ch| drawn_glyph(*ch))
-                    .collect::<Vec<_>>(),
-            );
-            let drawn: f32 = glyphs.iter().map(|ch| (grid.advance)(*ch)).sum();
-            let correction = span * grid.cell_width - drawn;
-            (correction.abs() > 0.01).then_some((glyphs, correction))
-        });
-        if let Some((glyphs, correction)) = off_grid {
-            if !run.is_empty() {
-                append_run(&mut job, &run, &run_style, font.clone(), theme, owed);
-                owed = 0.0;
-                run.clear();
-            }
-            let text: String = glyphs.iter().collect();
-            append_run(&mut job, &text, &cell.style, font.clone(), theme, owed);
-            owed = correction;
-            run_style = cell.style;
-            continue;
-        }
-        if cell.style != run_style && !run.is_empty() {
-            append_run(&mut job, &run, &run_style, font.clone(), theme, owed);
-            owed = 0.0;
-            run.clear();
-        }
-        run_style = cell.style;
-        // Append the base glyph plus any combining marks so composed
-        // characters (accents, ZWJ/variation-selector sequences) render
-        // as one grapheme in the cell.
-        run.extend(composed_glyphs(
+        // The base glyph plus any combining marks, so composed characters
+        // (accents, ZWJ/variation-selector sequences) render as one grapheme
+        // in the cell.
+        let mut glyphs = composed_glyphs(
             &cell
                 .glyph()
                 .filter(|ch| drawn_glyph(*ch))
                 .collect::<Vec<_>>(),
-        ));
+        );
+        let short = match grid {
+            None => 0.0,
+            Some(grid) => {
+                if glyphs.is_empty() {
+                    glyphs.push(' ');
+                }
+                if glyphs.len() == 1 && glyphs[0].is_ascii() {
+                    ascii_short
+                } else {
+                    let span = if cells.get(index + 1).is_some_and(Cell::is_wide_continuation) {
+                        2.0
+                    } else {
+                        1.0
+                    };
+                    let drawn: f32 = glyphs.iter().map(|ch| (grid.advance)(*ch)).sum();
+                    span * grid.cell_width - drawn
+                }
+            }
+        };
+        // A mark takes no room of its own, so no spacing may be put before
+        // it: on the grid, a cell with one is a section by itself.
+        let marked = grid.is_some() && glyphs.len() > 1;
+        let joins =
+            !marked && !run.marked && cell.style == run.style && (short - run.short).abs() < 0.001;
+        if !joins && !run.text.is_empty() {
+            append_run(&mut job, &run, &font, theme, owed);
+            owed = run.short;
+            run.text.clear();
+        }
+        if run.text.is_empty() {
+            run.style = cell.style;
+            run.short = short;
+            run.marked = marked;
+        }
+        run.text.extend(glyphs);
     }
-    if !run.is_empty() || job.sections.is_empty() {
-        append_run(&mut job, &run, &run_style, font, theme, owed);
+    if !run.text.is_empty() || job.sections.is_empty() {
+        append_run(&mut job, &run, &font, theme, owed);
     }
     job
+}
+
+/// Characters laid out as one section.
+struct Run {
+    text: String,
+    style: CellStyle,
+    /// What each glyph is short of its cell; negative when it is wider.
+    short: f32,
+    /// One cell, with combining marks.
+    marked: bool,
+}
+
+impl Run {
+    fn new(style: CellStyle, short: f32) -> Self {
+        Self {
+            text: String::new(),
+            style,
+            short,
+            marked: false,
+        }
+    }
 }
 
 /// The characters to draw for a cell's glyph (`chars`: its base and marks,
@@ -324,15 +345,16 @@ pub fn drawn_glyph(ch: char) -> bool {
 
 fn append_run(
     job: &mut LayoutJob,
-    text: &str,
-    style: &CellStyle,
-    font: FontId,
+    run: &Run,
+    font: &FontId,
     theme: &TermTheme,
     leading_space: f32,
 ) {
+    let style = &run.style;
     let (fg, bg) = effective_colors(style, theme);
     let format = TextFormat {
-        font_id: font,
+        font_id: font.clone(),
+        extra_letter_spacing: if run.marked { 0.0 } else { run.short },
         color: fg,
         background: if bg == theme.background {
             Color32::TRANSPARENT
@@ -347,7 +369,7 @@ fn append_run(
         },
         ..Default::default()
     };
-    job.append(text, leading_space, format);
+    job.append(&run.text, leading_space, format);
 }
 
 /// The `http(s)://` URL span covering column `col` in `line`, if any,

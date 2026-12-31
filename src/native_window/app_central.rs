@@ -132,7 +132,7 @@ impl NativeWorkstationApp {
                 let visuals = ui.visuals();
                 let shapes = raised_surface_shapes(
                     band,
-                    egui::Rounding::ZERO,
+                    egui::CornerRadius::ZERO,
                     visuals.panel_fill,
                     visuals.dark_mode,
                     GRADIENT_STRENGTH,
@@ -163,7 +163,7 @@ impl NativeWorkstationApp {
                     // Terminal(i) index self-heals after its tab closes.
                     self.active_tab = TabView::Home;
                     eframe::egui::ScrollArea::vertical()
-                        .id_source("home-content")
+                        .id_salt("home-content")
                         .auto_shrink([false; 2])
                         .show(ui, |ui| self.show_home(ui));
                 }

@@ -28,14 +28,14 @@ impl NativeWorkstationApp {
     ) -> PaneFrame {
         use eframe::egui::ScrollArea;
 
-        let line_height = ui.fonts(|fonts| fonts.row_height(&font));
-        // What each character actually advances by once drawn: egui rounds
-        // the pen to a whole pixel after every glyph, so an 8.43 px glyph
-        // steps 8 px. Measured unrounded, the grid the mouse is mapped to
-        // ran ahead of the text by almost half a pixel a character, and a
-        // selection started a character or two left of the click.
+        let line_height = ui.fonts_mut(|fonts| fonts.row_height(&font));
+        // A cell is a whole number of pixels, so box drawing joins up and no
+        // column is blurred. The font's own advance seldom is one (8.43 px),
+        // and egui draws it as it is, so each row is spaced onto these cells
+        // as it is laid out: without that the text runs ahead of the grid the
+        // mouse and the cursor use by almost half a pixel a character.
         let char_width = {
-            let advance = ui.fonts(|fonts| fonts.glyph_width(&font, 'm'));
+            let advance = ui.fonts_mut(|fonts| fonts.glyph_width(&font, 'm'));
             terminal_cell_width(advance, ui.ctx().pixels_per_point())
         };
         let available = ui.available_size();
@@ -74,7 +74,7 @@ impl NativeWorkstationApp {
                 let (start, end) = current.ordered();
                 let text = terminal.text_in_range(start, end);
                 if !text.is_empty() {
-                    ui.output_mut(|out| out.copied_text = text);
+                    copy_text(ui.ctx(), text);
                 }
             }
         }
@@ -238,15 +238,14 @@ impl NativeWorkstationApp {
             // pane-wide selection interact registered below it. The custom
             // overlay bar takes its place.
             let mut area = ScrollArea::vertical()
-                .id_source(("terminal-pane", pane_id))
+                .id_salt(("terminal-pane", pane_id))
                 .scroll_bar_visibility(
                     eframe::egui::containers::scroll_area::ScrollBarVisibility::AlwaysHidden,
                 )
-                .drag_to_scroll(false)
                 .stick_to_bottom(pinned)
                 // The wheel is handled below, a whole line at a time; egui's
                 // own scrolling moves by pixels and stops mid-line.
-                .enable_scrolling(false)
+                .scroll_source(eframe::egui::scroll_area::ScrollSource::NONE)
                 .auto_shrink([false; 2]);
             if let Some(offset) = requested {
                 area = area.vertical_scroll_offset(offset);
@@ -273,14 +272,15 @@ impl NativeWorkstationApp {
                             .collect();
                         crate::term_render::mark_search_matches(line, &marks);
                     }
-                    let response = ui.label(ui.fonts(|fonts| {
+                    let response = ui.label(ui.fonts_mut(|fonts| {
+                        let fonts = std::cell::RefCell::new(fonts);
                         crate::term_render::line_layout_on_grid(
                             line,
                             font.clone(),
                             theme,
                             Some(&crate::term_render::CellGrid {
                                 cell_width: char_width,
-                                advance: &|ch| fonts.glyph_width(&font, ch),
+                                advance: &|ch| fonts.borrow_mut().glyph_width(&font, ch),
                             }),
                         )
                     }));
@@ -533,7 +533,7 @@ impl NativeWorkstationApp {
                     ) {
                         set_primary_selection(&text);
                         if clipboard.copy_on_select {
-                            ui.output_mut(|out| out.copied_text = text);
+                            copy_text(ui.ctx(), text);
                         }
                     }
                 }
@@ -699,13 +699,7 @@ impl NativeWorkstationApp {
         // foreground color, or a wash of it over the whole pane.
         match bell {
             crate::controllers::motion::BellCue::Wash(alpha) => {
-                let fg = theme.foreground;
-                let color = eframe::egui::Color32::from_rgba_unmultiplied(
-                    fg.r(),
-                    fg.g(),
-                    fg.b(),
-                    (alpha * 90.0) as u8,
-                );
+                let color = translucent(theme.foreground, 0.35 * alpha);
                 ui.painter().rect_filled(bg_rect, 0.0, color);
             }
             crate::controllers::motion::BellCue::Border(alpha) => {
@@ -714,6 +708,7 @@ impl NativeWorkstationApp {
                     bg_rect.shrink(1.5),
                     0.0,
                     eframe::egui::Stroke::new(3.0_f32, color),
+                    eframe::egui::StrokeKind::Middle,
                 );
             }
             crate::controllers::motion::BellCue::None => {}

@@ -28,7 +28,7 @@ impl NativeWorkstationApp {
             .sidebar
             .remote_files_bar
             .as_ref()
-            .filter(|(frame, _)| *frame + 1 >= ctx.frame_nr())
+            .filter(|(frame, _)| *frame + 1 >= ctx.cumulative_pass_nr())
             .map(|(_, bar)| bar);
         let open_edits: Vec<OpenEditEntry> = self
             .transfers
@@ -80,8 +80,8 @@ impl NativeWorkstationApp {
             .resizable(true)
             .movable(true)
             .default_pos(eframe::egui::pos2(
-                ctx.screen_rect().center().x,
-                ctx.screen_rect().top() + 80.0,
+                ctx.content_rect().center().x,
+                ctx.content_rect().top() + 80.0,
             ))
             .pivot(Align2::CENTER_TOP)
             .default_width(480.0)

@@ -567,7 +567,7 @@ pub fn active_tab_fill(
     color: Option<[u8; 3]>,
 ) -> eframe::egui::Color32 {
     match color {
-        Some([r, g, b]) => eframe::egui::Color32::from_rgba_unmultiplied(r, g, b, 210),
+        Some([r, g, b]) => translucent(eframe::egui::Color32::from_rgb(r, g, b), 0.82),
         None => visuals.selection.bg_fill,
     }
 }
@@ -581,7 +581,7 @@ pub fn inactive_tab_fill(
     color: Option<[u8; 3]>,
 ) -> eframe::egui::Color32 {
     match color {
-        Some([r, g, b]) => eframe::egui::Color32::from_rgba_unmultiplied(r, g, b, 90),
+        Some([r, g, b]) => translucent(eframe::egui::Color32::from_rgb(r, g, b), 0.35),
         None => visuals.widgets.inactive.weak_bg_fill,
     }
 }
@@ -661,7 +661,7 @@ pub fn tab_strip_scroll_area<R>(
 
     ui.style_mut().always_scroll_the_only_direction = true;
     let output = ScrollArea::horizontal()
-        .id_source("terminal-tab-strip")
+        .id_salt("terminal-tab-strip")
         .max_width(width)
         .auto_shrink([false, true])
         .scroll_bar_visibility(ScrollBarVisibility::AlwaysHidden)
@@ -702,11 +702,13 @@ pub fn pinned_new_tab_launcher_ui(
     ui: &mut eframe::egui::Ui,
     rect: eframe::egui::Rect,
 ) -> eframe::egui::Ui {
-    let mut child = ui.child_ui_with_id_source(
-        rect,
-        eframe::egui::Layout::left_to_right(eframe::egui::Align::Center),
-        "new-tab-launcher",
-        None,
+    let mut child = ui.new_child(
+        eframe::egui::UiBuilder::new()
+            .id_salt("new-tab-launcher")
+            .max_rect(rect)
+            .layout(eframe::egui::Layout::left_to_right(
+                eframe::egui::Align::Center,
+            )),
     );
     child.set_clip_rect(ui.clip_rect().intersect(rect));
     child

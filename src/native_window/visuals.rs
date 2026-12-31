@@ -4,14 +4,32 @@ use super::*;
 
 pub fn ui_theme_dark_mode(
     preference: crate::ui_prefs::UiTheme,
-    system_theme: Option<eframe::Theme>,
+    system_theme: Option<eframe::egui::Theme>,
 ) -> bool {
     match preference {
         crate::ui_prefs::UiTheme::System => {
-            system_theme.unwrap_or(eframe::Theme::Dark) == eframe::Theme::Dark
+            system_theme.unwrap_or(eframe::egui::Theme::Dark) == eframe::egui::Theme::Dark
         }
         other => other.is_dark(),
     }
+}
+
+/// The sizes the interface's rows, toolbar and panels are laid out for. egui's
+/// own defaults are half a point larger, and are its to change.
+pub(super) fn set_text_sizes(ctx: &eframe::egui::Context) {
+    use eframe::egui::TextStyle;
+
+    ctx.all_styles_mut(|style| {
+        for (text, size) in [
+            (TextStyle::Body, 12.5),
+            (TextStyle::Button, 12.5),
+            (TextStyle::Monospace, 12.0),
+        ] {
+            if let Some(font) = style.text_styles.get_mut(&text) {
+                font.size = size;
+            }
+        }
+    });
 }
 
 /// The collection scheme a theme is built from, or `None` for the hand-written
@@ -61,7 +79,7 @@ pub(super) fn visuals_from_palette(palette: &ChromePalette) -> eframe::egui::Vis
     v.window_stroke = Stroke::new(1.0_f32, outline);
     v.override_text_color = Some(text);
     v.hyperlink_color = accent;
-    v.selection.bg_fill = accent.linear_multiply(0.45);
+    v.selection.bg_fill = translucent(accent, 0.45);
     v.selection.stroke = Stroke::new(1.0_f32, accent);
 
     // Preserve each state's rounding/expansion while recoloring fills,
@@ -286,7 +304,7 @@ pub fn with_accent_override(
     };
     let accent = Color32::from_rgb(r, g, b);
     visuals.hyperlink_color = accent;
-    visuals.selection.bg_fill = accent.linear_multiply(0.45);
+    visuals.selection.bg_fill = translucent(accent, 0.45);
     visuals.selection.stroke = Stroke::new(1.0_f32, accent);
     visuals.widgets.hovered.bg_stroke = Stroke::new(1.0_f32, accent);
     visuals.widgets.active.bg_stroke = Stroke::new(1.0_f32, accent);
@@ -343,7 +361,7 @@ pub(super) fn readable_visuals(mut visuals: eframe::egui::Visuals) -> eframe::eg
         link: rgb(visuals.hyperlink_color),
         error: rgb(visuals.error_fg_color),
         warning: rgb(visuals.warn_fg_color),
-        fade: rgb(visuals.fade_out_to_color()),
+        fade: rgb(visuals.widgets.noninteractive.weak_bg_fill),
     });
     match visuals.override_text_color.as_mut() {
         Some(text) => *text = color(fixed.text),
@@ -359,6 +377,27 @@ pub(super) fn readable_visuals(mut visuals: eframe::egui::Visuals) -> eframe::eg
     visuals.error_fg_color = color(fixed.error);
     visuals.warn_fg_color = color(fixed.warning);
     visuals.widgets.noninteractive.weak_bg_fill = color(fixed.fade);
+    house_visuals(visuals)
+}
+
+/// `visuals` with the choices every scheme shares, the user's own included.
+/// They are said outright because egui's defaults for them are its to change.
+fn house_visuals(mut visuals: eframe::egui::Visuals) -> eframe::egui::Visuals {
+    use eframe::egui::{epaint::AlphaFromCoverage, style::HandleShape, Color32};
+
+    let rgb = |color: Color32| [color.r(), color.g(), color.b()];
+    // egui would draw weak text see-through, and its contrast would depend on
+    // what is behind it.
+    let [r, g, b] = crate::controllers::theme_palette::weak_text(
+        rgb(visuals.text_color()),
+        rgb(visuals.widgets.noninteractive.weak_bg_fill),
+    );
+    visuals.weak_text_color = Some(Color32::from_rgb(r, g, b));
+    // One text weight for light and dark. egui thins text in its light
+    // visuals, which would thin the text of a dark terminal in a light window
+    // too.
+    visuals.text_alpha_from_coverage = AlphaFromCoverage::Gamma(0.55);
+    visuals.handle_shape = HandleShape::Circle;
     visuals
 }
 
@@ -411,7 +450,9 @@ pub fn resolve_ui_scheme(prefs: &UiPrefs) -> ResolvedUiScheme {
 pub fn visuals_for_scheme(scheme: &ResolvedUiScheme, system_dark: bool) -> eframe::egui::Visuals {
     match scheme {
         ResolvedUiScheme::Builtin(theme) => visuals_for(*theme, system_dark),
-        ResolvedUiScheme::Custom(cfg) => visuals_from_palette(&ChromePalette::from_config(cfg)),
+        ResolvedUiScheme::Custom(cfg) => {
+            house_visuals(visuals_from_palette(&ChromePalette::from_config(cfg)))
+        }
     }
 }
 

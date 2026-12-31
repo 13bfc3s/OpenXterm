@@ -446,7 +446,7 @@ impl NativeWorkstationApp {
                 } else {
                     self.model.form.terminal_profile.clone()
                 };
-                let combo = eframe::egui::ComboBox::from_id_source("session-terminal-profile")
+                let combo = eframe::egui::ComboBox::from_id_salt("session-terminal-profile")
                     .selected_text(selected_profile)
                     .show_ui(ui, |ui| {
                         if ui

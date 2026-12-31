@@ -641,7 +641,7 @@ pub fn ensure_contrast(color: Rgb, background: Rgb, min: f32) -> Rgb {
                 low = mid;
             }
         }
-        // Rounding to whole channels can land a hair under; step until it
+        // CornerRadius to whole channels can land a hair under; step until it
         // does not.
         let mut t = high;
         while contrast_ratio(at(t), background) < min && t < 1.0 {
@@ -691,8 +691,8 @@ pub struct ChromeReading {
     pub link: Rgb,
     pub error: Rgb,
     pub warning: Rgb,
-    /// The color weak text is blended halfway toward (egui's
-    /// `fade_out_to_color`): weak text is `text / 2 + fade / 2`.
+    /// The color weak text is blended halfway toward: weak text is
+    /// `text / 2 + fade / 2`.
     pub fade: Rgb,
 }
 
@@ -706,8 +706,8 @@ pub fn over(premultiplied: [u8; 4], under: Rgb) -> Rgb {
     })
 }
 
-/// The midpoint egui draws weak text at, channel by channel as it computes
-/// it (each halved, then added).
+/// The midpoint weak text is drawn at, channel by channel (each halved, then
+/// added).
 pub fn weak_text(text: Rgb, fade: Rgb) -> Rgb {
     std::array::from_fn(|i| text[i] / 2 + fade[i] / 2)
 }
