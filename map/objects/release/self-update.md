@@ -3,7 +3,7 @@ type: object
 cluster: release
 universe: live
 status: verified
-verified: 2026-12-17 @ 42964e2
+verified: 2026-12-17 @ 774a6f4
 entity: src/updater.rs
 description: "Updating from the source the binary was built from: detect install kind, check, reinstall, restart"
 ---
