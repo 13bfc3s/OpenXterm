@@ -30,17 +30,19 @@ pub(super) struct TabStripActions {
 }
 
 /// [`tab_strip_label`] as the modern look sets it: a smaller status dot, and
-/// a quieter title on a tab that is not the open one.
+/// a quieter title on a tab that is not the open one. `session` is the color
+/// the tab is tinted with, which its marks have to be seen on.
 fn modern_tab_label(
     skin: &Skin,
     mut label: eframe::egui::text::LayoutJob,
+    session: Option<[u8; 3]>,
     selected: bool,
 ) -> eframe::egui::text::LayoutJob {
-    let side = |color: eframe::egui::Color32| session_mark(skin, [color.r(), color.g(), color.b()]);
+    let fill = tab_fill(skin, session, selected, false);
     if let Some((title, marks)) = label.sections.split_last_mut() {
         for mark in marks.iter_mut() {
             mark.format.valign = eframe::egui::Align::Center;
-            mark.format.color = side(mark.format.color);
+            mark.format.color = mark_on(fill, mark.format.color);
         }
         if let Some(status) = marks.first_mut() {
             status.format.font_id.size = 9.0;
@@ -286,7 +288,7 @@ impl NativeWorkstationApp {
                     );
                     let sftp_button = match skin(ui.ctx()) {
                         Some(skin) => {
-                            let label = modern_tab_label(&skin, sftp_label, sftp_selected);
+                            let label = modern_tab_label(&skin, sftp_label, None, sftp_selected);
                             let button = eframe::egui::Button::new(label);
                             if sftp_selected {
                                 button.fill(tab_fill(&skin, None, true, false))
@@ -397,10 +399,6 @@ impl NativeWorkstationApp {
                             Some(tab_kind_badge(kind)),
                             &title,
                         );
-                        let modern = skin(ui.ctx());
-                        if let Some(skin) = &modern {
-                            label = modern_tab_label(skin, label, selected);
-                        }
                         let accessibility = tab_accessibility_label(kind, indicator, &title);
                         let drag_id = egui::Id::new(("terminal-tab-drag", index));
                         let is_dragged = ui.ctx().is_being_dragged(drag_id);
@@ -408,6 +406,10 @@ impl NativeWorkstationApp {
                         // group's), matching the sidebar session button and the
                         // tab its active pane wears when the tab is split.
                         let tab_color = self.tab_accent_color(index);
+                        let modern = skin(ui.ctx());
+                        if let Some(skin) = &modern {
+                            label = modern_tab_label(skin, label, tab_color, selected);
+                        }
                         // Draw the tab body (selected highlight, label, and a
                         // reserved slot for the close glyph) and return the
                         // frame response plus that slot's rect. The glyph is

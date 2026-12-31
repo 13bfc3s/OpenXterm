@@ -62,10 +62,12 @@ fn tarball_packaging_script_creates_runnable_linux_artifact() {
         files.contains("openxterm/share/applications/openxterm.desktop"),
         "tarball should include a desktop entry: {files}"
     );
-    assert!(
-        files.contains("openxterm/LICENSES/OpenXtermSymbols-LICENSE.txt"),
-        "bundled font license must ship with the tarball: {files}"
-    );
+    for font in ["OpenXtermSymbols", "Geist"] {
+        assert!(
+            files.contains(&format!("openxterm/LICENSES/{font}-LICENSE.txt")),
+            "bundled font license must ship with the tarball: {files}"
+        );
+    }
     for license in [
         "Ubuntu-UFL-1.0.txt",
         "NotoEmoji-OFL-1.1.txt",

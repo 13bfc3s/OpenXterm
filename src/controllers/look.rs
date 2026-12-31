@@ -194,7 +194,7 @@ pub fn readable(mut surfaces: Surfaces) -> Surfaces {
             .fold(color, |color, below| ensure_contrast(color, *below, 4.5))
     };
     surfaces.text = on_all(surfaces.text, &under_text);
-    surfaces.weak = on_all(surfaces.weak, &under_text[..6]);
+    surfaces.weak = on_all(surfaces.weak, &under_text[..7]);
     // Links and the focus ring sit on pages, panels, menus and cards, and
     // selected text in a field is drawn in the accent over its own tint.
     surfaces.accent = on_all(surfaces.accent, &under_text[..6]);
@@ -214,9 +214,16 @@ pub fn text_on(fill: Rgb) -> Rgb {
 }
 
 /// A session's own color as the tint behind its tab: enough to tell two hosts
-/// apart, never so much that the title on it stops being readable.
-pub fn session_tint(below: Rgb, color: Rgb, active: bool) -> Rgb {
-    mix(below, color, if active { 0.30 } else { 0.12 })
+/// apart, and less where more would make `title` hard to read on it.
+pub fn session_tint(below: Rgb, color: Rgb, title: Rgb, active: bool) -> Rgb {
+    let mut share: f32 = if active { 0.30 } else { 0.12 };
+    loop {
+        let fill = mix(below, color, share);
+        if share <= 0.0 || contrast_ratio(title, fill) >= 4.5 {
+            return fill;
+        }
+        share = (share - 0.03).max(0.0);
+    }
 }
 
 /// A session's own color for its icon, kept visible (3:1) on `below`.

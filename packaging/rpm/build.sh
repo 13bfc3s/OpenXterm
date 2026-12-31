@@ -52,6 +52,8 @@ done
 install -Dm644 "$REPO_ROOT/LICENSE" "$STAGE_DIR/usr/share/licenses/openxterm/LICENSE"
 install -Dm644 "$REPO_ROOT/assets/fonts/OpenXtermSymbols-LICENSE.txt" \
   "$STAGE_DIR/usr/share/licenses/openxterm/OpenXtermSymbols-LICENSE.txt"
+install -Dm644 "$REPO_ROOT/assets/fonts/Geist-LICENSE.txt" \
+  "$STAGE_DIR/usr/share/licenses/openxterm/Geist-LICENSE.txt"
 for license in "$REPO_ROOT"/assets/licenses/egui-fonts/*.txt; do
   install -Dm644 "$license" "$STAGE_DIR/usr/share/licenses/openxterm/egui-fonts/$(basename "$license")"
 done

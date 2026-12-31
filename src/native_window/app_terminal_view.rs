@@ -147,10 +147,16 @@ impl NativeWorkstationApp {
             let (chrome, border) = match (&modern, is_active) {
                 (Some(skin), _) => (
                     tab_fill(skin, accent, is_active, false),
-                    match (is_active, accent) {
-                        (true, Some(accent)) => session_mark(skin, accent),
-                        (true, None) => skin.accent,
-                        (false, _) => skin.hairline,
+                    if is_active {
+                        // It frames the terminal, so that is what it has to
+                        // stand out from: a light scheme's accent can be as
+                        // dark as the terminal is.
+                        let accent = accent.map_or(skin.accent, |[r, g, b]| {
+                            eframe::egui::Color32::from_rgb(r, g, b)
+                        });
+                        mark_on(theme.background, accent)
+                    } else {
+                        skin.hairline
                     },
                 ),
                 (None, true) => {

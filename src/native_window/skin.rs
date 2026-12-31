@@ -450,17 +450,26 @@ pub(super) fn tab_fill(
         (false, false) => skin.side,
     };
     match session {
-        Some(session) => color(look::session_tint(
-            [below.r(), below.g(), below.b()],
-            session,
-            active,
-        )),
+        Some(session) => {
+            let title = if active { skin.text } else { skin.weak };
+            color(look::session_tint(
+                [below.r(), below.g(), below.b()],
+                session,
+                [title.r(), title.g(), title.b()],
+                active,
+            ))
+        }
         None => below,
     }
 }
 
 /// A session's color for its icon on the sidebar.
 pub(super) fn session_mark(skin: &Skin, session: [u8; 3]) -> Color32 {
-    let side = [skin.side.r(), skin.side.g(), skin.side.b()];
-    color(look::session_mark(side, session))
+    mark_on(skin.side, color(session))
+}
+
+/// `mark`, moved only as far as it takes to be seen on `below`.
+pub(super) fn mark_on(below: Color32, mark: Color32) -> Color32 {
+    let rgb = |color: Color32| [color.r(), color.g(), color.b()];
+    color(look::session_mark(rgb(below), rgb(mark)))
 }
