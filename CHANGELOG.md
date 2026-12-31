@@ -23,6 +23,17 @@ for the GitHub release, and refuses to publish if the section is missing.
   controls move under their words.
 - Escape on an open dropdown closes the dropdown. It used to close the whole
   window.
+- Settings stays above the main window and cannot be minimized, so it is not
+  lost behind the terminal. With **Use native Wayland** on, it opens inside the
+  main window, because Wayland has no way to keep one window above another for
+  an application like this one.
+
+### A hidden window no longer slows the terminal
+
+On a Wayland desktop, Settings or any other tool window that was behind another
+window or minimized held the terminal to 1 frame a second. With native Wayland
+on, the terminal froze. The main window no longer waits for the others to be
+shown.
 
 ## 0.4.1
 

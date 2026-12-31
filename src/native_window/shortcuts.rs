@@ -159,6 +159,53 @@ pub fn terminal_cell_width(advance: f32, pixels_per_point: f32) -> f32 {
     ((advance * pixels_per_point).round() / pixels_per_point).max(1.0 / pixels_per_point)
 }
 
+/// Keep the window being drawn from holding up the main one; see
+/// [`crate::frame_pacing`]. Asked for as part of the drawing, because that is
+/// when the window is the one OpenGL is drawing to.
+fn draw_without_waiting(ctx: &eframe::egui::Context) {
+    let callback = eframe::egui_glow::CallbackFn::new(|_, _| {
+        crate::frame_pacing::stop_waiting_for_the_screen();
+    });
+    ctx.layer_painter(eframe::egui::LayerId::background())
+        .add(eframe::egui::PaintCallback {
+            rect: ctx.screen_rect(),
+            callback: std::sync::Arc::new(callback),
+        });
+}
+
+/// Show `add_contents` in a window drawn inside the main one, for a window
+/// that has to stay above it where the desktop cannot be asked to keep it
+/// there. Says whether it was closed this frame, as [`show_os_window`] does.
+pub(super) fn show_inside_main_window(
+    ctx: &eframe::egui::Context,
+    title: &str,
+    size: [f32; 2],
+    frame: eframe::egui::Frame,
+    add_contents: impl FnOnce(&mut eframe::egui::Ui),
+) -> bool {
+    use eframe::egui::{Align2, Frame, Margin, Window};
+
+    let in_popup = ctx.memory(|memory| memory.any_popup_open());
+    // The main window can be smaller than the size asked for.
+    let room = ctx.screen_rect().shrink2(eframe::egui::vec2(24.0, 40.0));
+    let mut open = true;
+    Window::new(title)
+        .collapsible(false)
+        .default_size(room.size().min(size.into()))
+        .min_size([320.0, 200.0])
+        .pivot(Align2::CENTER_CENTER)
+        .default_pos(room.center())
+        .frame(Frame::window(&ctx.style()).inner_margin(Margin::ZERO))
+        .open(&mut open)
+        .show(ctx, |ui| {
+            // A window shrinks to its contents, and panels, which is what
+            // these are, count for nothing in that.
+            ui.set_min_size(ui.available_size());
+            frame.show(ui, add_contents);
+        });
+    !open || (!in_popup && ctx.input(|input| input.key_pressed(eframe::egui::Key::Escape)))
+}
+
 /// Show `add_contents` in a window of its own on the desktop, and say whether
 /// it was closed this frame (its close button, or Escape while it has focus).
 /// With a dropdown or color picker open, Escape closes that and not the window.
@@ -176,17 +223,20 @@ pub(super) fn show_os_window(
     add_contents: impl FnOnce(&mut eframe::egui::Ui),
 ) -> bool {
     let frame = eframe::egui::Frame::central_panel(&ctx.style());
-    show_os_window_framed(ctx, id, title, size, frame, add_contents)
+    let kind = eframe::egui::X11WindowType::Normal;
+    show_os_window_framed(ctx, id, title, size, frame, kind, add_contents)
 }
 
 /// [`show_os_window`] with its contents in `frame`, for a window that draws
-/// to its own edges.
+/// to its own edges, and as a `kind` of window: a dialog has no minimize
+/// button.
 pub(super) fn show_os_window_framed(
     ctx: &eframe::egui::Context,
     id: impl std::hash::Hash,
     title: &str,
     size: [f32; 2],
     frame: eframe::egui::Frame,
+    kind: eframe::egui::X11WindowType,
     add_contents: impl FnOnce(&mut eframe::egui::Ui),
 ) -> bool {
     use eframe::egui::{ViewportBuilder, ViewportClass, ViewportId};
@@ -194,8 +244,12 @@ pub(super) fn show_os_window_framed(
     let builder = ViewportBuilder::default()
         .with_title(title)
         .with_inner_size(size)
-        .with_min_inner_size([320.0, 200.0]);
+        .with_min_inner_size([320.0, 200.0])
+        .with_window_type(kind);
     ctx.show_viewport_immediate(ViewportId::from_hash_of(id), builder, |ctx, class| {
+        if class != ViewportClass::Embedded && ctx.frame_nr() < 3 {
+            draw_without_waiting(ctx);
+        }
         // Asked before the contents draw: a popup that Escape closes is
         // already gone by the end of the frame.
         let in_popup = ctx.memory(|memory| memory.any_popup_open());

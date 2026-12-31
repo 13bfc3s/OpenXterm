@@ -298,6 +298,10 @@ impl NativeWorkstationApp {
     pub(super) fn show_section_window(&mut self, ctx: &eframe::egui::Context) {
         use eframe::egui::ScrollArea;
 
+        if self.sessions_view.section_window != Some("Settings") {
+            // Its window is gone, so the next one has to be found anew.
+            self.settings_view.above = None;
+        }
         let Some(section) = self.sessions_view.section_window else {
             return;
         };
@@ -311,10 +315,30 @@ impl NativeWorkstationApp {
             // Its own pages list runs to the window's edges, and each page
             // scrolls beside it rather than the two scrolling as one.
             let frame = eframe::egui::Frame::none().fill(ctx.style().visuals.panel_fill);
-            let id = ("section-window", section);
-            if show_os_window_framed(ctx, id, section, [width, height], frame, |ui| {
-                self.show_settings(ui)
-            }) {
+            // Always above the main window, so it is not lost behind it. X11
+            // is told so; Wayland gives an application no way to ask, and
+            // there Settings is drawn inside the main window instead.
+            let main = self.render.window_pointer.as_ref();
+            let closed = match main.and_then(|pointer| Some(pointer.as_ref()?.window())) {
+                Some(main) => {
+                    let above = self
+                        .settings_view
+                        .above
+                        .get_or_insert_with(|| crate::x11_stacking::KeepAbove::new(main, section));
+                    if above.poll() {
+                        ctx.request_repaint();
+                    }
+                    let id = ("section-window", section);
+                    let kind = eframe::egui::X11WindowType::Dialog;
+                    show_os_window_framed(ctx, id, section, [width, height], frame, kind, |ui| {
+                        self.show_settings(ui)
+                    })
+                }
+                None => show_inside_main_window(ctx, section, [width, height], frame, |ui| {
+                    self.show_settings(ui)
+                }),
+            };
+            if closed {
                 self.sessions_view.section_window = None;
             }
             return;
