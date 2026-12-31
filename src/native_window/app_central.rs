@@ -2,6 +2,12 @@
 
 use super::*;
 
+/// A tab's height in the modern look.
+pub(super) const TAB_HEIGHT: f32 = 24.0;
+
+/// The tab strip's margin in the modern look.
+const TAB_STRIP_MARGIN: eframe::egui::Margin = eframe::egui::Margin::symmetric(6, 2);
+
 impl NativeWorkstationApp {
     /// The central panel: home, terminal tabs, the SFTP workspace. Returns
     /// the terminal pane under the pointer, as `(tab, pane)`, for file drops.
@@ -13,7 +19,14 @@ impl NativeWorkstationApp {
     ) -> Option<(usize, usize)> {
         use eframe::egui;
         let mut hovered_terminal_pane = None;
-        egui::CentralPanel::default().show(ctx, |ui| {
+        let modern = skin(ctx);
+        // The modern look's terminal runs to the window's edges, so the strip
+        // and each page keep margins of their own.
+        let panel = match &modern {
+            Some(skin) => egui::CentralPanel::default().frame(egui::Frame::new().fill(skin.base)),
+            None => egui::CentralPanel::default(),
+        };
+        panel.show(ctx, |ui| {
             // The tab strip gets the same lit band as the toolbar above it, so
             // the two read as one piece of chrome with the terminal below them.
             // Reserved before the strip is built and filled in after, because the
@@ -50,7 +63,21 @@ impl NativeWorkstationApp {
                 find_in_terminal,
                 toggle_broadcast,
                 quit_requested,
-            } = self.draw_tab_strip(ui, gradients, tab_indicators);
+            } = match &modern {
+                Some(skin) => {
+                    egui::Frame::new()
+                        .fill(skin.side)
+                        .inner_margin(TAB_STRIP_MARGIN)
+                        .show(ui, |ui| {
+                            ui.set_min_width(ui.available_width());
+                            ui.spacing_mut().item_spacing.x = 3.0;
+                            ui.spacing_mut().interact_size.y = TAB_HEIGHT;
+                            self.draw_tab_strip(ui, gradients, tab_indicators)
+                        })
+                        .inner
+                }
+                None => self.draw_tab_strip(ui, gradients, tab_indicators),
+            };
             if launch_local {
                 self.open_local_terminal();
             }
@@ -114,7 +141,7 @@ impl NativeWorkstationApp {
             // an unbroken panel.
             let divider_stroke = ui.visuals().widgets.noninteractive.bg_stroke;
             let divider_y = ui.min_rect().bottom();
-            if !terminal_below {
+            if !terminal_below || modern.is_some() {
                 ui.painter()
                     .hline(ui.max_rect().x_range(), divider_y, divider_stroke);
             }
@@ -140,12 +167,21 @@ impl NativeWorkstationApp {
                 );
                 ui.painter().set(strip_surface, egui::Shape::Vec(shapes));
             }
-            if !terminal_below {
+            if !terminal_below || modern.is_some() {
                 ui.add_space(divider_stroke.width.max(1.0));
             }
+            let page_margin = if modern.is_some() {
+                CENTRAL_PANEL_INNER_MARGIN as i8
+            } else {
+                0
+            };
 
             match self.active_tab {
-                TabView::Sftp => self.show_sftp_workspace(ui),
+                TabView::Sftp => {
+                    egui::Frame::new()
+                        .inner_margin(page_margin)
+                        .show(ui, |ui| self.show_sftp_workspace(ui));
+                }
                 TabView::Terminal(index) if index < self.terminal_tabs.len() => {
                     // One renderer. Broadcast used to select a second one that
                     // tiled every tab, and it ignored maximize, the split

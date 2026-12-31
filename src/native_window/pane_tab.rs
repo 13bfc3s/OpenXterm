@@ -54,9 +54,11 @@ pub(super) fn pane_tab(
         maximize_active,
     } = input;
     let mut requests = Vec::new();
+    // The modern look's panes meet the strip and each other squarely.
+    let rounded = if skin(ui.ctx()).is_some() { 0 } else { 5 };
     let rounding = eframe::egui::CornerRadius {
-        nw: 5,
-        ne: 5,
+        nw: rounded,
+        ne: rounded,
         sw: 0,
         se: 0,
     };
@@ -73,6 +75,11 @@ pub(super) fn pane_tab(
             // The full width of the pane, so the tab and the border under it
             // read as one framed document.
             ui.set_min_width(ui.available_width());
+            if skin(ui.ctx()).is_some() {
+                quiet_controls(ui);
+                ui.spacing_mut().interact_size.y = 16.0;
+                ui.spacing_mut().button_padding = eframe::egui::vec2(4.0, 0.0);
+            }
             ui.horizontal(|ui| {
                 if is_split {
                     // The pane's number, the same one the
@@ -129,7 +136,7 @@ pub(super) fn pane_tab(
                             if tab_broadcast && has_slot {
                                 ui.separator();
                                 let mut included = !broadcast_excluded;
-                                if ui.checkbox(&mut included, "Receives broadcast").changed() {
+                                if checkbox(ui, &mut included, "Receives broadcast").changed() {
                                     requests.push(PaneTabRequest::Exclude(!included));
                                 }
                             }

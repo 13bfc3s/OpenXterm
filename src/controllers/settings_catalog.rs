@@ -386,10 +386,21 @@ pub const CATALOG: &[SettingEntry] = &[
     SettingEntry {
         page: SettingsPage::Appearance,
         group: "Colors",
-        label: "Gradients and highlights",
-        blurb: "Soft shading on panels and buttons. Turn it off for flat colors.",
+        label: "Legacy look",
+        blurb: "Draws the window the way it was up to version 0.6.",
         keywords: &[
-            "gradient", "gloss", "flat", "shading", "shiny", "buttons", "surfaces",
+            "legacy", "classic", "old", "previous", "modern", "new", "look", "style", "theme",
+            "skin", "design",
+        ],
+        shortcut: None,
+    },
+    SettingEntry {
+        page: SettingsPage::Appearance,
+        group: "Colors",
+        label: "Gradients and highlights",
+        blurb: "Soft shading on panels and buttons, in the Legacy look.",
+        keywords: &[
+            "gradient", "gloss", "flat", "shading", "shiny", "buttons", "surfaces", "legacy",
         ],
         shortcut: None,
     },

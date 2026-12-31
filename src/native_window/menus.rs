@@ -212,7 +212,11 @@ pub fn menu_bar_ui(
     }
     let mut chosen: Option<MenuCommand> = None;
     let mut open_menu: Option<usize> = None;
-    eframe::egui::MenuBar::new().ui(ui, |ui| {
+    let bar = match skin(ui.ctx()) {
+        Some(_) => eframe::egui::MenuBar::new().style(menu_titles_style),
+        None => eframe::egui::MenuBar::new(),
+    };
+    bar.ui(ui, |ui| {
         for (index, menu) in menus.iter().enumerate() {
             let keyboard_item = cursor
                 .filter(|cursor| cursor.menu == index)
@@ -354,12 +358,51 @@ pub fn quick_connect_ui(
 ) -> QuickConnectAction {
     use eframe::egui;
 
-    ui.label("Quick connect (Ctrl+K)");
-    let field = ui.add(
-        egui::TextEdit::singleline(filter)
-            .desired_width(f32::INFINITY)
-            .hint_text("Session, host, user, folder, or tag"),
-    );
+    let modern = skin(ui.ctx());
+    let field = match &modern {
+        Some(skin) => {
+            // The icon and the key say what the label said; its words are
+            // still the field's name for a screen reader.
+            let field = ui.add(
+                egui::TextEdit::singleline(filter)
+                    .desired_width(f32::INFINITY)
+                    .margin(egui::Margin {
+                        left: 28,
+                        right: 46,
+                        top: 5,
+                        bottom: 5,
+                    })
+                    .hint_text("Quick connect"),
+            );
+            accessible_name(&field, "Quick connect (Ctrl+K)");
+            let (left, right) = (field.rect.left_center(), field.rect.right_center());
+            ui.painter().text(
+                left + egui::vec2(15.0, 0.0),
+                egui::Align2::CENTER_CENTER,
+                egui_phosphor::regular::MAGNIFYING_GLASS,
+                egui::FontId::proportional(14.0),
+                skin.weak,
+            );
+            if filter.is_empty() {
+                ui.painter().text(
+                    right - egui::vec2(8.0, 0.0),
+                    egui::Align2::RIGHT_CENTER,
+                    "Ctrl+K",
+                    egui::TextStyle::Small.resolve(ui.style()),
+                    skin.weak,
+                );
+            }
+            field.on_hover_text("Session, host, user, folder, or tag")
+        }
+        None => {
+            ui.label("Quick connect (Ctrl+K)");
+            ui.add(
+                egui::TextEdit::singleline(filter)
+                    .desired_width(f32::INFINITY)
+                    .hint_text("Session, host, user, folder, or tag"),
+            )
+        }
+    };
     if focus {
         field.request_focus();
         // Select what is there, so typing replaces it, as an address bar
@@ -385,11 +428,22 @@ pub fn quick_connect_ui(
     // is the most common thing to want from a session list, so it gets a
     // button of its own rather than living only in the tab strip's `+` menu.
     // The same glyph the session chooser and a local tab use.
-    let local_terminal = ui
-        .button(format!(
-            "{} Local terminal",
-            session_kind_icon(SessionKind::Local)
-        ))
+    let icon = session_kind_icon(SessionKind::Local);
+    let local_terminal = match &modern {
+        Some(skin) => row_button(
+            ui,
+            skin,
+            &Row {
+                icon,
+                icon_color: skin.weak,
+                text: "Local terminal",
+                note: "",
+                selected: false,
+            },
+        ),
+        None => ui.button(format!("{icon} Local terminal")),
+    };
+    let local_terminal = local_terminal
         .on_hover_text("Open a shell on this machine  Ctrl+Shift+T")
         .clicked();
     QuickConnectAction {
@@ -410,9 +464,13 @@ pub fn should_focus_terminal_search(
 /// A menu closes when an item closes it or on a click outside. egui's default
 /// is any click, which would shut a menu of checkboxes after the first one and
 /// make a click on a heading look like a choice.
-fn menu_config() -> eframe::egui::containers::menu::MenuConfig {
-    eframe::egui::containers::menu::MenuConfig::new()
-        .close_behavior(eframe::egui::PopupCloseBehavior::CloseOnClickOutside)
+fn menu_config(ctx: &eframe::egui::Context) -> eframe::egui::containers::menu::MenuConfig {
+    let config = eframe::egui::containers::menu::MenuConfig::new()
+        .close_behavior(eframe::egui::PopupCloseBehavior::CloseOnClickOutside);
+    match skin(ctx) {
+        Some(_) => config.style(menu_items_style),
+        None => config,
+    }
 }
 
 /// A button that opens a menu, or a submenu where it is already in one. Every
@@ -425,14 +483,11 @@ pub(super) fn menu_button<'a, R>(
 ) -> eframe::egui::InnerResponse<Option<R>> {
     use eframe::egui::containers::menu::{is_in_menu, MenuButton, SubMenuButton};
 
+    let config = menu_config(ui.ctx());
     let (response, inner) = if is_in_menu(ui) {
-        SubMenuButton::new(title)
-            .config(menu_config())
-            .ui(ui, contents)
+        SubMenuButton::new(title).config(config).ui(ui, contents)
     } else {
-        MenuButton::new(title)
-            .config(menu_config())
-            .ui(ui, contents)
+        MenuButton::new(title).config(config).ui(ui, contents)
     };
     eframe::egui::InnerResponse::new(inner.map(|inner| inner.inner), response)
 }
@@ -442,9 +497,13 @@ pub(super) fn context_menu(
     response: &eframe::egui::Response,
     contents: impl FnOnce(&mut eframe::egui::Ui),
 ) -> Option<eframe::egui::InnerResponse<()>> {
-    eframe::egui::Popup::context_menu(response)
-        .close_behavior(menu_config().close_behavior)
-        .show(contents)
+    let popup = eframe::egui::Popup::context_menu(response)
+        .close_behavior(menu_config(&response.ctx).close_behavior);
+    match skin(&response.ctx) {
+        Some(_) => popup.style(menu_items_style),
+        None => popup,
+    }
+    .show(contents)
 }
 
 /// Put `text` on the clipboard. Nothing to copy leaves what is there.

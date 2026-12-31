@@ -2,13 +2,24 @@
 
 use super::*;
 
+/// The height of a line of facts under the terminal, in the modern look.
+pub(super) const STATUS_ROW: f32 = 19.0;
+
 impl NativeWorkstationApp {
     /// The status bar along the bottom of the window.
     pub(super) fn show_status_bar(&mut self, ctx: &eframe::egui::Context, gradients: bool) {
         use eframe::egui;
         let mut open_update_window = false;
-        egui::TopBottomPanel::bottom("status_bar").show(ctx, |ui| {
+        let bar = egui::TopBottomPanel::bottom("status_bar")
+            .show_separator_line(skin(ctx).is_none() || !self.host_stats_shown())
+            .frame(bar_frame(ctx, egui::Margin::symmetric(10, 1)));
+        bar.show(ctx, |ui| {
             use egui_phosphor::regular as ph;
+            if let Some(skin) = skin(ui.ctx()) {
+                // Facts to look up, not to read all day.
+                ui.visuals_mut().override_text_color = Some(skin.weak);
+                ui.spacing_mut().interact_size.y = STATUS_ROW;
+            }
             Self::paint_surface(ui, gradients);
             // Right-aligned terminal/layout facts, workstation-style: UI
             // scale, then the focused pane's grid and font size. They are laid

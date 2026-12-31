@@ -53,12 +53,13 @@ impl NativeWorkstationApp {
                     logo.id(),
                     eframe::egui::vec2(72.0, 72.0),
                 )));
-                ui.label(
-                    RichText::new("OpenXterm")
+                ui.label(match skin(ui.ctx()) {
+                    Some(_) => RichText::new("OpenXterm").font(medium(22.0)),
+                    None => RichText::new("OpenXterm")
                         .size(26.0)
                         .strong()
                         .color(ui.visuals().selection.bg_fill),
-                );
+                });
                 ui.label(RichText::new(format!("Version {}", env!("CARGO_PKG_VERSION"))).strong());
                 let identity = crate::build_identity();
                 if identity.commit.is_some() {
@@ -255,8 +256,7 @@ impl NativeWorkstationApp {
                 ui.add_space(4.0);
                 ui.label(RichText::new("Saved sessions and the tab layout are kept.").weak());
                 ui.add_space(8.0);
-                let stop = ui
-                    .checkbox(&mut pending.stop_asking, "Don't ask again")
+                let stop = checkbox(ui, &mut pending.stop_asking, "Don't ask again")
                     .on_hover_text("Turn it back on in Settings > General");
                 ui.add_space(4.0);
                 ui.horizontal(|ui| {
@@ -421,10 +421,14 @@ impl NativeWorkstationApp {
                 ui.add_space(4.0);
                 ui.monospace(&url);
                 ui.add_space(8.0);
-                ui.checkbox(&mut self.dialogs.link_dialog_dont_ask, "Don't ask again");
+                checkbox(
+                    ui,
+                    &mut self.dialogs.link_dialog_dont_ask,
+                    "Don't ask again",
+                );
                 ui.add_space(8.0);
                 ui.horizontal(|ui| {
-                    if ui.button("Follow").clicked() {
+                    if ui.add(primary_button(ui.ctx(), "Follow")).clicked() {
                         decision = Some(true);
                     }
                     if ui.button("Cancel").clicked() {

@@ -19,6 +19,47 @@ pub(super) fn rail_fill(visuals: &eframe::egui::Visuals) -> eframe::egui::Color3
     eframe::egui::Color32::from_rgb(shade(base.r()), shade(base.g()), shade(base.b()))
 }
 
+/// The rail's width in the look that is on.
+pub(super) fn rail_width(ctx: &eframe::egui::Context) -> f32 {
+    match skin(ctx) {
+        Some(_) => crate::controllers::look::RAIL_WIDTH,
+        None => RAIL_WIDTH,
+    }
+}
+
+/// A rail tab in the modern look: the mode's icon on a square, which steps
+/// forward for the one that is open. The mode's name is its tooltip.
+fn rail_button(
+    ui: &mut eframe::egui::Ui,
+    skin: &Skin,
+    mode: SidebarMode,
+    selected: bool,
+) -> eframe::egui::Response {
+    use crate::controllers::look::{CONTROL_RADIUS, RAIL_BUTTON};
+    use eframe::egui::{vec2, Align2, Color32, FontId, Rect, Sense};
+
+    let size = vec2(ui.available_width(), RAIL_BUTTON);
+    let (row, response) = ui.allocate_exact_size(size, Sense::click());
+    let rect = Rect::from_center_size(row.center(), vec2(RAIL_BUTTON, RAIL_BUTTON));
+    let (fill, icon) = if selected {
+        (skin.control_hover, skin.text)
+    } else if response.hovered() {
+        (skin.control, skin.text)
+    } else {
+        (Color32::TRANSPARENT, skin.weak)
+    };
+    ui.painter().rect_filled(rect, CONTROL_RADIUS, fill);
+    ui.painter().text(
+        rect.center(),
+        Align2::CENTER_CENTER,
+        mode.rail_icon(),
+        FontId::proportional(18.0),
+        icon,
+    );
+    focus_ring(ui, &response.clone().with_new_rect(rect), skin);
+    response
+}
+
 /// Draw one rail tab and return its response.
 ///
 /// Where gradients are on, the selected tab samples the sidebar's gradient
@@ -31,6 +72,9 @@ pub(super) fn rail_tab(
 ) -> eframe::egui::Response {
     use eframe::egui::{Color32, FontId, Sense, Stroke, Vec2};
 
+    if let Some(skin) = skin(ui.ctx()) {
+        return rail_button(ui, &skin, mode, selected);
+    }
     let width = ui.available_width();
     let (icon, label) = ui.fonts_mut(|fonts| {
         (

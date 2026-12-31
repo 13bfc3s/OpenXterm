@@ -760,8 +760,13 @@ pub struct UiPrefs {
     /// something a new install does without being asked.
     #[serde(default)]
     pub check_updates_on_launch: bool,
+    /// Draw the window as it looked before 0.7.0
+    /// ([`crate::controllers::look`]) rather than in the modern look.
+    #[serde(default)]
+    pub legacy_look: bool,
     /// Paint panels and buttons with subtle vertical gradients and a top
-    /// highlight rather than flat fills.
+    /// highlight rather than flat fills. Only the Legacy Look has them; see
+    /// [`UiPrefs::shaded`].
     ///
     /// On by default. egui has no gradient support in its widget styling, so
     /// these are painted by hand; turning this off restores the plain fills,
@@ -1299,6 +1304,7 @@ impl Default for UiPrefs {
             confirm_risky_paste: true,
             native_wayland: false,
             check_updates_on_launch: false,
+            legacy_look: false,
             gradients: true,
             confirm_quit: true,
             osc52_policy: Osc52Policy::Disabled,
@@ -1322,6 +1328,20 @@ impl Default for UiPrefs {
 }
 
 impl UiPrefs {
+    /// The look the window is drawn in.
+    pub const fn look(&self) -> crate::controllers::look::Look {
+        if self.legacy_look {
+            crate::controllers::look::Look::Legacy
+        } else {
+            crate::controllers::look::Look::Modern
+        }
+    }
+
+    /// Whether surfaces are drawn with gradients and highlights.
+    pub const fn shaded(&self) -> bool {
+        self.legacy_look && self.gradients
+    }
+
     /// The clipboard bindings to hand the terminal panes.
     pub fn clipboard_bindings(&self) -> ClipboardBindings {
         ClipboardBindings {

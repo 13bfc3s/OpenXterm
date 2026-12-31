@@ -255,10 +255,14 @@ impl NativeWorkstationApp {
                 {
                     decision = Some(true);
                 }
-                ui.checkbox(&mut prompt.remember, "Remember it in the desktop keyring");
+                checkbox(
+                    ui,
+                    &mut prompt.remember,
+                    "Remember it in the desktop keyring",
+                );
                 ui.add_space(6.0);
                 ui.horizontal(|ui| {
-                    let connect = ui.button("Connect");
+                    let connect = ui.add(primary_button(ui.ctx(), "Connect"));
                     let cancel = ui.button("Cancel");
                     dialog_focus_ring(&field, &cancel);
                     if connect.clicked() {

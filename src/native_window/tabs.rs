@@ -394,7 +394,14 @@ pub const fn sftp_tab_indicator(loading: bool, failed: bool) -> TabIndicator {
 }
 
 /// A sidebar session row: (name, favorite, the session's own accent color).
-pub(super) type SidebarSessionRow = (String, bool, Option<[u8; 3]>);
+#[derive(Clone, Debug)]
+pub(super) struct SidebarSessionRow {
+    pub(super) name: String,
+    pub(super) favorite: bool,
+    /// The session's own color, before its group's.
+    pub(super) color: Option<[u8; 3]>,
+    pub(super) kind: SessionKind,
+}
 
 /// A sidebar group: (folder name, its session rows).
 pub(super) type SidebarGroup = (String, Vec<SidebarSessionRow>);

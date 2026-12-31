@@ -7,6 +7,7 @@
 //! [`crate::controllers::settings_layout`].
 
 use super::*;
+use crate::controllers::look;
 use crate::controllers::settings_layout::{row_shape, RowShape};
 use eframe::egui::{
     self, pos2, vec2, Align, Color32, CornerRadius, Id, Layout, Rect, Response, RichText, Sense,
@@ -48,7 +49,9 @@ pub(super) fn settings_style(ui: &mut Ui) {
     // A row's words are part of its switch: a click on them is a click, not
     // the start of a text selection.
     style.interaction.selectable_labels = false;
-    let rounding = CornerRadius::same(5);
+    let modern = skin(ui.ctx()).is_some();
+    let style = ui.style_mut();
+    let rounding = CornerRadius::same(if modern { look::CONTROL_RADIUS } else { 5 });
     let widgets = &mut style.visuals.widgets;
     for state in [
         &mut widgets.noninteractive,
@@ -78,6 +81,12 @@ fn card_fill(visuals: &egui::Visuals) -> Color32 {
 
 fn card_frame(ui: &Ui) -> egui::Frame {
     let visuals = ui.visuals();
+    if let Some(skin) = skin(ui.ctx()) {
+        return egui::Frame::new()
+            .fill(skin.raised)
+            .corner_radius(CornerRadius::same(look::CARD_RADIUS))
+            .stroke(Stroke::new(1.0_f32, skin.hairline));
+    }
     egui::Frame::new()
         .fill(card_fill(visuals))
         .corner_radius(8.0)
@@ -108,7 +117,10 @@ pub(super) fn settings_group<R>(
     debug_assert!(blurb.is_some(), "{title} is not a group on {:?}", ctx.page);
     ui.scope(|ui| {
         ui.spacing_mut().item_spacing.y = 2.0;
-        ui.label(RichText::new(title).size(14.0).strong());
+        ui.label(match skin(ui.ctx()) {
+            Some(_) => RichText::new(title).font(medium(14.0)),
+            None => RichText::new(title).size(14.0).strong(),
+        });
         if let Some(blurb) = blurb {
             ui.label(RichText::new(blurb).small().weak());
         }
@@ -188,8 +200,19 @@ pub(super) fn toggle_row(
     label: &'static str,
     on: &mut bool,
 ) -> bool {
+    toggle_row_with(ui, ctx, label, RowOptions::default(), on)
+}
+
+/// [`toggle_row`], with something about it changed.
+pub(super) fn toggle_row_with(
+    ui: &mut Ui,
+    ctx: SettingsPageContext,
+    label: &'static str,
+    options: RowOptions<'_>,
+    on: &mut bool,
+) -> bool {
     let mut value = *on;
-    let (clicked, switched) = row(ui, ctx, label, RowOptions::default(), true, |ui| {
+    let (clicked, switched) = row(ui, ctx, label, options, true, |ui| {
         toggle_ui(ui, &mut value, label).changed()
     });
     if clicked && !switched {
@@ -499,7 +522,15 @@ pub(super) fn nav_item(
     if ui.is_rect_visible(rect) {
         let visuals = ui.visuals();
         let painter = ui.painter();
-        let color = if selected {
+        let color = if let Some(skin) = skin(ui.ctx()) {
+            let (fill, color) = match (selected, response.hovered()) {
+                (true, _) => (skin.control_hover, skin.text),
+                (false, true) => (skin.control, skin.text),
+                (false, false) => (Color32::TRANSPARENT, skin.weak),
+            };
+            painter.rect_filled(rect, 6.0, fill);
+            color
+        } else if selected {
             painter.rect_filled(rect, 6.0, visuals.selection.bg_fill);
             visuals.selection.stroke.color
         } else {
@@ -551,7 +582,10 @@ pub(super) fn nav_item(
 }
 
 /// The page list's own shade, a step from the panel toward a text field.
-pub(super) fn nav_fill(visuals: &egui::Visuals) -> Color32 {
+pub(super) fn nav_fill(ctx: &egui::Context, visuals: &egui::Visuals) -> Color32 {
+    if let Some(skin) = skin(ctx) {
+        return skin.side;
+    }
     let rgb = |color: Color32| [color.r(), color.g(), color.b()];
     let [r, g, b] = crate::controllers::theme_palette::mix(
         rgb(visuals.panel_fill),
@@ -575,7 +609,15 @@ pub(super) fn toggle_ui(ui: &mut Ui, on: &mut bool, label: &str) -> Response {
         let slide = ui.ctx().animate_bool(response.id, *on);
         let visuals = ui.visuals();
         let radius = rect.height() / 2.0;
-        let (fill, knob, edge) = if *on {
+        let (fill, knob, edge) = if let Some(skin) = skin(ui.ctx()) {
+            let fill = if *on { skin.accent } else { skin.track };
+            let knob = match (*on, visuals.dark_mode) {
+                (true, _) => on_accent(&skin),
+                (false, true) => skin.text,
+                (false, false) => skin.base,
+            };
+            (fill, knob, fill)
+        } else if *on {
             (
                 visuals.selection.bg_fill,
                 visuals.selection.stroke.color,

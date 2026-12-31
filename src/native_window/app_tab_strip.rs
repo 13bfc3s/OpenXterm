@@ -1,6 +1,7 @@
 //! The tab strip: tabs, the new-tab launcher, the overflow list and each
 //! tab's menu.
 
+use super::app_central::TAB_HEIGHT;
 use super::*;
 
 /// What the tab strip's controls asked for this frame, applied once the
@@ -26,6 +27,29 @@ pub(super) struct TabStripActions {
     pub(super) find_in_terminal: bool,
     pub(super) toggle_broadcast: bool,
     pub(super) quit_requested: bool,
+}
+
+/// [`tab_strip_label`] as the modern look sets it: a smaller status dot, and
+/// a quieter title on a tab that is not the open one.
+fn modern_tab_label(
+    skin: &Skin,
+    mut label: eframe::egui::text::LayoutJob,
+    selected: bool,
+) -> eframe::egui::text::LayoutJob {
+    let side = |color: eframe::egui::Color32| session_mark(skin, [color.r(), color.g(), color.b()]);
+    if let Some((title, marks)) = label.sections.split_last_mut() {
+        for mark in marks.iter_mut() {
+            mark.format.valign = eframe::egui::Align::Center;
+            mark.format.color = side(mark.format.color);
+        }
+        if let Some(status) = marks.first_mut() {
+            status.format.font_id.size = 9.0;
+        }
+        if !selected {
+            title.format.color = skin.weak;
+        }
+    }
+    label
 }
 
 impl NativeWorkstationApp {
@@ -89,6 +113,7 @@ impl NativeWorkstationApp {
                 egui::vec2(launcher_width, launcher_size.y),
             );
             let mut launcher_ui = pinned_new_tab_launcher_ui(ui, launcher_rect);
+            quiet_controls(&mut launcher_ui);
             if strip_overflowed {
                 menu_button(&mut launcher_ui, egui_phosphor::regular::CARET_DOWN, |ui| {
                     if ui
@@ -121,7 +146,11 @@ impl NativeWorkstationApp {
                 .response
                 .on_hover_text("All open tabs");
             }
-            let launcher = menu_button(&mut launcher_ui, "+", |ui| {
+            let plus = match skin(launcher_ui.ctx()) {
+                Some(_) => egui::RichText::new(egui_phosphor::regular::PLUS).size(15.0),
+                None => egui::RichText::new("+"),
+            };
+            let launcher = menu_button(&mut launcher_ui, plus, |ui| {
                 if ui.button("Local terminal  Ctrl+Shift+T").clicked() {
                     launch_local = true;
                     ui.close();
@@ -194,12 +223,21 @@ impl NativeWorkstationApp {
                 // Home is an icon-only tab: it is always first and always
                 // present, so a label would just cost tab-strip width.
                 let home_selected = self.active_tab == TabView::Home;
-                let home = ui
-                    .add(eframe::egui::Button::selectable(
-                        home_selected,
-                        eframe::egui::RichText::new(egui_phosphor::regular::HOUSE).size(16.0),
-                    ))
-                    .on_hover_text("Home: branding, quick actions, and recent sessions");
+                let house = eframe::egui::RichText::new(egui_phosphor::regular::HOUSE).size(16.0);
+                let home = match skin(ui.ctx()) {
+                    // Filled as the other tabs are.
+                    Some(skin) => {
+                        ui.spacing_mut().button_padding.y = 2.0;
+                        let button = eframe::egui::Button::new(house);
+                        ui.add(if home_selected {
+                            button.fill(tab_fill(&skin, None, true, false))
+                        } else {
+                            button.frame_when_inactive(false)
+                        })
+                    }
+                    None => ui.add(eframe::egui::Button::selectable(home_selected, house)),
+                };
+                let home = home.on_hover_text("Home: branding, quick actions, and recent sessions");
                 // The glyph is the whole label, so name the tab explicitly -
                 // otherwise assistive tech reads the private-use codepoint.
                 home.widget_info(|| {
@@ -246,12 +284,22 @@ impl NativeWorkstationApp {
                         Some(tab_kind_badge(TabKind::Sftp)),
                         &sftp_title,
                     );
-                    let sftp = ui
-                        .add(eframe::egui::Button::selectable(sftp_selected, sftp_label))
-                        .on_hover_text(format!(
-                            "SFTP: browse and transfer files · {}",
-                            tab_indicator_label(sftp_indicator)
-                        ));
+                    let sftp_button = match skin(ui.ctx()) {
+                        Some(skin) => {
+                            let label = modern_tab_label(&skin, sftp_label, sftp_selected);
+                            let button = eframe::egui::Button::new(label);
+                            if sftp_selected {
+                                button.fill(tab_fill(&skin, None, true, false))
+                            } else {
+                                button.frame_when_inactive(false)
+                            }
+                        }
+                        None => eframe::egui::Button::selectable(sftp_selected, sftp_label),
+                    };
+                    let sftp = ui.add(sftp_button).on_hover_text(format!(
+                        "SFTP: browse and transfer files · {}",
+                        tab_indicator_label(sftp_indicator)
+                    ));
                     let sftp_accessibility =
                         sftp_tab_accessibility_label(sftp_indicator, &sftp_title);
                     sftp.widget_info(|| {
@@ -343,12 +391,16 @@ impl NativeWorkstationApp {
                         let kind = tab
                             .active_terminal()
                             .map_or(TabKind::Terminal, |id| self.terminals.kind(id));
-                        let label = tab_strip_label(
+                        let mut label = tab_strip_label(
                             ui.style(),
                             indicator,
                             Some(tab_kind_badge(kind)),
                             &title,
                         );
+                        let modern = skin(ui.ctx());
+                        if let Some(skin) = &modern {
+                            label = modern_tab_label(skin, label, selected);
+                        }
                         let accessibility = tab_accessibility_label(kind, indicator, &title);
                         let drag_id = egui::Id::new(("terminal-tab-drag", index));
                         let is_dragged = ui.ctx().is_being_dragged(drag_id);
@@ -367,18 +419,28 @@ impl NativeWorkstationApp {
                             // strong when active, a subtle tint otherwise. Both
                             // fills are shared with the per-pane tabs below, so
                             // they are decided in one place.
-                            let fill = if selected {
-                                active_tab_fill(ui.visuals(), tab_color)
-                            } else {
-                                inactive_tab_fill(ui.visuals(), tab_color)
+                            let hovered = ui
+                                .ctx()
+                                .read_response(drag_id)
+                                .is_some_and(|last| last.hovered());
+                            let fill = match (&modern, selected) {
+                                (Some(skin), _) => tab_fill(skin, tab_color, selected, hovered),
+                                (None, true) => active_tab_fill(ui.visuals(), tab_color),
+                                (None, false) => inactive_tab_fill(ui.visuals(), tab_color),
                             };
                             // Rounded top, flat bottom: a tab shape that
-                            // terminates into the divider line below.
-                            let rounding = egui::CornerRadius {
-                                nw: 5,
-                                ne: 5,
-                                sw: 0,
-                                se: 0,
+                            // terminates into the divider line below. The
+                            // modern look's tabs float over that line.
+                            let rounding = match &modern {
+                                Some(_) => egui::CornerRadius::same(
+                                    crate::controllers::look::CONTROL_RADIUS,
+                                ),
+                                None => egui::CornerRadius {
+                                    nw: 5,
+                                    ne: 5,
+                                    sw: 0,
+                                    se: 0,
+                                },
                             };
                             let inner = egui::Frame::new()
                                 .fill(fill)
@@ -390,6 +452,10 @@ impl NativeWorkstationApp {
                                     bottom: 3,
                                 })
                                 .show(ui, |ui| {
+                                    if modern.is_some() {
+                                        // The margins make up the rest.
+                                        ui.spacing_mut().interact_size.y = TAB_HEIGHT - 6.0;
+                                    }
                                     // Above the fill, below the label. The gloss
                                     // composites over whatever the fill is, so a
                                     // session's accent color and the deliberate

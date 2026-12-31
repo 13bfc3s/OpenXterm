@@ -422,7 +422,7 @@ impl NativeWorkstationApp {
                     // and its terminal tab; clearing it inherits the group.
                     let mut custom = self.model.form.color.is_some();
                     let mut rgb = self.model.form.color.unwrap_or([80, 140, 200]);
-                    if ui.checkbox(&mut custom, "custom").changed() {
+                    if checkbox(ui, &mut custom, "custom").changed() {
                         self.model.form.color = custom.then_some(rgb);
                     }
                     if custom {
@@ -438,7 +438,11 @@ impl NativeWorkstationApp {
                 ui.text_edit_singleline(&mut self.model.form.tags);
                 ui.end_row();
                 ui.label("Favorite");
-                ui.checkbox(&mut self.model.form.favorite, "pin to top of its folder");
+                checkbox(
+                    ui,
+                    &mut self.model.form.favorite,
+                    "pin to top of its folder",
+                );
                 ui.end_row();
                 ui.label("Terminal profile (optional)");
                 let selected_profile = if self.model.form.terminal_profile.trim().is_empty() {
@@ -491,7 +495,8 @@ impl NativeWorkstationApp {
                 ui.text_edit_singleline(&mut self.model.form.x11_forwarding);
                 ui.end_row();
                 ui.label("Agent forwarding");
-                ui.checkbox(
+                checkbox(
+                    ui,
                     &mut self.model.form.agent_forwarding,
                     "forward local SSH agent (-A)",
                 )
@@ -502,7 +507,8 @@ impl NativeWorkstationApp {
                 ));
                 ui.end_row();
                 ui.label("Compression");
-                ui.checkbox(
+                checkbox(
+                    ui,
                     &mut self.model.form.compression,
                     "compress transport (-C), for slow links",
                 );

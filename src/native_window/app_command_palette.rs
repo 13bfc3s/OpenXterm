@@ -75,9 +75,13 @@ impl NativeWorkstationApp {
             }
         });
 
+        // The modern look's palette is its field and its list: what it is and
+        // how it is worked shows from those.
+        let modern = skin(ctx);
         Window::new("Command palette")
+            .title_bar(modern.is_none())
             .collapsible(false)
-            .resizable(true)
+            .resizable(modern.is_none())
             .movable(true)
             .default_pos(eframe::egui::pos2(
                 ctx.content_rect().center().x,
@@ -90,6 +94,11 @@ impl NativeWorkstationApp {
                 let edit = ui.add(
                     TextEdit::singleline(&mut self.palette.query)
                         .hint_text("Type a command, session, or snippet\u{2026}")
+                        .margin(if modern.is_some() {
+                            eframe::egui::Margin::symmetric(8, 6)
+                        } else {
+                            eframe::egui::Margin::symmetric(4, 2)
+                        })
                         .desired_width(f32::INFINITY),
                 );
                 if std::mem::take(&mut self.palette.focus) {
@@ -98,7 +107,12 @@ impl NativeWorkstationApp {
                 if edit.changed() {
                     self.palette.selected = 0;
                 }
-                ui.separator();
+                if modern.is_some() {
+                    ui.add_space(4.0);
+                    ui.spacing_mut().item_spacing.y = 1.0;
+                } else {
+                    ui.separator();
+                }
                 ScrollArea::vertical().max_height(340.0).show(ui, |ui| {
                     if filtered.is_empty() {
                         ui.weak("No matching commands.");
@@ -112,7 +126,16 @@ impl NativeWorkstationApp {
                             eframe::egui::vec2(ui.available_width(), 22.0),
                             Sense::click(),
                         );
-                        if selected {
+                        if let Some(skin) = &modern {
+                            let row = Row {
+                                icon: "",
+                                icon_color: skin.weak,
+                                text: &entry.title,
+                                note: &entry.hint,
+                                selected,
+                            };
+                            paint_row(ui, rect, skin, &row, response.hovered());
+                        } else if selected {
                             ui.painter()
                                 .rect_filled(rect, 3.0, ui.visuals().selection.bg_fill);
                         } else if response.hovered() {
@@ -122,21 +145,23 @@ impl NativeWorkstationApp {
                                 ui.visuals().widgets.hovered.bg_fill,
                             );
                         }
-                        ui.painter().text(
-                            rect.left_center() + eframe::egui::vec2(8.0, 0.0),
-                            Align2::LEFT_CENTER,
-                            &entry.title,
-                            FontId::proportional(14.0),
-                            if selected { Color32::WHITE } else { text_color },
-                        );
-                        if !entry.hint.is_empty() {
+                        if modern.is_none() {
                             ui.painter().text(
-                                rect.right_center() - eframe::egui::vec2(8.0, 0.0),
-                                Align2::RIGHT_CENTER,
-                                &entry.hint,
-                                FontId::proportional(11.0),
-                                weak_color,
+                                rect.left_center() + eframe::egui::vec2(8.0, 0.0),
+                                Align2::LEFT_CENTER,
+                                &entry.title,
+                                FontId::proportional(14.0),
+                                if selected { Color32::WHITE } else { text_color },
                             );
+                            if !entry.hint.is_empty() {
+                                ui.painter().text(
+                                    rect.right_center() - eframe::egui::vec2(8.0, 0.0),
+                                    Align2::RIGHT_CENTER,
+                                    &entry.hint,
+                                    FontId::proportional(11.0),
+                                    weak_color,
+                                );
+                            }
                         }
                         if response.clicked() {
                             chosen = Some(index);
@@ -146,11 +171,15 @@ impl NativeWorkstationApp {
                         }
                     }
                 });
-                ui.separator();
-                ui.weak(
-                    RichText::new("\u{2191}\u{2193} navigate \u{b7} Enter run \u{b7} Esc close")
+                if modern.is_none() {
+                    ui.separator();
+                    ui.weak(
+                        RichText::new(
+                            "\u{2191}\u{2193} navigate \u{b7} Enter run \u{b7} Esc close",
+                        )
                         .size(11.0),
-                );
+                    );
+                }
             });
 
         if let Some(index) = chosen {

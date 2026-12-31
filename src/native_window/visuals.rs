@@ -147,6 +147,22 @@ pub fn chrome_palette_for(theme: crate::ui_prefs::UiTheme, system_dark: bool) ->
     })
 }
 
+/// [`chrome_palette_for`] as `look` paints it: the modern look has palettes of
+/// its own for the stock three.
+pub fn chrome_palette_in(
+    look: crate::controllers::look::Look,
+    theme: crate::ui_prefs::UiTheme,
+    system_dark: bool,
+) -> ChromePalette {
+    use crate::controllers::look::{stock_palette, Look};
+
+    let palette = chrome_palette_for(theme, system_dark);
+    match crate::controllers::theme_palette::palette_for(theme) {
+        None if look == Look::Modern => stock_palette(palette.dark),
+        _ => palette,
+    }
+}
+
 /// Where a terminal scheme card keeps its background, its foreground, and its
 /// sixteen ANSI slots inside [`ThemeCard::swatches`].
 ///
@@ -188,7 +204,7 @@ pub fn ui_theme_cards(
     let mut cards: Vec<ThemeCard> = crate::ui_prefs::UiTheme::ALL
         .into_iter()
         .map(|theme| {
-            let palette = chrome_palette_for(theme, system_dark);
+            let palette = chrome_palette_in(prefs.look(), theme, system_dark);
             ThemeCard {
                 key: theme.stored_name().to_string(),
                 label: theme.label().to_string(),

@@ -11,6 +11,7 @@ pub mod file_transfer;
 pub mod host_stats_fit;
 pub mod listing_columns;
 pub mod listing_keys;
+pub mod look;
 pub mod motion;
 pub mod mouse_report;
 pub mod multi_select;

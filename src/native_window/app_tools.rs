@@ -164,7 +164,7 @@ impl NativeWorkstationApp {
                         {
                             action = Some((name.clone(), TunnelAction::Connect));
                         }
-                        let at_launch_box = ui.checkbox(&mut marked, "Start when OpenXterm opens");
+                        let at_launch_box = checkbox(ui, &mut marked, "Start when OpenXterm opens");
                         // Said where it is set, not only at the next launch.
                         let at_launch_box = if warnings.is_empty() {
                             at_launch_box

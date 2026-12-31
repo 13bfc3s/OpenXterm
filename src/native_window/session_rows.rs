@@ -1,6 +1,7 @@
 //! A sessions-sidebar group's rows: colour, favourite, rename, menu, drag.
 
 use super::*;
+use crate::controllers::look;
 use eframe::egui::{self, Color32, RichText};
 use egui_phosphor::regular as ph;
 
@@ -25,7 +26,14 @@ pub(super) fn show_members(
     scroll_to: Option<&str>,
     clicked: &mut bool,
 ) {
-    for (name, favorite, own) in members {
+    let modern = skin(ui.ctx());
+    for row in members {
+        let SidebarSessionRow {
+            name,
+            favorite,
+            color: own,
+            kind,
+        } = row;
         // Inline rename: a second single click on the selected row
         // swaps in an editor. Enter/blur commits, Escape cancels.
         if rename
@@ -64,6 +72,35 @@ pub(super) fn show_members(
         // One full-width, left-aligned row; a selected row gets a
         // highlight fill and a bounding box.
         let render_row = |ui: &mut egui::Ui| -> egui::Rect {
+            if let Some(skin) = &modern {
+                // The session's color is its icon's, so the list keeps one
+                // even left edge and every name one readable color.
+                let size = egui::vec2(ui.available_width(), look::ROW_HEIGHT);
+                let (rect, _) = ui.allocate_exact_size(size, egui::Sense::hover());
+                let hovered = !is_dragged && ui.rect_contains_pointer(rect);
+                let row = Row {
+                    icon: session_kind_icon(*kind),
+                    icon_color: effective.map_or(skin.weak, |color| session_mark(skin, color)),
+                    text: name,
+                    note: "",
+                    selected: is_selected,
+                };
+                if is_dragged {
+                    ui.painter()
+                        .rect_filled(rect, look::CONTROL_RADIUS, skin.raised);
+                }
+                paint_row(ui, rect, skin, &row, hovered);
+                if *favorite {
+                    ui.painter().text(
+                        rect.right_center() - egui::vec2(8.0, 0.0),
+                        egui::Align2::RIGHT_CENTER,
+                        ph::STAR,
+                        egui::FontId::proportional(13.0),
+                        skin.weak,
+                    );
+                }
+                return rect;
+            }
             let fill = match (effective, is_selected) {
                 (Some([r, g, b]), _) => Color32::from_rgb(r, g, b),
                 (None, true) => ui.visuals().selection.bg_fill,
@@ -132,9 +169,14 @@ pub(super) fn show_members(
         // The keyboard's row: a second, outer ring while the list
         // has the keys, so it reads as focused, not just selected.
         if keyboard_owned && is_selected {
+            // Inside the row in the modern look, whose rows touch.
+            let (outline, radius) = match &modern {
+                Some(_) => (rect.shrink(0.5), f32::from(look::CONTROL_RADIUS)),
+                None => (rect.expand(2.0), 5.0),
+            };
             ui.painter().rect_stroke(
-                rect.expand(2.0),
-                5.0,
+                outline,
+                radius,
                 ui.visuals().selection.stroke,
                 eframe::egui::StrokeKind::Middle,
             );

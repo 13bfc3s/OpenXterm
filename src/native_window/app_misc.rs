@@ -39,26 +39,30 @@ impl NativeWorkstationApp {
             .into_iter()
             .filter_map(|name| read(&name).map(|bytes| (name, bytes)))
             .collect();
-        ctx.set_fonts(crate::terminal_fonts::with_profile_fonts(
-            crate::terminal_fonts::with_fallback_fonts(
-                crate::terminal_fonts::terminal_font_definitions_with(
-                    primary
-                        .as_ref()
-                        .map(|(name, bytes)| (name.as_str(), bytes.clone())),
+        ctx.set_fonts(crate::terminal_fonts::with_interface_font(
+            crate::terminal_fonts::with_profile_fonts(
+                crate::terminal_fonts::with_fallback_fonts(
+                    crate::terminal_fonts::terminal_font_definitions_with(
+                        primary
+                            .as_ref()
+                            .map(|(name, bytes)| (name.as_str(), bytes.clone())),
+                    ),
+                    crate::terminal_fonts::system_fallback_fonts(),
                 ),
-                crate::terminal_fonts::system_fallback_fonts(),
+                &profile_fonts,
             ),
-            &profile_fonts,
+            self.prefs.look() == crate::controllers::look::Look::Modern,
         ));
         self.render.applied_font_family = Some(self.terminal_font_key());
     }
 
-    /// What the installed fonts were built from: the global family and the
-    /// families profiles name. A change to either rebuilds them.
-    pub(super) fn terminal_font_key(&self) -> (Option<String>, Vec<String>) {
+    /// What the installed fonts were built from: the global family, the
+    /// families profiles name, and the look. A change to any rebuilds them.
+    pub(super) fn terminal_font_key(&self) -> FontKey {
         (
             self.prefs.terminal_font_family.clone(),
             self.prefs.profile_font_families(),
+            self.prefs.look(),
         )
     }
 }

@@ -2,11 +2,33 @@
 
 use super::*;
 
+/// The icon of one of [`SECTIONS`] on the Tools sidebar.
+fn section_icon(section: &str) -> &'static str {
+    use egui_phosphor::regular as ph;
+
+    match section {
+        "Local Terminal" => ph::TERMINAL_WINDOW,
+        "SSH Sessions" => ph::DESKTOP_TOWER,
+        "SFTP Browser" => ph::FOLDER_OPEN,
+        "Secure Credentials" => ph::LOCK,
+        "Port Forwarding" => ph::PLUGS_CONNECTED,
+        "Network Tools" => ph::TOOLBOX,
+        "X11 / Remote GUI" => ph::MONITOR,
+        "Settings" => ph::GEAR_SIX,
+        _ => "",
+    }
+}
+
 impl NativeWorkstationApp {
     pub(super) fn show_tools_sidebar(&mut self, ui: &mut eframe::egui::Ui) {
+        let modern = skin(ui.ctx());
         ui.heading("Tools");
-        ui.label("Open a workstation tool");
-        ui.separator();
+        if modern.is_some() {
+            ui.spacing_mut().item_spacing.y = 1.0;
+        } else {
+            ui.label("Open a workstation tool");
+            ui.separator();
+        }
         for (group, sections) in [
             (
                 "Terminal",
@@ -16,9 +38,28 @@ impl NativeWorkstationApp {
             ("Security", &["Secure Credentials", "X11 / Remote GUI"][..]),
             ("Configure", &["Settings"][..]),
         ] {
-            ui.label(eframe::egui::RichText::new(group).small().strong());
+            match &modern {
+                Some(skin) => section_label(ui, skin, group),
+                None => {
+                    ui.label(eframe::egui::RichText::new(group).small().strong());
+                }
+            }
             for section in sections {
-                if ui.button(*section).clicked() {
+                let button = match &modern {
+                    Some(skin) => row_button(
+                        ui,
+                        skin,
+                        &Row {
+                            icon: section_icon(section),
+                            icon_color: skin.weak,
+                            text: section,
+                            note: "",
+                            selected: false,
+                        },
+                    ),
+                    None => ui.button(*section),
+                };
+                if button.clicked() {
                     self.open_section(section);
                 }
             }
@@ -32,6 +73,7 @@ impl NativeWorkstationApp {
             TabView::Terminal(index) if index < self.terminal_tabs.len() => Some(index),
             _ => None,
         };
+        let modern = skin(ui.ctx());
         if self.prefs.snippets.is_empty() {
             ui.label("No snippets saved.");
             if ui.button("Create one in Settings").clicked() {
@@ -44,7 +86,12 @@ impl NativeWorkstationApp {
         } else {
             "Open a terminal to send a snippet"
         });
-        ui.separator();
+        if modern.is_some() {
+            ui.add_space(4.0);
+            ui.spacing_mut().item_spacing.y = 1.0;
+        } else {
+            ui.separator();
+        }
         let snippets: Vec<(String, String, bool)> = self
             .prefs
             .snippets
@@ -58,8 +105,20 @@ impl NativeWorkstationApp {
             })
             .collect();
         for (name, command, auto_run) in snippets {
-            let response =
-                ui.add_enabled(active_terminal.is_some(), eframe::egui::Button::new(&name));
+            let response = match &modern {
+                Some(skin) => {
+                    let row = Row {
+                        icon: egui_phosphor::regular::CODE,
+                        icon_color: skin.weak,
+                        text: &name,
+                        note: "",
+                        selected: false,
+                    };
+                    ui.add_enabled_ui(active_terminal.is_some(), |ui| row_button(ui, skin, &row))
+                        .inner
+                }
+                None => ui.add_enabled(active_terminal.is_some(), eframe::egui::Button::new(&name)),
+            };
             response.clone().on_hover_text(format!(
                 "{}{}",
                 command,
@@ -76,7 +135,11 @@ impl NativeWorkstationApp {
                 );
             }
         }
-        ui.separator();
+        if modern.is_some() {
+            ui.add_space(6.0);
+        } else {
+            ui.separator();
+        }
         if ui.small_button("Manage snippets").clicked() {
             self.open_section("Settings");
         }
@@ -201,15 +264,25 @@ impl NativeWorkstationApp {
                 ui.label(
                     eframe::egui::RichText::new(local.path().display().to_string()).monospace(),
                 );
+                use egui_phosphor::regular as ph;
+                let modern = skin(ui.ctx()).is_some();
+                quiet_controls(ui);
                 ui.horizontal(|ui| {
-                    if ui.small_button("Up").clicked() {
-                        nav = Some(LocalFilesNav::Up);
-                    }
-                    if ui.small_button("Home").clicked() {
-                        nav = Some(LocalFilesNav::Home);
-                    }
-                    if ui.small_button("Refresh").clicked() {
-                        nav = Some(LocalFilesNav::Refresh);
+                    for (icon, name, target) in [
+                        (ph::ARROW_BEND_LEFT_UP, "Up", LocalFilesNav::Up),
+                        (ph::HOUSE, "Home", LocalFilesNav::Home),
+                        (ph::ARROW_CLOCKWISE, "Refresh", LocalFilesNav::Refresh),
+                    ] {
+                        let button = if modern {
+                            let button = ui.button(icon).on_hover_text(name);
+                            accessible_name(&button, name);
+                            button
+                        } else {
+                            ui.small_button(name)
+                        };
+                        if button.clicked() {
+                            nav = Some(target);
+                        }
                     }
                 });
             },

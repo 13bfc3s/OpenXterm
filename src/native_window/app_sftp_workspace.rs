@@ -310,7 +310,7 @@ impl NativeWorkstationApp {
                 ui.colored_label(Color32::from_rgb(220, 90, 90), warning);
                 let contents = prompt
                     .directory
-                    .then(|| ui.checkbox(&mut prompt.recursive, "Delete contents too"));
+                    .then(|| checkbox(ui, &mut prompt.recursive, "Delete contents too"));
                 ui.add_space(8.0);
                 ui.horizontal(|ui| {
                     let delete = ui.button("Delete");
@@ -1175,7 +1175,8 @@ impl NativeWorkstationApp {
                         ui.text_edit_singleline(&mut self.sftp.operation.local_path);
                         ui.end_row();
                         ui.label("Confirmed destructive action");
-                        ui.checkbox(
+                        checkbox(
+                            ui,
                             &mut self.sftp.operation.confirmed,
                             "I understand this may change remote files",
                         );
@@ -1263,7 +1264,8 @@ impl NativeWorkstationApp {
                         ui.colored_label(Color32::from_rgb(230, 160, 60), warning);
                         if any_directory {
                             ui.add_space(4.0);
-                            ui.checkbox(
+                            checkbox(
+                                ui,
                                 &mut prompt.recursive_delete,
                                 "Also delete everything inside the folders",
                             );
@@ -1285,7 +1287,8 @@ impl NativeWorkstationApp {
                         if prompt.directory {
                             ui.add_space(4.0);
                             ring_first = Some(
-                                ui.checkbox(
+                                checkbox(
+                                    ui,
                                     &mut prompt.recursive_delete,
                                     "Also delete everything inside it",
                                 )

@@ -123,7 +123,7 @@ impl NativeWorkstationApp {
             {
                 let palette = match resolve_ui_scheme(&self.prefs) {
                     ResolvedUiScheme::Builtin(theme) => {
-                        chrome_palette_for(theme, self.render.system_dark)
+                        chrome_palette_in(self.prefs.look(), theme, self.render.system_dark)
                     }
                     ResolvedUiScheme::Custom(cfg) => {
                         theme_palette::ChromePalette::from_config(&cfg)

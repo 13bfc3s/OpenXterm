@@ -2,6 +2,35 @@
 
 use super::*;
 
+/// A session group's header. In the modern look its arrow is the caret every
+/// other menu and list here uses.
+fn group_header(
+    ui: &eframe::egui::Ui,
+    title: eframe::egui::RichText,
+) -> eframe::egui::CollapsingHeader {
+    let header = eframe::egui::CollapsingHeader::new(match skin(ui.ctx()) {
+        Some(_) => title.font(medium(12.5)),
+        None => title,
+    });
+    match skin(ui.ctx()) {
+        Some(skin) => header.icon(move |ui, openness, response| {
+            let glyph = if openness > 0.5 {
+                egui_phosphor::regular::CARET_DOWN
+            } else {
+                egui_phosphor::regular::CARET_RIGHT
+            };
+            ui.painter().text(
+                response.rect.center(),
+                eframe::egui::Align2::CENTER_CENTER,
+                glyph,
+                eframe::egui::FontId::proportional(12.0),
+                skin.weak,
+            );
+        }),
+        None => header,
+    }
+}
+
 impl NativeWorkstationApp {
     /// Movable, resizable Edit-group popover: color, rename, and the two
     /// lock toggles. Save commits, Cancel/Escape dismisses.
@@ -48,14 +77,14 @@ impl NativeWorkstationApp {
 
                         ui.label("Locks");
                         ui.vertical(|ui| {
-                            ui.checkbox(&mut edit.locks.reorder, "Lock reordering");
-                            ui.checkbox(&mut edit.locks.additions, "Lock adding new sessions");
+                            checkbox(ui, &mut edit.locks.reorder, "Lock reordering");
+                            checkbox(ui, &mut edit.locks.additions, "Lock adding new sessions");
                         });
                         ui.end_row();
                     });
                 ui.add_space(8.0);
                 ui.horizontal(|ui| {
-                    if ui.button("Save").clicked() {
+                    if ui.add(primary_button(ui.ctx(), "Save")).clicked() {
                         decision = Some(true);
                     }
                     if ui.button("Cancel").clicked() {
@@ -103,7 +132,7 @@ impl NativeWorkstationApp {
                 }
                 ui.add_space(8.0);
                 ui.horizontal(|ui| {
-                    if ui.button("Move").clicked() {
+                    if ui.add(primary_button(ui.ctx(), "Move")).clicked() {
                         decision = Some(true);
                     }
                     if ui.button("Cancel").clicked() {
@@ -240,8 +269,14 @@ impl NativeWorkstationApp {
         use eframe::egui::{self, Color32, RichText};
         use egui_phosphor::regular as ph;
 
+        let modern = skin(ui.ctx());
+        if modern.is_some() {
+            // The rows line up under their group's name and keep the width.
+            ui.spacing_mut().indent = 16.0;
+            ui.spacing_mut().item_spacing.y = 1.0;
+        }
         ui.heading("Sessions");
-        let gradients = self.prefs.gradients;
+        let gradients = self.prefs.shaded();
 
         // Precompute each session's own color so the render loop borrows
         // neither the store nor prefs while it mutates group colors.
@@ -252,9 +287,14 @@ impl NativeWorkstationApp {
             .map(|(folder, members)| {
                 let members = members
                     .into_iter()
-                    .map(|(name, favorite)| {
-                        let own = self.model.session_own_color(&name);
-                        (name, favorite, own)
+                    .map(|(name, favorite)| SidebarSessionRow {
+                        color: self.model.session_own_color(&name),
+                        kind: self
+                            .model
+                            .session(&name)
+                            .map_or(SessionKind::Ssh, |profile| profile.kind),
+                        name,
+                        favorite,
                     })
                     .collect();
                 (folder, members)
@@ -278,10 +318,9 @@ impl NativeWorkstationApp {
         // its parent instead of beside it, and a parent with no session of its
         // own still gets a header. Every per-folder setting stays keyed by the
         // full path.
-        type Member = (String, bool, Option<[u8; 3]>);
-        let mut members_by_folder: std::collections::BTreeMap<String, Vec<Member>> =
+        let mut members_by_folder: std::collections::BTreeMap<String, Vec<SidebarSessionRow>> =
             std::collections::BTreeMap::new();
-        let mut ungrouped_members: Option<Vec<Member>> = None;
+        let mut ungrouped_members: Option<Vec<SidebarSessionRow>> = None;
         for (raw_folder, members) in &groups {
             let key = crate::controllers::session_tree::normalized_folder(raw_folder);
             if key.is_empty() {
@@ -298,7 +337,7 @@ impl NativeWorkstationApp {
         let rows = crate::controllers::session_tree::folder_rows(
             members_by_folder.keys().map(String::as_str),
         );
-        let no_members: Vec<Member> = Vec::new();
+        let no_members: Vec<SidebarSessionRow> = Vec::new();
         // The sessions as the keys walk them: the order they are drawn in,
         // skipping collapsed groups.
         let visible: Vec<String> = {
@@ -314,12 +353,12 @@ impl NativeWorkstationApp {
                     continue;
                 }
                 if let Some(members) = members_by_folder.get(&row.path) {
-                    visible.extend(members.iter().map(|(name, _, _)| name.clone()));
+                    visible.extend(members.iter().map(|row| row.name.clone()));
                 }
             }
             if let Some(members) = &ungrouped_members {
                 if !collapsed("") {
-                    visible.extend(members.iter().map(|(name, _, _)| name.clone()));
+                    visible.extend(members.iter().map(|row| row.name.clone()));
                 }
             }
             visible
@@ -340,6 +379,9 @@ impl NativeWorkstationApp {
             let folder = &row.path;
             let members = members_by_folder.get(folder).unwrap_or(&no_members);
             let indent = row.depth as f32 * ui.spacing().indent;
+            if modern.is_some() && row.depth == 0 {
+                ui.add_space(4.0);
+            }
             let mut room = ui.available_rect_before_wrap();
             room.min.x += indent;
             ui.scope_builder(egui::UiBuilder::new().max_rect(room), |ui| {
@@ -358,14 +400,17 @@ impl NativeWorkstationApp {
                     row.name.clone()
                 };
                 let header = match group_color {
-                    Some([r, g, b]) => RichText::new(title)
-                        .color(Color32::from_rgb(r, g, b))
+                    Some(color) => RichText::new(title)
+                        .color(match &modern {
+                            Some(skin) => session_mark(skin, color),
+                            None => Color32::from_rgb(color[0], color[1], color[2]),
+                        })
                         .strong(),
                     None => RichText::new(title).strong(),
                 };
                 // Honor the persisted collapsed state; a header click toggles it.
                 let collapsed = self.prefs.collapsed_groups.contains(folder);
-                let response = egui::CollapsingHeader::new(header)
+                let response = group_header(ui, header)
                     .open(Some(!collapsed))
                     .show(ui, |ui| {
                         show_members(
@@ -429,10 +474,13 @@ impl NativeWorkstationApp {
             });
         }
         if let Some(members) = &ungrouped_members {
+            if modern.is_some() {
+                ui.add_space(4.0);
+            }
             // Ungrouped sessions live in their own collapsible "Ungrouped"
             // group (collapse state keyed by the empty string).
             let collapsed = self.prefs.collapsed_groups.contains("");
-            let response = egui::CollapsingHeader::new(RichText::new("Ungrouped").weak())
+            let response = group_header(ui, RichText::new("Ungrouped").weak())
                 .id_salt("ungrouped-sessions")
                 .open(Some(!collapsed))
                 .show(ui, |ui| {
