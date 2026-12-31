@@ -8,6 +8,8 @@ for the GitHub release, and refuses to publish if the section is missing.
 
 ## Unreleased
 
+## 0.5.0
+
 ### A simpler Settings window
 
 - The pages are listed down the left, with the search box above them. The open
@@ -40,7 +42,8 @@ shown.
 - **Settings › Terminal › Bell** has a new choice, **Border**: the terminal
   that rang lights its border and fades it out, and the text is left alone. It
   is the default. "Visual flash" is now called **Whole terminal**.
-- A bell setting you have already saved is kept.
+- A bell setting you have already saved is kept. Earlier versions saved it
+  along with any other change, so you may have to choose Border once.
 
 ## 0.4.1
 
