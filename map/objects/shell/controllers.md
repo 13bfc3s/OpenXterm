@@ -3,7 +3,7 @@ type: object
 cluster: shell
 universe: live
 status: verified
-verified: 2026-12-17 @ 8608798
+verified: 2026-12-17 @ d0ad96f
 entity: src/controllers/mod.rs
 description: "Decision modules, one file each, callable from a plain `#[test]`: no egui, no IO, one `tests/<name>.rs` each"
 ---
@@ -19,7 +19,7 @@ The shell was the repo's rate limiter; pulling decisions out is what makes them 
 ## Shape
 
 - module list: `src/controllers/mod.rs:1`
-- the four rules: `docs/architecture/controllers.md:117`
+- the four rules: `docs/architecture/controllers.md:118`
 
 ## Connected to
 

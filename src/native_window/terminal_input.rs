@@ -229,9 +229,9 @@ pub fn section_detail_text(section: &str, session_count: usize) -> String {
 pub fn section_window_size(section: &str) -> (f32, f32) {
     match section {
         "SSH Sessions" | "SFTP Browser" => (840.0, 620.0),
-        // Wide enough for the clipboard page's longest choice and the
-        // snippet form on one line.
-        "Settings" => (720.0, 620.0),
+        // Room for the pages list, and beside it a setting's words and the
+        // longest choice on one line.
+        "Settings" => (860.0, 640.0),
         // A tunnel card puts its controls and a forward with its status on
         // one line each.
         "Port Forwarding" => (760.0, 540.0),

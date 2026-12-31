@@ -93,6 +93,7 @@ make it look like the others.
 | `recent_sessions` | free functions | the recents list, its labels and relative times |
 | `scheme_io` | free functions | parsing and writing terminal color schemes as text, and renaming an import that collides |
 | `settings_catalog` | free functions + data | the Settings pages, the sentence introducing each group, and which setting a typed query is asking for |
+| `settings_layout` | free functions | when the Settings window drops its page names, where a row's control goes, and how many scheme cards fit across |
 | `ssh_launch` | stateful struct | generation-stamped host-key check arbitration |
 | `terminal_workspace` | free functions + struct | workspace save/restore layout decisions |
 | `theme_gallery` | free functions | which schemes a picker offers, how the filter narrows them, and what the result line says |

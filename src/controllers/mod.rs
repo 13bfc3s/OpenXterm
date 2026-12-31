@@ -35,6 +35,7 @@ pub mod session_end;
 pub mod session_log;
 pub mod session_tree;
 pub mod settings_catalog;
+pub mod settings_layout;
 pub mod sidebar_context;
 pub mod split_layout;
 pub mod ssh_launch;

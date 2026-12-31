@@ -544,10 +544,8 @@ impl MousePaste {
 
     pub const fn label(self) -> &'static str {
         match self {
-            Self::Right => {
-                "Right-click pastes, middle-click pastes the selection (menu on Shift+right-click)"
-            }
-            Self::Middle => "Middle-click pastes the selection",
+            Self::Right => "Right-click, with middle-click for the selection",
+            Self::Middle => "Middle-click for the selection",
             Self::Off => "No mouse paste",
         }
     }
@@ -1100,6 +1098,27 @@ pub struct TerminalProfileConfig {
 }
 
 impl TerminalProfileConfig {
+    /// What the profile changes, in one line for the list of profiles. Only
+    /// the fields that are set: the rest follow the normal settings.
+    pub fn summary(&self) -> String {
+        let set = |field: &Option<String>| field.clone().filter(|text| !text.trim().is_empty());
+        let parts: Vec<String> = [
+            set(&self.shell),
+            set(&self.theme),
+            set(&self.font_family),
+            self.font_size.map(|size| format!("{size:.0} pt")),
+            set(&self.working_directory),
+        ]
+        .into_iter()
+        .flatten()
+        .collect();
+        if parts.is_empty() {
+            "Uses your normal settings".to_string()
+        } else {
+            parts.join(" \u{b7} ")
+        }
+    }
+
     /// The directory a shell from this profile starts in, `~` expanded
     /// against `home`; `None` when unset, meaning the inherited directory.
     pub fn start_directory(&self, home: Option<&std::path::Path>) -> Option<PathBuf> {

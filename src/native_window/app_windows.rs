@@ -257,7 +257,7 @@ impl NativeWorkstationApp {
                 ui.add_space(8.0);
                 let stop = ui
                     .checkbox(&mut pending.stop_asking, "Don't ask again")
-                    .on_hover_text("Turn it back on in Settings > General > Quitting");
+                    .on_hover_text("Turn it back on in Settings > General");
                 ui.add_space(4.0);
                 ui.horizontal(|ui| {
                     let quit = ui.button(RichText::new("Quit").strong());
@@ -307,6 +307,18 @@ impl NativeWorkstationApp {
         // and the window was left covering it.
         let tabs_before = self.terminal_tabs.len();
         let section_count = self.model.session_names().len();
+        if section == "Settings" {
+            // Its own pages list runs to the window's edges, and each page
+            // scrolls beside it rather than the two scrolling as one.
+            let frame = eframe::egui::Frame::none().fill(ctx.style().visuals.panel_fill);
+            let id = ("section-window", section);
+            if show_os_window_framed(ctx, id, section, [width, height], frame, |ui| {
+                self.show_settings(ui)
+            }) {
+                self.sessions_view.section_window = None;
+            }
+            return;
+        }
         let closed = show_os_window(
             ctx,
             ("section-window", section),
@@ -328,7 +340,6 @@ impl NativeWorkstationApp {
                             "Secure Credentials" => self.show_secure_credentials(ui),
                             "Local Terminal" => self.show_local_terminal(ui),
                             "Network Tools" => self.show_network_tools(ui),
-                            "Settings" => self.show_settings(ui),
                             "Port Forwarding" => self.show_port_forwarding(ui),
                             "X11 / Remote GUI" => self.show_x11_diagnostics(ui),
                             _ => {}

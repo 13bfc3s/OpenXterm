@@ -1038,3 +1038,73 @@ fn connect_in_split_of_a_missing_session_changes_no_layout() {
         "no split was made for nothing"
     );
 }
+
+/// Draw the Settings window's contents with no display, at `width`.
+fn draw_settings(app: &mut NativeWorkstationApp, ctx: &eframe::egui::Context, width: f32) {
+    let input = eframe::egui::RawInput {
+        screen_rect: Some(eframe::egui::Rect::from_min_size(
+            eframe::egui::Pos2::ZERO,
+            eframe::egui::vec2(width, 640.0),
+        )),
+        ..Default::default()
+    };
+    let _ = ctx.run(input, |ctx| {
+        eframe::egui::CentralPanel::default().show(ctx, |ui| app.show_settings(ui));
+    });
+}
+
+/// The catalog and the pages are written in two places. A setting only in the
+/// catalog is one the search promises and then cannot show: the jump would be
+/// left pending, and land on whichever row of that name is drawn next.
+#[test]
+fn every_setting_the_search_offers_has_a_row_to_land_on() {
+    let ctx = eframe::egui::Context::default();
+    let mut app = NativeWorkstationApp {
+        prefs: crate::ui_prefs::UiPrefs::default(),
+        ..Default::default()
+    };
+    for width in [860.0, 400.0] {
+        for entry in crate::controllers::settings_catalog::CATALOG {
+            app.open_setting(&ctx, entry);
+            draw_settings(&mut app, &ctx, width);
+            let pending = ctx
+                .data(|data| data.get_temp::<bool>(SETTINGS_JUMP_PENDING.into()))
+                .unwrap_or(false);
+            assert!(
+                !pending,
+                "{:?} has no row called {:?} at {width} points wide",
+                entry.page, entry.label
+            );
+        }
+    }
+}
+
+/// Every gallery and form draws, wide and narrow, on the page it belongs to.
+#[test]
+fn every_settings_drawer_opens_on_its_page() {
+    use crate::controllers::settings_catalog::SettingsPage;
+
+    let ctx = eframe::egui::Context::default();
+    let mut app = NativeWorkstationApp {
+        prefs: crate::ui_prefs::UiPrefs::default(),
+        ..Default::default()
+    };
+    for (page, drawer) in [
+        (SettingsPage::Appearance, SettingsDrawer::WindowSchemes),
+        (SettingsPage::Appearance, SettingsDrawer::WindowSchemeForm),
+        (SettingsPage::Terminal, SettingsDrawer::TerminalSchemes),
+        (SettingsPage::Terminal, SettingsDrawer::TerminalSchemeForm),
+        (SettingsPage::Terminal, SettingsDrawer::SchemeTransfer),
+        (SettingsPage::Terminal, SettingsDrawer::ProfileForm),
+        (SettingsPage::Snippets, SettingsDrawer::SnippetForm),
+    ] {
+        app.settings_view.page = page;
+        app.settings_view.drawer = Some(drawer);
+        for width in [860.0, 400.0] {
+            // Twice: a row's first frame only measures it.
+            draw_settings(&mut app, &ctx, width);
+            draw_settings(&mut app, &ctx, width);
+        }
+        assert_eq!(app.settings_view.drawer, Some(drawer), "{drawer:?}");
+    }
+}

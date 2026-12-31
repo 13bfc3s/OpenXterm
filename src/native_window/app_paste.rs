@@ -127,7 +127,7 @@ impl NativeWorkstationApp {
                 ui.add_space(6.0);
                 let stop = ui
                     .checkbox(&mut pending.stop_asking, "Don't ask again")
-                    .on_hover_text("Turn it back on in Settings > Copy and paste");
+                    .on_hover_text("Turn it back on in Settings > Clipboard");
                 ui.horizontal(|ui| {
                     let paste = ui.button("Paste");
                     let cancel = ui.button("Cancel");
