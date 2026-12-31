@@ -8,6 +8,8 @@ for the GitHub release, and refuses to publish if the section is missing.
 
 ## Unreleased
 
+## 0.7.1
+
 ### Fixed
 
 - A persistent local shell no longer hands OpenXterm's settings folder
