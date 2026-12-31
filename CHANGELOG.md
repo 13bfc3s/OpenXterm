@@ -35,6 +35,13 @@ window or minimized held the terminal to 1 frame a second. With native Wayland
 on, the terminal froze. The main window no longer waits for the others to be
 shown.
 
+### The bell flashes the border, not the whole terminal
+
+- **Settings › Terminal › Bell** has a new choice, **Border**: the terminal
+  that rang lights its border and fades it out, and the text is left alone. It
+  is the default. "Visual flash" is now called **Whole terminal**.
+- A bell setting you have already saved is kept.
+
 ## 0.4.1
 
 ### A runaway program no longer closes every tab

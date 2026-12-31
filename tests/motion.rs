@@ -26,7 +26,7 @@ fn the_preference_wins_and_system_follows_the_desktop() {
 }
 
 #[test]
-fn the_bell_fades_normally() {
+fn the_whole_terminal_bell_fades() {
     assert_eq!(
         bell_cue(TerminalBell::Visual, 0.0, false),
         BellCue::Wash(1.0)
@@ -42,16 +42,31 @@ fn the_bell_fades_normally() {
 }
 
 #[test]
-fn with_reduced_motion_the_bell_is_a_still_border_for_a_moment() {
-    assert_eq!(bell_cue(TerminalBell::Visual, 0.0, true), BellCue::Border);
+fn the_border_bell_fades_and_never_washes_the_terminal() {
     assert_eq!(
-        bell_cue(TerminalBell::Visual, BELL_BORDER_SECONDS - 0.01, true),
-        BellCue::Border
+        bell_cue(TerminalBell::Border, 0.0, false),
+        BellCue::Border(1.0)
     );
+    match bell_cue(TerminalBell::Border, BELL_BORDER_SECONDS / 2.0, false) {
+        BellCue::Border(alpha) => assert!((alpha - 0.5).abs() < 1e-3),
+        other => panic!("{other:?}"),
+    }
     assert_eq!(
-        bell_cue(TerminalBell::Visual, BELL_BORDER_SECONDS, true),
+        bell_cue(TerminalBell::Border, BELL_BORDER_SECONDS, false),
         BellCue::None
     );
+}
+
+#[test]
+fn with_reduced_motion_either_bell_is_a_still_border_for_a_moment() {
+    for mode in [TerminalBell::Border, TerminalBell::Visual] {
+        assert_eq!(bell_cue(mode, 0.0, true), BellCue::Border(1.0));
+        assert_eq!(
+            bell_cue(mode, BELL_BORDER_SECONDS - 0.01, true),
+            BellCue::Border(1.0)
+        );
+        assert_eq!(bell_cue(mode, BELL_BORDER_SECONDS, true), BellCue::None);
+    }
 }
 
 #[test]
@@ -59,6 +74,7 @@ fn no_bell_when_it_is_off_or_has_not_rung() {
     assert_eq!(bell_cue(TerminalBell::Off, 0.0, false), BellCue::None);
     assert_eq!(bell_cue(TerminalBell::Off, 0.0, true), BellCue::None);
     assert_eq!(bell_cue(TerminalBell::Visual, -1.0, true), BellCue::None);
+    assert_eq!(bell_cue(TerminalBell::Border, -1.0, false), BellCue::None);
 }
 
 #[test]

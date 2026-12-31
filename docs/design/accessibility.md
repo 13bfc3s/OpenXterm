@@ -72,7 +72,8 @@ Settings › Terminal › Reduce motion is "As the desktop" by default. On GNOME
 that reads `org.gnome.desktop.interface enable-animations` at startup; where
 it cannot be read, motion stays on. With motion reduced:
 
-- the visual bell is a still border for 0.4 seconds instead of a fading wash;
+- the bell, whether set to the border (the default) or the whole terminal, is a
+  still border for 0.4 seconds instead of a fade;
 - blinking text (SGR 5) stays lit;
 - egui's own animations, such as a group opening or the scrollbar widening on
   hover, jump to their end.
