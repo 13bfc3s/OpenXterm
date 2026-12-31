@@ -3,7 +3,7 @@ type: object
 cluster: release
 universe: live
 status: verified
-verified: 2026-12-17 @ 8608798
+verified: 2026-12-17 @ 42964e2
 entity: src/logging.rs
 description: "The diagnostics log and the error model (`AppError`, `Redacted`)"
 ---

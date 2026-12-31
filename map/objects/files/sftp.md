@@ -3,7 +3,7 @@ type: object
 cluster: files
 universe: live
 status: verified
-verified: 2026-12-17 @ 8608798
+verified: 2026-12-17 @ 42964e2
 entity: src/sftp.rs
 description: "SFTP via the OpenSSH `sftp` binary in batch mode: plans, listing, remote path algebra"
 ---

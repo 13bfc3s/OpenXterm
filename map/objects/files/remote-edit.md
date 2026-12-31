@@ -3,7 +3,7 @@ type: object
 cluster: files
 universe: live
 status: verified
-verified: 2026-12-17 @ 8608798
+verified: 2026-12-17 @ 42964e2
 entity: src/native_window/app_remote_edit.rs
 description: "Open a remote file in a local editor, watch saves, upload back, resolve conflicts"
 ---

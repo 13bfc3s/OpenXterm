@@ -3,7 +3,7 @@ type: object
 cluster: sessions
 universe: live
 status: verified
-verified: 2026-12-17 @ 96f3641
+verified: 2026-12-17 @ 42964e2
 entity: src/credentials.rs
 description: "Secrets in the desktop keyring behind a `CredentialStore` trait; `askpass` is the prompt window ssh calls"
 ---

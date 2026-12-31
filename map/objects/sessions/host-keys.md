@@ -3,7 +3,7 @@ type: object
 cluster: sessions
 universe: live
 status: verified
-verified: 2026-12-17 @ 8608798
+verified: 2026-12-17 @ 42964e2
 entity: src/host_keys.rs
 description: "known_hosts parsing and the trust decision before a connection proceeds"
 ---
