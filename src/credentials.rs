@@ -1,5 +1,10 @@
 use std::collections::HashMap;
 use std::fmt::{Debug, Display, Formatter};
+use std::sync::Arc;
+
+use keyring_core::api::CredentialStoreApi;
+use keyring_core::Entry;
+use zbus_secret_service_keyring_store::Store;
 
 use crate::diagnostics::{AppError, ErrorKind};
 use crate::sessions::{AuthMethod, CredentialRef, SessionProfile};
@@ -124,18 +129,61 @@ pub trait KeyringBackend {
 #[derive(Clone, Copy, Debug, Default)]
 pub struct DesktopKeyringBackend;
 
-impl DesktopKeyringBackend {
-    fn entry(service: &str, account: &str) -> Result<keyring::Entry, AppError> {
-        keyring::Entry::new(service, account).map_err(|error| {
-            AppError::new(ErrorKind::Storage, "Credential storage is unavailable")
-                .with_diagnostic(error.to_string())
+/// The collection a secret is kept in, which is also written on the item.
+///
+/// OpenXterm 0.5.0 and older look for this mark first, and cannot read an item
+/// without it while the keyring is locked, so new items keep it.
+const COLLECTION: &str = "default";
+
+/// The desktop's keyring, connected to for one operation.
+///
+/// A connection kept for longer would not survive the keyring restarting.
+struct Keyring<'a> {
+    store: Arc<Store>,
+    service: &'a str,
+    account: &'a str,
+}
+
+impl<'a> Keyring<'a> {
+    fn connect(service: &'a str, account: &'a str) -> keyring_core::Result<Self> {
+        Ok(Self {
+            store: Store::new()?,
+            service,
+            account,
         })
+    }
+
+    /// The entry as OpenXterm writes it, whether or not it exists yet.
+    fn ours(&self) -> keyring_core::Result<Entry> {
+        let label = format!("{}@{}", self.account, self.service);
+        let modifiers = HashMap::from([("target", COLLECTION), ("label", label.as_str())]);
+        self.store
+            .build(self.service, self.account, Some(&modifiers))
+    }
+
+    /// The saved entry: ours, or else one another program made without the
+    /// collection's mark.
+    fn saved(&self) -> keyring_core::Result<Entry> {
+        match self.ours()?.get_credential() {
+            Err(keyring_core::Error::NoEntry) => self
+                .store
+                .build(self.service, self.account, None)?
+                .get_credential(),
+            found => found,
+        }
+    }
+
+    fn set(&self, secret: &str) -> keyring_core::Result<()> {
+        match self.saved() {
+            Err(keyring_core::Error::NoEntry) => self.ours()?.set_password(secret),
+            saved => saved?.set_password(secret),
+        }
     }
 }
 
 impl KeyringBackend for DesktopKeyringBackend {
     fn is_available(&self) -> bool {
-        Self::entry("openxterm", "availability-check").is_ok()
+        Store::new().is_ok()
     }
 
     fn set_password(
@@ -144,8 +192,8 @@ impl KeyringBackend for DesktopKeyringBackend {
         account: &str,
         secret: &CredentialSecret,
     ) -> Result<(), AppError> {
-        Self::entry(service, account)?
-            .set_password(secret.expose())
+        Keyring::connect(service, account)
+            .and_then(|keyring| keyring.set(secret.expose()))
             .map_err(keyring_error)
     }
 
@@ -154,17 +202,20 @@ impl KeyringBackend for DesktopKeyringBackend {
         service: &str,
         account: &str,
     ) -> Result<Option<CredentialSecret>, AppError> {
-        match Self::entry(service, account)?.get_password() {
+        match Keyring::connect(service, account).and_then(|keyring| keyring.saved()?.get_password())
+        {
             Ok(secret) => Ok(Some(CredentialSecret::new(secret))),
-            Err(keyring::Error::NoEntry) => Ok(None),
+            Err(keyring_core::Error::NoEntry) => Ok(None),
             Err(error) => Err(keyring_error(error)),
         }
     }
 
     fn delete_password(&mut self, service: &str, account: &str) -> Result<bool, AppError> {
-        match Self::entry(service, account)?.delete_credential() {
+        match Keyring::connect(service, account)
+            .and_then(|keyring| keyring.saved()?.delete_credential())
+        {
             Ok(()) => Ok(true),
-            Err(keyring::Error::NoEntry) => Ok(false),
+            Err(keyring_core::Error::NoEntry) => Ok(false),
             Err(error) => Err(keyring_error(error)),
         }
     }
@@ -257,7 +308,7 @@ fn unsupported_reference() -> AppError {
     .with_diagnostic("expected opaque keyring://<service>/<account> reference")
 }
 
-fn keyring_error(error: keyring::Error) -> AppError {
+fn keyring_error(error: keyring_core::Error) -> AppError {
     AppError::new(ErrorKind::Storage, "Credential storage operation failed")
         .with_diagnostic(error.to_string())
 }

@@ -1,4 +1,6 @@
-use openxterm::credentials::{CredentialSecret, CredentialStore, InMemoryCredentialStore};
+use openxterm::credentials::{
+    CredentialSecret, CredentialStore, InMemoryCredentialStore, KeyringCredentialStore,
+};
 use openxterm::sessions::CredentialRef;
 
 #[test]
@@ -351,45 +353,36 @@ fn key_sessions_get_no_askpass_environment() {
     assert!(askpass_env(&profile).is_empty());
 }
 
+/// A password was once "saved" to an in-memory stand-in and gone at exit, on
+/// every Linux desktop, because the keyring crate had fallen back to it without
+/// a word. With no session bus there is no keyring, so anything but an error
+/// here means that something else is answering.
 #[test]
-fn the_keyring_dependency_selects_a_real_platform_backend() {
-    // `keyring` 3 declares no default features. With none of its store
-    // features enabled it does not fail, warn, or refuse to build — on Linux
-    // it quietly resolves `keyring::default` to its own `mock` module, an
-    // in-process test double whose documentation says it provides "no
-    // persistence". That is what shipped: every password saved to "the
-    // keyring" went into a map and was gone at exit, on every Linux desktop.
-    //
-    // Nothing else in this suite can catch a regression here. The store is
-    // behind the `KeyringBackend` trait and every test substitutes a fake, so
-    // the real backend is never exercised; and asserting on its behaviour
-    // would depend on whether the machine running the tests happens to have an
-    // unlocked Secret Service, which CI does not and a developer's laptop
-    // does. So this asserts the one thing that is both deterministic and
-    // load-bearing: that the manifest still asks for a backend at all.
-    let manifest = std::fs::read_to_string(
-        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("Cargo.toml"),
-    )
-    .expect("the crate manifest is readable");
+fn a_keyring_out_of_reach_is_an_error_and_not_a_pretend_save() {
+    const INSIDE: &str = "OPENXTERM_TEST_WITHOUT_A_BUS";
+    if std::env::var_os(INSIDE).is_none() {
+        // In a process of its own: the bus address is the whole process's.
+        let run = std::process::Command::new(std::env::current_exe().expect("this test's path"))
+            .args([
+                "--exact",
+                "a_keyring_out_of_reach_is_an_error_and_not_a_pretend_save",
+            ])
+            .env("DBUS_SESSION_BUS_ADDRESS", "unix:path=/nonexistent/bus")
+            .env(INSIDE, "1")
+            .output()
+            .expect("the test runs again without a bus");
+        let said = String::from_utf8_lossy(&run.stdout);
+        assert!(run.status.success(), "{said}");
+        assert!(said.contains("1 passed"), "{said}");
+        return;
+    }
 
-    let declaration = manifest
-        .lines()
-        .find(|line| line.trim_start().starts_with("keyring"))
-        .expect("Cargo.toml declares a keyring dependency");
-
-    // Any of keyring's Linux store backends; the choice is recorded in the
-    // manifest comment, and swapping between them is a legitimate change.
-    // Losing all of them is not.
-    const BACKENDS: [&str; 5] = [
-        "async-secret-service",
-        "sync-secret-service",
-        "linux-native",
-        "linux-native-sync-persistent",
-        "linux-native-async-persistent",
-    ];
-    assert!(
-        BACKENDS.iter().any(|backend| declaration.contains(backend)),
-        "keyring must name a platform store backend, or it silently falls back \
-         to its in-memory mock and no saved secret survives exit. Found: {declaration}"
-    );
+    let mut store = KeyringCredentialStore::new();
+    let reference = CredentialRef::new("keyring://openxterm/prod-api");
+    assert!(!store.is_available());
+    store
+        .store(&reference, CredentialSecret::new("s3cret"))
+        .expect_err("nothing was saved");
+    store.lookup(&reference).expect_err("nothing was looked up");
+    store.delete(&reference).expect_err("nothing was deleted");
 }
