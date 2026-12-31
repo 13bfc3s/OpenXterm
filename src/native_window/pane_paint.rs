@@ -1,4 +1,4 @@
-//! Painting parts of a terminal pane: the visual bell, search results and
+//! Painting parts of a terminal pane: the bell, search results and
 //! underline/bar cursors.
 
 use super::*;
@@ -29,16 +29,16 @@ pub(super) fn visual_bell(
     ui.data_mut(|data| data.insert_temp(flash_id, (seen, rang_at)));
     let bell = crate::controllers::motion::bell_cue(bell_mode, now - rang_at, reduce_motion);
     match bell {
-        // Keep the fade animating until it reaches zero.
-        crate::controllers::motion::BellCue::Wash(_) => ui.ctx().request_repaint(),
-        // One more frame, when the still border is due to go.
-        crate::controllers::motion::BellCue::Border => {
-            ui.ctx()
-                .request_repaint_after(std::time::Duration::from_secs_f64(
-                    (rang_at + crate::controllers::motion::BELL_BORDER_SECONDS - now).max(0.0),
-                ))
-        }
         crate::controllers::motion::BellCue::None => {}
+        // One more frame, when the still border is due to go.
+        crate::controllers::motion::BellCue::Border(_) if reduce_motion => ui
+            .ctx()
+            .request_repaint_after(std::time::Duration::from_secs_f64(
+                (rang_at + crate::controllers::motion::BELL_BORDER_SECONDS - now).max(0.0),
+            )),
+        // Keep the fade animating until it reaches zero.
+        crate::controllers::motion::BellCue::Border(_)
+        | crate::controllers::motion::BellCue::Wash(_) => ui.ctx().request_repaint(),
     }
     bell
 }

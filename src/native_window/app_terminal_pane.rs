@@ -695,9 +695,8 @@ impl NativeWorkstationApp {
             ui.ctx().request_repaint();
         }
 
-        // Visual bell overlay, painted last so it tints the whole pane
-        // (text included) with a fading wash of the foreground color; with
-        // motion reduced, a still border in it instead.
+        // The bell, painted last so it is over the text: a border in the
+        // foreground color, or a wash of it over the whole pane.
         match bell {
             crate::controllers::motion::BellCue::Wash(alpha) => {
                 let fg = theme.foreground;
@@ -709,11 +708,12 @@ impl NativeWorkstationApp {
                 );
                 ui.painter().rect_filled(bg_rect, 0.0, color);
             }
-            crate::controllers::motion::BellCue::Border => {
+            crate::controllers::motion::BellCue::Border(alpha) => {
+                let color = theme.foreground.gamma_multiply(alpha);
                 ui.painter().rect_stroke(
                     bg_rect.shrink(1.5),
                     0.0,
-                    eframe::egui::Stroke::new(3.0_f32, theme.foreground),
+                    eframe::egui::Stroke::new(3.0_f32, color),
                 );
             }
             crate::controllers::motion::BellCue::None => {}

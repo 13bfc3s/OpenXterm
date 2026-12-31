@@ -1373,6 +1373,9 @@ fn bell_flash_alpha_fades_from_full_to_zero_only_when_visual() {
         0.0
     );
 
+    // The border bell never covers the terminal.
+    assert_eq!(bell_flash_alpha(TerminalBell::Border, 0.0), 0.0);
+
     // Visual: full at the ring, fading linearly to zero across the window.
     assert_eq!(bell_flash_alpha(TerminalBell::Visual, 0.0), 1.0);
     let half = bell_flash_alpha(TerminalBell::Visual, BELL_FLASH_SECONDS / 2.0);
