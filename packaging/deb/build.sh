@@ -35,6 +35,8 @@ install -Dm644 "$REPO_ROOT/LICENSE" \
   "$STAGE_DIR/usr/share/doc/openxterm/copyright"
 install -Dm644 "$REPO_ROOT/assets/fonts/OpenXtermSymbols-LICENSE.txt" \
   "$STAGE_DIR/usr/share/doc/openxterm/OpenXtermSymbols-LICENSE.txt"
+install -Dm644 "$REPO_ROOT/assets/fonts/Geist-LICENSE.txt" \
+  "$STAGE_DIR/usr/share/doc/openxterm/Geist-LICENSE.txt"
 # Fonts egui compiles into the binary, under their own licenses.
 for license in "$REPO_ROOT"/assets/licenses/egui-fonts/*.txt; do
   install -Dm644 "$license" "$STAGE_DIR/usr/share/doc/openxterm/egui-fonts/$(basename "$license")"

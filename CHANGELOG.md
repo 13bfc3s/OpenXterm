@@ -8,6 +8,22 @@ for the GitHub release, and refuses to publish if the section is missing.
 
 ## Unreleased
 
+### A new look
+
+- The window is redrawn: calmer colors with fewer lines and no gradients, tabs
+  and buttons with soft corners, icons in the lists, a clearer font (Geist),
+  and one style for menus, windows and Settings. Everything is where it was,
+  and terminals keep the same number of rows and columns.
+- Every window color scheme works with it, your own included.
+- **Legacy look**, under Settings > Appearance, brings back the look of version
+  0.6 exactly. "Gradients and highlights" now belongs to it.
+- The command palette is its search field and its list, without a title bar.
+- A session's color now marks its icon in the sidebar and tints its tab, and
+  its name stays readable on any color.
+- Drawing the new look takes less processor time than the old one did.
+- Screen readers now get a name for the Broadcast checkbox and for the buttons
+  that add and remove a pane.
+
 ## 0.6.0
 
 ### Safer D-Bus and file libraries

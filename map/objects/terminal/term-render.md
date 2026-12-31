@@ -3,7 +3,7 @@ type: object
 cluster: terminal
 universe: live
 status: verified
-verified: 2026-12-17 @ 8608798
+verified: 2026-12-17 @ 774a6f4
 entity: src/term_render.rs
 description: "Turns styled cells into egui text layouts; owns terminal colour schemes (`TermTheme`)"
 ---
@@ -30,7 +30,7 @@ Colour resolution (indexed, truecolor, bold-as-bright) is pure and tested apart 
 ## If you change this
 
 - **Hits:** Every terminal pane's colours; scheme import/export in `controllers::scheme_io`; `tests/term_render.rs`, `tests/theme_contrast.rs`.
-- **Does not hit:** Window chrome colours: those come from `src/native_window/visuals.rs`.
+- **Does not hit:** Window chrome colours: those come from `src/native_window/visuals.rs` (Legacy look) and `src/controllers/look.rs` (modern look).
 
 ## Surfaces
 

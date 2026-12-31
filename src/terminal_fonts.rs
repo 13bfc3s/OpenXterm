@@ -142,6 +142,43 @@ pub fn bundled_terminal_fallback() -> &'static [u8] {
     include_bytes!("../assets/fonts/OpenXtermSymbols-Regular.ttf")
 }
 
+/// The family the modern look sets headings in: Geist Medium, then everything
+/// the interface's own family falls back to. Always registered, because egui
+/// panics on a family it was never given.
+pub const INTERFACE_MEDIUM_FAMILY: &str = "openxterm-interface-medium";
+const INTERFACE_REGULAR: &str = "Geist";
+const INTERFACE_MEDIUM: &str = "Geist Medium";
+
+/// Put the modern look's interface font in front of egui's own, which stays
+/// behind it for what it lacks (Greek, most of all). `modern` false leaves the
+/// interface as the Legacy Look has it. The terminal's fonts are not touched.
+/// Call last: the medium family copies the chain the others have built.
+pub fn with_interface_font(mut definitions: FontDefinitions, modern: bool) -> FontDefinitions {
+    let mut chain = definitions
+        .families
+        .get(&FontFamily::Proportional)
+        .cloned()
+        .unwrap_or_default();
+    if modern {
+        definitions.font_data.insert(
+            INTERFACE_REGULAR.to_string(),
+            FontData::from_static(include_bytes!("../assets/fonts/Geist-Regular.ttf")).into(),
+        );
+        definitions.font_data.insert(
+            INTERFACE_MEDIUM.to_string(),
+            FontData::from_static(include_bytes!("../assets/fonts/Geist-Medium.ttf")).into(),
+        );
+        if let Some(family) = definitions.families.get_mut(&FontFamily::Proportional) {
+            family.insert(0, INTERFACE_REGULAR.to_string());
+        }
+        chain.insert(0, INTERFACE_MEDIUM.to_string());
+    }
+    definitions
+        .families
+        .insert(FontFamily::Name(INTERFACE_MEDIUM_FAMILY.into()), chain);
+    definitions
+}
+
 /// The baseline definitions: egui's built-in families plus the Phosphor icon
 /// font appended to Proportional for toolbar/tab glyphs, and the bundled
 /// braille/symbol fallback appended behind it on Monospace and Proportional.
@@ -190,6 +227,7 @@ pub const UI_ICON_GLYPHS: &[(&str, &str)] = &[
     ("ARROWS_OUT", egui_phosphor::regular::ARROWS_OUT),
     ("BROADCAST", egui_phosphor::regular::BROADCAST),
     ("CARET_DOWN", egui_phosphor::regular::CARET_DOWN),
+    ("CARET_RIGHT", egui_phosphor::regular::CARET_RIGHT),
     ("CARET_UP", egui_phosphor::regular::CARET_UP),
     ("CLIPBOARD_TEXT", egui_phosphor::regular::CLIPBOARD_TEXT),
     (
@@ -212,9 +250,12 @@ pub const UI_ICON_GLYPHS: &[(&str, &str)] = &[
     ("LINK_SIMPLE", egui_phosphor::regular::LINK_SIMPLE),
     ("LIST_CHECKS", egui_phosphor::regular::LIST_CHECKS),
     ("LOCK", egui_phosphor::regular::LOCK),
+    ("MAGNIFYING_GLASS", egui_phosphor::regular::MAGNIFYING_GLASS),
+    ("MINUS", egui_phosphor::regular::MINUS),
     ("MONITOR", egui_phosphor::regular::MONITOR),
     ("PALETTE", egui_phosphor::regular::PALETTE),
     ("PENCIL_SIMPLE", egui_phosphor::regular::PENCIL_SIMPLE),
+    ("PLUS", egui_phosphor::regular::PLUS),
     ("QUESTION", egui_phosphor::regular::QUESTION),
     ("PLUGS_CONNECTED", egui_phosphor::regular::PLUGS_CONNECTED),
     (

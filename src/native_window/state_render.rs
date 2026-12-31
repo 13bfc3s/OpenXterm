@@ -4,12 +4,20 @@
 
 use super::*;
 
+/// See [`NativeWorkstationApp::terminal_font_key`].
+pub(super) type FontKey = (Option<String>, Vec<String>, crate::controllers::look::Look);
+
 pub(super) struct RenderCache {
-    /// The (resolved scheme, resolved-dark) pair whose visuals are
+    /// The look, resolved scheme and resolved-dark whose visuals are
     /// currently applied, so the palette is rebuilt only when the choice,
     /// a selected custom scheme's colors, or the desktop mode actually
     /// changes rather than every frame.
-    pub(super) applied_ui_theme: Option<(ResolvedUiScheme, bool, Option<[u8; 3]>)>,
+    pub(super) applied_ui_theme: Option<(
+        crate::controllers::look::Look,
+        ResolvedUiScheme,
+        bool,
+        Option<[u8; 3]>,
+    )>,
     /// Whether the desktop is in dark mode, as of the last frame.
     ///
     /// Read from the frame each update and kept, because the theme gallery has
@@ -21,7 +29,7 @@ pub(super) struct RenderCache {
     pub(super) available_fonts: Vec<crate::terminal_fonts::SystemFont>,
     /// The terminal font family whose glyphs are currently installed, so
     /// `set_fonts` runs only when the choice changes rather than per frame.
-    pub(super) applied_font_family: Option<(Option<String>, Vec<String>)>,
+    pub(super) applied_font_family: Option<FontKey>,
     /// The application icon as a texture, uploaded on first use.
     pub(super) logo: Option<eframe::egui::TextureHandle>,
     /// What the desktop said about reduced motion at startup; `None` when it

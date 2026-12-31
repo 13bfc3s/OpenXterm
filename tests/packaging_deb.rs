@@ -83,10 +83,12 @@ fn deb_packaging_script_creates_installable_package() {
         listing.contains("./usr/share/applications/openxterm.desktop"),
         "{listing}"
     );
-    assert!(
-        listing.contains("./usr/share/doc/openxterm/OpenXtermSymbols-LICENSE.txt"),
-        "bundled font license must ship with the Debian package: {listing}"
-    );
+    for font in ["OpenXtermSymbols", "Geist"] {
+        assert!(
+            listing.contains(&format!("./usr/share/doc/openxterm/{font}-LICENSE.txt")),
+            "bundled font license must ship with the Debian package: {listing}"
+        );
+    }
     assert!(
         listing.contains("./usr/share/doc/openxterm/egui-fonts/Ubuntu-UFL-1.0.txt"),
         "egui's embedded font licenses must ship with the Debian package: {listing}"

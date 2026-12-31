@@ -3,8 +3,8 @@ use std::path::Path;
 use eframe::egui::{Context, FontFamily, FontId, RawInput};
 use openxterm::terminal_fonts::{
     bundled_terminal_fallback, discover_with, system_font_key, terminal_font_definitions,
-    terminal_font_definitions_with, HERMES_BRAILLE_FIXTURE, MONOSPACE_FONT_CANDIDATES,
-    TERMINAL_FALLBACK_NAME, UI_ICON_GLYPHS,
+    terminal_font_definitions_with, with_interface_font, HERMES_BRAILLE_FIXTURE,
+    INTERFACE_MEDIUM_FAMILY, MONOSPACE_FONT_CANDIDATES, TERMINAL_FALLBACK_NAME, UI_ICON_GLYPHS,
 };
 
 #[test]
@@ -359,4 +359,53 @@ fn a_profile_font_is_a_family_that_falls_back_to_the_monospace_chain() {
     assert!(defs.font_data.contains_key(&key));
     // The global monospace family is untouched.
     assert_eq!(defs.families[&FontFamily::Monospace], monospace);
+}
+
+/// The modern look sets the interface in its own font. The terminal's fonts,
+/// and every font of the Legacy Look, are as they were.
+#[test]
+fn the_interface_font_is_the_modern_looks_alone() {
+    let before = terminal_font_definitions();
+    let legacy = with_interface_font(terminal_font_definitions(), false);
+    let modern = with_interface_font(terminal_font_definitions(), true);
+
+    for looks in [&legacy, &modern] {
+        assert_eq!(
+            looks.families[&FontFamily::Monospace],
+            before.families[&FontFamily::Monospace]
+        );
+    }
+    assert_eq!(
+        legacy.families[&FontFamily::Proportional],
+        before.families[&FontFamily::Proportional]
+    );
+    let medium = FontFamily::Name(INTERFACE_MEDIUM_FAMILY.into());
+    for (family, font) in [
+        (FontFamily::Proportional, "Geist"),
+        (medium.clone(), "Geist Medium"),
+    ] {
+        assert_eq!(modern.families[&family][0], font);
+        assert_eq!(
+            modern.families[&family][1..],
+            before.families[&FontFamily::Proportional]
+        );
+    }
+    // Named in either look, so that text asking for it is never a panic.
+    assert!(legacy.families.contains_key(&medium));
+}
+
+/// Icons share their code points with other fonts' private characters. Put in
+/// front of the icon font, the interface font must not have any of them.
+#[test]
+fn the_interface_font_takes_no_icons_over() {
+    let modern = with_interface_font(terminal_font_definitions(), true);
+    for (name, glyph) in UI_ICON_GLYPHS {
+        for character in glyph.chars() {
+            assert_eq!(
+                resolving_font(&modern, &FontFamily::Proportional, character).as_deref(),
+                Some("phosphor"),
+                "{name}"
+            );
+        }
+    }
 }

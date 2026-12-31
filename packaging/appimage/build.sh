@@ -73,6 +73,8 @@ install -Dm644 "$REPO_ROOT/packaging/share/openxterm.desktop" \
 install -Dm644 "$REPO_ROOT/LICENSE" "$APPDIR/usr/share/doc/openxterm/copyright"
 install -Dm644 "$REPO_ROOT/assets/fonts/OpenXtermSymbols-LICENSE.txt" \
   "$APPDIR/usr/share/doc/openxterm/OpenXtermSymbols-LICENSE.txt"
+install -Dm644 "$REPO_ROOT/assets/fonts/Geist-LICENSE.txt" \
+  "$APPDIR/usr/share/doc/openxterm/Geist-LICENSE.txt"
 for license in "$REPO_ROOT"/assets/licenses/egui-fonts/*.txt; do
   install -Dm644 "$license" "$APPDIR/usr/share/doc/openxterm/egui-fonts/$(basename "$license")"
 done

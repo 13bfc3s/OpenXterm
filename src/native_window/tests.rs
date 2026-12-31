@@ -1053,28 +1053,45 @@ fn draw_settings(app: &mut NativeWorkstationApp, ctx: &eframe::egui::Context, wi
     });
 }
 
+/// An app with default settings in one of the two looks, and a context set up
+/// for it as the first frame would.
+fn app_in_look(legacy_look: bool) -> (NativeWorkstationApp, eframe::egui::Context) {
+    let ctx = eframe::egui::Context::default();
+    let mut app = NativeWorkstationApp {
+        prefs: crate::ui_prefs::UiPrefs {
+            legacy_look,
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    app.apply_terminal_font(&ctx);
+    let scheme = resolve_ui_scheme(&app.prefs);
+    apply_look(&ctx, app.prefs.look(), &scheme, true, None);
+    // New fonts are there from the next frame on.
+    let _ = ctx.run(eframe::egui::RawInput::default(), |_| {});
+    (app, ctx)
+}
+
 /// The catalog and the pages are written in two places. A setting only in the
 /// catalog is one the search promises and then cannot show: the jump would be
 /// left pending, and land on whichever row of that name is drawn next.
 #[test]
 fn every_setting_the_search_offers_has_a_row_to_land_on() {
-    let ctx = eframe::egui::Context::default();
-    let mut app = NativeWorkstationApp {
-        prefs: crate::ui_prefs::UiPrefs::default(),
-        ..Default::default()
-    };
-    for width in [860.0, 400.0] {
-        for entry in crate::controllers::settings_catalog::CATALOG {
-            app.open_setting(&ctx, entry);
-            draw_settings(&mut app, &ctx, width);
-            let pending = ctx
-                .data(|data| data.get_temp::<bool>(SETTINGS_JUMP_PENDING.into()))
-                .unwrap_or(false);
-            assert!(
-                !pending,
-                "{:?} has no row called {:?} at {width} points wide",
-                entry.page, entry.label
-            );
+    for legacy_look in [false, true] {
+        let (mut app, ctx) = app_in_look(legacy_look);
+        for width in [860.0, 400.0] {
+            for entry in crate::controllers::settings_catalog::CATALOG {
+                app.open_setting(&ctx, entry);
+                draw_settings(&mut app, &ctx, width);
+                let pending = ctx
+                    .data(|data| data.get_temp::<bool>(SETTINGS_JUMP_PENDING.into()))
+                    .unwrap_or(false);
+                assert!(
+                    !pending,
+                    "{:?} has no row called {:?} at {width} points wide",
+                    entry.page, entry.label
+                );
+            }
         }
     }
 }
@@ -1084,11 +1101,7 @@ fn every_setting_the_search_offers_has_a_row_to_land_on() {
 fn every_settings_drawer_opens_on_its_page() {
     use crate::controllers::settings_catalog::SettingsPage;
 
-    let ctx = eframe::egui::Context::default();
-    let mut app = NativeWorkstationApp {
-        prefs: crate::ui_prefs::UiPrefs::default(),
-        ..Default::default()
-    };
+    let looks = [false, true];
     for (page, drawer) in [
         (SettingsPage::Appearance, SettingsDrawer::WindowSchemes),
         (SettingsPage::Appearance, SettingsDrawer::WindowSchemeForm),
@@ -1098,15 +1111,188 @@ fn every_settings_drawer_opens_on_its_page() {
         (SettingsPage::Terminal, SettingsDrawer::ProfileForm),
         (SettingsPage::Snippets, SettingsDrawer::SnippetForm),
     ] {
-        app.settings_view.page = page;
-        app.settings_view.drawer = Some(drawer);
-        for width in [860.0, 400.0] {
-            // Twice: a row's first frame only measures it.
-            draw_settings(&mut app, &ctx, width);
-            draw_settings(&mut app, &ctx, width);
+        for legacy_look in looks {
+            let (mut app, ctx) = app_in_look(legacy_look);
+            app.settings_view.page = page;
+            app.settings_view.drawer = Some(drawer);
+            for width in [860.0, 400.0] {
+                // Twice: a row's first frame only measures it.
+                draw_settings(&mut app, &ctx, width);
+                draw_settings(&mut app, &ctx, width);
+            }
+            assert_eq!(app.settings_view.drawer, Some(drawer), "{drawer:?}");
         }
-        assert_eq!(app.settings_view.drawer, Some(drawer), "{drawer:?}");
     }
+}
+
+/// The Legacy Look is the old look, not one like it: after the modern look has
+/// been on, nothing of it may be left in the style.
+#[test]
+fn switching_back_to_the_legacy_look_leaves_nothing_of_the_modern_one() {
+    use crate::controllers::look::Look;
+
+    for theme in crate::ui_prefs::UiTheme::ALL {
+        for dark in [true, false] {
+            let scheme = ResolvedUiScheme::Builtin(theme);
+            let untouched = eframe::egui::Context::default();
+            apply_look(&untouched, Look::Legacy, &scheme, dark, None);
+
+            let switched = eframe::egui::Context::default();
+            apply_look(&switched, Look::Modern, &scheme, dark, None);
+            assert!(skin(&switched).is_some());
+            assert!(untouched.style().visuals != switched.style().visuals);
+            apply_look(&switched, Look::Legacy, &scheme, dark, None);
+            assert!(skin(&switched).is_none());
+            // Compared by address, and every context has its own.
+            let formatter = untouched.style().number_formatter.clone();
+            switched.all_styles_mut(|style| style.number_formatter = formatter.clone());
+            assert!(untouched.style() == switched.style(), "{theme:?}");
+        }
+    }
+}
+
+/// egui remembers how high a bar was, and the status bar kept the modern look's
+/// height after a switch to the Legacy Look.
+#[test]
+fn the_bars_have_the_height_of_the_look_they_are_drawn_in() {
+    use crate::controllers::look::Look;
+
+    // The room left between the bars, once their heights have settled.
+    fn room(app: &mut NativeWorkstationApp, ctx: &eframe::egui::Context) -> eframe::egui::Rect {
+        let mut left = eframe::egui::Rect::NOTHING;
+        for _ in 0..3 {
+            let input = eframe::egui::RawInput {
+                screen_rect: Some(eframe::egui::Rect::from_min_size(
+                    eframe::egui::Pos2::ZERO,
+                    eframe::egui::vec2(1100.0, 720.0),
+                )),
+                ..Default::default()
+            };
+            let _ = ctx.run(input, |ctx| {
+                app.draw_toolbar(ctx, false, 24.0);
+                app.show_status_bar(ctx, false);
+                left = ctx.available_rect();
+            });
+        }
+        left
+    }
+
+    for (start, then) in [(true, false), (false, true)] {
+        let (mut fresh, fresh_ctx) = app_in_look(then);
+        let expected = room(&mut fresh, &fresh_ctx);
+
+        let (mut app, ctx) = app_in_look(start);
+        assert_ne!(room(&mut app, &ctx), expected);
+        app.prefs.legacy_look = then;
+        app.apply_terminal_font(&ctx);
+        let look = if then { Look::Legacy } else { Look::Modern };
+        apply_look(&ctx, look, &resolve_ui_scheme(&app.prefs), true, None);
+        assert_eq!(room(&mut app, &ctx), expected, "after a switch to {look:?}");
+    }
+}
+
+/// The modern look paints rows and shows icons where the Legacy Look had
+/// words. A screen reader gets nothing from either unless it is told a name.
+#[test]
+fn every_control_of_the_modern_look_has_a_name_in_words() {
+    let (mut app, ctx) = app_in_look(false);
+    let dir = std::env::temp_dir()
+        .join("openxterm-tests")
+        .join(format!("{}-names", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let mut store = SessionStore::open(dir.join("sessions.json")).expect("open temp store");
+    for (name, favorite) in [("web-01", true), ("nas", false)] {
+        store
+            .add(SessionProfile {
+                name: name.to_string(),
+                kind: SessionKind::Local,
+                folder: Some("Production".to_string()),
+                favorite,
+                ..Default::default()
+            })
+            .expect("add session");
+    }
+    app.model = NativeWorkstationModel::with_store(store);
+    app.terminal_tabs
+        .push(TerminalTab::new_split(SplitOrientation::Columns, 2));
+    ctx.enable_accesskit();
+
+    let mut names = Vec::new();
+    for tab in [TabView::Home, TabView::Terminal(0)] {
+        app.active_tab = tab;
+        // Twice: some parts are placed from what the last frame measured.
+        for _ in 0..2 {
+            let input = eframe::egui::RawInput {
+                screen_rect: Some(eframe::egui::Rect::from_min_size(
+                    eframe::egui::Pos2::ZERO,
+                    eframe::egui::vec2(1100.0, 720.0),
+                )),
+                ..Default::default()
+            };
+            let output = ctx.run(input, |ctx| {
+                app.draw_toolbar(ctx, false, 24.0);
+                eframe::egui::SidePanel::left("sessions")
+                    .show(ctx, |ui| app.show_sessions_sidebar(ui));
+                app.show_central_panel(ctx, false, &[TabIndicator::Running]);
+            });
+            let tree = output.platform_output.accesskit_update.expect("a tree");
+            for (_, node) in &tree.nodes {
+                if matches!(
+                    node.role(),
+                    eframe::egui::accesskit::Role::Button | eframe::egui::accesskit::Role::CheckBox
+                ) {
+                    names.push(node.label().unwrap_or_default().to_string());
+                }
+            }
+        }
+    }
+    for name in &names {
+        assert!(
+            name.chars().any(char::is_alphanumeric),
+            "a control is only called {name:?}, among {names:?}"
+        );
+    }
+    for expected in ["web-01, favorite", "nas", "Add a pane", "Remove a pane"] {
+        assert!(names.iter().any(|name| name == expected), "{names:?}");
+    }
+}
+
+/// The modern checkbox changes the style for itself alone, and still works.
+#[test]
+fn a_modern_checkbox_leaves_the_style_as_it_found_it() {
+    let (_, ctx) = app_in_look(false);
+    let mut on = false;
+    let mut at = eframe::egui::Rect::NOTHING;
+    let mut draw = |events: Vec<eframe::egui::Event>, on: &mut bool| {
+        let input = eframe::egui::RawInput {
+            events,
+            ..Default::default()
+        };
+        let _ = ctx.run(input, |ctx| {
+            eframe::egui::CentralPanel::default().show(ctx, |ui| {
+                let before = ui.style().clone();
+                at = checkbox(ui, on, "Compression").rect;
+                assert_eq!(&before, ui.style());
+            });
+        });
+        at.center()
+    };
+    let center = draw(Vec::new(), &mut on);
+    for pressed in [true, false] {
+        draw(
+            vec![
+                eframe::egui::Event::PointerMoved(center),
+                eframe::egui::Event::PointerButton {
+                    pos: center,
+                    button: eframe::egui::PointerButton::Primary,
+                    pressed,
+                    modifiers: eframe::egui::Modifiers::NONE,
+                },
+            ],
+            &mut on,
+        );
+    }
+    assert!(on);
 }
 
 /// Every see-through color was picked against this math. egui's own helpers

@@ -143,10 +143,30 @@ impl NativeWorkstationApp {
                 EmbeddedTerminal::display_title,
             );
             let accent = pane_accents.get(pane_index).copied().flatten();
-            let chrome = if is_active {
-                active_tab_fill(ui.visuals(), accent)
-            } else {
-                inactive_tab_fill(ui.visuals(), accent)
+            let modern = skin(ui.ctx());
+            let (chrome, border) = match (&modern, is_active) {
+                (Some(skin), _) => (
+                    tab_fill(skin, accent, is_active, false),
+                    if is_active {
+                        // It frames the terminal, so that is what it has to
+                        // stand out from: a light scheme's accent can be as
+                        // dark as the terminal is.
+                        let accent = accent.map_or(skin.accent, |[r, g, b]| {
+                            eframe::egui::Color32::from_rgb(r, g, b)
+                        });
+                        mark_on(theme.background, accent)
+                    } else {
+                        skin.hairline
+                    },
+                ),
+                (None, true) => {
+                    let fill = active_tab_fill(ui.visuals(), accent);
+                    (fill, fill)
+                }
+                (None, false) => {
+                    let fill = inactive_tab_fill(ui.visuals(), accent);
+                    (fill, fill)
+                }
             };
             if pane_chrome {
                 // Clicking the bare part of a pane's tab focuses the pane, the
@@ -224,7 +244,7 @@ impl NativeWorkstationApp {
                     ui.painter().rect_stroke(
                         term_rect.shrink(0.5),
                         0.0,
-                        eframe::egui::Stroke::new(1.0_f32, chrome),
+                        eframe::egui::Stroke::new(1.0_f32, border),
                         eframe::egui::StrokeKind::Middle,
                     );
                 }
@@ -260,6 +280,15 @@ impl NativeWorkstationApp {
             };
             let pane_events: &[Event] = if is_active { &events } else { &[] };
             let pane_query = if is_active { query.as_str() } else { "" };
+            // The page has no margin in the modern look, so the text keeps
+            // one of its own, in the terminal's color.
+            let mut text_ui = modern.map(|_| {
+                ui.painter().rect_filled(term_rect, 0.0, theme.background);
+                let mut inner = term_rect;
+                inner.min += eframe::egui::vec2(4.0, 2.0);
+                ui.advance_cursor_after_rect(term_rect);
+                ui.new_child(eframe::egui::UiBuilder::new().max_rect(inner))
+            });
             let PaneFrame {
                 clicked,
                 hovered,
@@ -270,7 +299,7 @@ impl NativeWorkstationApp {
                 end_action,
                 search,
             } = Self::render_terminal_pane(
-                ui,
+                text_ui.as_mut().unwrap_or(ui),
                 terminal,
                 pane_events,
                 pane_query,
@@ -323,7 +352,7 @@ impl NativeWorkstationApp {
                 ui.painter().rect_stroke(
                     term_rect.shrink(0.5),
                     0.0,
-                    eframe::egui::Stroke::new(1.0_f32, chrome),
+                    eframe::egui::Stroke::new(1.0_f32, border),
                     eframe::egui::StrokeKind::Middle,
                 );
             }
@@ -805,6 +834,11 @@ impl NativeWorkstationApp {
     /// remote-only, and not for a stated reason — the collector was written
     /// around `ssh` and the local case was never wired, so a local shell got
     /// no bar at all even though its metrics are the cheaper ones to gather.
+    /// Whether the host stats bar is drawn: it is on, and a terminal shows.
+    pub(super) fn host_stats_shown(&self) -> bool {
+        self.prefs.host_stats.enabled && matches!(self.active_tab, TabView::Terminal(_))
+    }
+
     pub(super) fn show_host_stats_bar(&mut self, ctx: &eframe::egui::Context) {
         use eframe::egui::{self, RichText};
         use egui_phosphor::regular as ph;
@@ -897,7 +931,19 @@ impl NativeWorkstationApp {
 
         // Edit a copy so the render closure doesn't borrow `self`.
         let mut config = self.prefs.host_stats;
-        egui::TopBottomPanel::bottom("host-stats-bar").show(ctx, |ui| {
+        let bar = egui::TopBottomPanel::bottom("host-stats-bar").frame(bar_frame(
+            ctx,
+            egui::Margin {
+                left: 10,
+                right: 10,
+                top: 2,
+                bottom: 0,
+            },
+        ));
+        bar.show(ctx, |ui| {
+            if skin(ui.ctx()).is_some() {
+                ui.spacing_mut().interact_size.y = app_status_bar::STATUS_ROW;
+            }
             // One line, not wrapped: see controllers::host_stats_fit. Each
             // metric is laid out first, so its width is known before the
             // line is filled.
@@ -968,11 +1014,11 @@ impl NativeWorkstationApp {
                 .response;
             let response = response.on_hover_text("Right-click to choose which metrics to show");
             context_menu(&response, |ui| {
-                ui.checkbox(&mut config.enabled, "Show host status bar");
+                checkbox(ui, &mut config.enabled, "Show host status bar");
                 ui.separator();
                 for (metric, label, on) in config.entries() {
                     let mut on = on;
-                    if ui.checkbox(&mut on, label).changed() {
+                    if checkbox(ui, &mut on, label).changed() {
                         config.toggle(metric, on);
                     }
                 }

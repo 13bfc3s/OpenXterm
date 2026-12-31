@@ -91,8 +91,7 @@ impl NativeWorkstationApp {
             }
             ui.separator();
             let mut show_hidden = browser.show_hidden();
-            if ui
-                .checkbox(&mut show_hidden, "Hidden files")
+            if checkbox(ui, &mut show_hidden, "Hidden files")
                 .on_hover_text("Show entries whose name begins with a dot")
                 .changed()
             {

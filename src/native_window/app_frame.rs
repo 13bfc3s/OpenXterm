@@ -2,6 +2,9 @@
 
 use super::*;
 
+/// The sidebar's margin in the modern look.
+const SIDEBAR_MARGIN: eframe::egui::Margin = eframe::egui::Margin::symmetric(8, 8);
+
 impl eframe::App for NativeWorkstationApp {
     /// Take Ctrl+Tab and Ctrl+Shift+Tab out of the input before egui sees it.
     ///
@@ -112,23 +115,14 @@ impl eframe::App for NativeWorkstationApp {
             ui_theme_dark_mode(crate::ui_prefs::UiTheme::System, ctx.system_theme());
         let effective_dark = ui_theme_dark_mode(self.prefs.ui_theme, ctx.system_theme());
         let ui_scheme_key = (
+            self.prefs.look(),
             resolve_ui_scheme(&self.prefs),
             effective_dark,
             self.prefs.ui_accent,
         );
         if self.render.applied_ui_theme.as_ref() != Some(&ui_scheme_key) {
-            // egui keeps a style for dark and one for light, and would switch
-            // to the other by itself when the desktop does. Which one is shown
-            // is decided here instead.
-            ctx.set_theme(if ui_scheme_key.1 {
-                egui::Theme::Dark
-            } else {
-                egui::Theme::Light
-            });
-            ctx.set_visuals(with_accent_override(
-                visuals_for_scheme(&ui_scheme_key.0, ui_scheme_key.1),
-                ui_scheme_key.2,
-            ));
+            let (look, scheme, dark, accent) = &ui_scheme_key;
+            apply_look(ctx, *look, scheme, *dark, *accent);
             self.render.applied_ui_theme = Some(ui_scheme_key);
         }
         // Reinstall the terminal fonts when the global family, or the set
@@ -299,7 +293,12 @@ impl eframe::App for NativeWorkstationApp {
         // command definitions as the palette (build_menu_bar), so menus and
         // palette never diverge. Runnable items feed pending_palette_command
         // (dispatched next frame); OpenPalette reveals the palette overlay.
-        egui::TopBottomPanel::top("menu_bar").show(ctx, |ui| {
+        let modern = skin(ctx);
+        let menu_bar = egui::TopBottomPanel::top("menu_bar")
+            // One surface with the toolbar under it.
+            .show_separator_line(modern.is_none())
+            .frame(bar_frame(ctx, egui::Margin::symmetric(4, 1)));
+        menu_bar.show(ctx, |ui| {
             let has_terminal = matches!(self.active_tab, TabView::Terminal(_));
             let sessions = self.model.session_names();
             let snippets: Vec<String> = self
@@ -326,7 +325,7 @@ impl eframe::App for NativeWorkstationApp {
             }
         });
 
-        let gradients = self.prefs.gradients;
+        let gradients = self.prefs.shaded();
         self.show_toolbar(ctx, gradients, toolbar_height);
 
         let remote_session_context = self.remote_session_context().map(str::to_owned);
@@ -346,11 +345,19 @@ impl eframe::App for NativeWorkstationApp {
         // Edge to edge, no separator: the selected tab runs into the sidebar.
         egui::SidePanel::left("activity_rail")
             .resizable(false)
-            .exact_width(RAIL_WIDTH)
-            .show_separator_line(false)
-            .frame(egui::Frame::new().fill(rail_fill(&ctx.style().visuals)))
+            .exact_width(rail_width(ctx))
+            .show_separator_line(modern.is_some())
+            .frame(match &modern {
+                Some(skin) => egui::Frame::new()
+                    .fill(skin.side)
+                    .inner_margin(egui::Margin {
+                        top: 6,
+                        ..Default::default()
+                    }),
+                None => egui::Frame::new().fill(rail_fill(&ctx.style().visuals)),
+            })
             .show(ctx, |ui| {
-                ui.spacing_mut().item_spacing.y = 1.0;
+                ui.spacing_mut().item_spacing.y = if modern.is_some() { 4.0 } else { 1.0 };
                 for mode in available_sidebar_modes(remote_session_context.is_some()) {
                     let selected = self.prefs.sidebar_mode == mode && !self.prefs.sidebar_collapsed;
                     let hover = if selected {
@@ -390,12 +397,17 @@ impl eframe::App for NativeWorkstationApp {
                     window_width,
                 ))
                 .width_range(min_width..=max_width)
+                .frame(bar_frame(ctx, SIDEBAR_MARGIN))
                 .show(ctx, |ui| {
                     Self::paint_surface(ui, gradients);
                     // Persistent quick connect stays above the mode content,
                     // in every sidebar mode.
                     self.show_quick_connect(ui, focus_quick_connect);
-                    ui.separator();
+                    if modern.is_some() {
+                        ui.add_space(6.0);
+                    } else {
+                        ui.separator();
+                    }
                     // The files mode lays itself out with panels and must not
                     // be wrapped in a scroll area: a listing that fills the
                     // height it is given needs a bounded region, and a
@@ -451,6 +463,7 @@ impl eframe::App for NativeWorkstationApp {
             egui::SidePanel::left("quick_connect")
                 .resizable(false)
                 .exact_width(MIN_SIDEBAR_WIDTH)
+                .frame(bar_frame(ctx, SIDEBAR_MARGIN))
                 .show(ctx, |ui| {
                     Self::paint_surface(ui, gradients);
                     self.show_quick_connect(ui, focus_quick_connect);

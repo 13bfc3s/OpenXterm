@@ -21,6 +21,51 @@ pub(super) struct ToolbarActions {
     pub(super) send_snippet: Option<String>,
 }
 
+/// A toolbar button's face: its icon, and its name while there is room. An
+/// icon alone is larger in the modern look, where nothing frames it.
+fn toolbar_face(
+    ctx: &eframe::egui::Context,
+    icon: &str,
+    label: &str,
+    show_label: bool,
+) -> eframe::egui::RichText {
+    let face = eframe::egui::RichText::new(toolbar_button_text(icon, label, show_label));
+    if skin(ctx).is_some() && !show_label {
+        face.size(TOOLBAR_ICON)
+    } else {
+        face
+    }
+}
+
+/// The face of the buttons that add a pane to a split and take one away.
+fn pane_count_face(ctx: &eframe::egui::Context, sign: &str) -> eframe::egui::RichText {
+    use egui_phosphor::regular as ph;
+
+    match skin(ctx) {
+        Some(_) => {
+            let icon = if sign == "+" { ph::PLUS } else { ph::MINUS };
+            eframe::egui::RichText::new(icon).size(TOOLBAR_ICON)
+        }
+        None => eframe::egui::RichText::new(sign),
+    }
+}
+
+/// `text`, strong in the Legacy Look. A modern [`checkbox`] sets the strong
+/// color for its own check mark, so its label must not use it.
+fn strong_in_legacy(
+    ctx: &eframe::egui::Context,
+    text: eframe::egui::RichText,
+) -> eframe::egui::RichText {
+    if skin(ctx).is_some() {
+        text
+    } else {
+        text.strong()
+    }
+}
+
+/// The size of a toolbar icon that stands alone, in the modern look.
+const TOOLBAR_ICON: f32 = 16.0;
+
 impl NativeWorkstationApp {
     /// Draw the toolbar, then apply what was clicked.
     pub(super) fn show_toolbar(
@@ -74,8 +119,14 @@ impl NativeWorkstationApp {
         let mut send_snippet: Option<String> = None;
         egui::TopBottomPanel::top("toolbar")
             .min_height(toolbar_height)
+            .frame(bar_frame(ctx, egui::Margin::symmetric(6, 1)))
             .show(ctx, |ui| {
                 Self::paint_surface(ui, gradients);
+                quiet_controls(ui);
+                if skin(ctx).is_some() {
+                    ui.spacing_mut().item_spacing.x = 4.0;
+                    ui.spacing_mut().button_padding = egui::vec2(7.0, 2.0);
+                }
                 let labels = toolbar_labels(
                     ui.available_width(),
                     toolbar_extra_width(active_split_orientation.is_some(), active_broadcast),
@@ -84,7 +135,8 @@ impl NativeWorkstationApp {
                     // The name goes first when room is short: the window's
                     // title already says it, and at icons-only it was the
                     // widest thing on a row that wrapped.
-                    if labels.ribbon_labels() {
+                    // The modern look leaves the name to the title altogether.
+                    if labels.ribbon_labels() && skin(ctx).is_none() {
                         ui.heading(RichText::new(crate::APP_NAME).strong());
                         ui.separator();
                     }
@@ -106,7 +158,8 @@ impl NativeWorkstationApp {
                     ];
                     let mut clicked_ribbon = None;
                     for (icon, (label, hover, action)) in RIBBON_ICONS.iter().zip(RIBBON) {
-                        let button = egui::Button::new(toolbar_button_text(
+                        let button = egui::Button::new(toolbar_face(
+                            ctx,
                             icon,
                             label,
                             labels.ribbon_labels(),
@@ -140,7 +193,8 @@ impl NativeWorkstationApp {
                     // layout opens with or without a terminal to carry.
                     let split = menu_button(
                         ui,
-                        toolbar_button_text(
+                        toolbar_face(
+                            ctx,
                             ph::SQUARE_SPLIT_HORIZONTAL,
                             "Split",
                             labels.secondary_labels(),
@@ -177,31 +231,31 @@ impl NativeWorkstationApp {
                     // that tab.
                     if let Some(current) = active_split_orientation {
                         let grown = pane_count_after_add(current, active_pane_count);
-                        if ui
+                        let add = ui
                             .add_enabled(
                                 can_add_pane_in(current, active_pane_count),
-                                egui::Button::new("+"),
+                                egui::Button::new(pane_count_face(ctx, "+")),
                             )
                             .on_hover_text(format!(
                                 "{active_pane_count} panes — click for {grown}, up to \
                                  {MAX_SPLIT_PANES}"
-                            ))
-                            .clicked()
-                        {
+                            ));
+                        accessible_name(&add, "Add a pane");
+                        if add.clicked() {
                             add_pane = true;
                         }
                         let shrunk = pane_count_after_remove(current, active_pane_count);
-                        if ui
+                        let remove = ui
                             .add_enabled(
                                 can_remove_pane_in(current, active_pane_count),
-                                egui::Button::new("\u{2212}"),
+                                egui::Button::new(pane_count_face(ctx, "\u{2212}")),
                             )
                             .on_hover_text(format!(
                                 "{active_pane_count} panes — click for {shrunk}; whatever the \
                                  dropped panes show goes back to being a tab"
-                            ))
-                            .clicked()
-                        {
+                            ));
+                        accessible_name(&remove, "Remove a pane");
+                        if remove.clicked() {
                             remove_pane = true;
                         }
                         // Broadcast sits with Split because the two are used
@@ -216,22 +270,32 @@ impl NativeWorkstationApp {
                         // does not.
                         ui.add_space(4.0);
                         let mut broadcast_on = active_broadcast;
-                        if ui
-                            .checkbox(
-                                &mut broadcast_on,
-                                // Its name goes with the other labels when the
-                                // toolbar is down to icons; when broadcast is
-                                // on, the warning beside it still says so.
-                                egui::RichText::new(toolbar_button_text(
+                        let broadcast = checkbox(
+                            ui,
+                            &mut broadcast_on,
+                            // Its name goes with the other labels when the
+                            // toolbar is down to icons; when broadcast is
+                            // on, the warning beside it still says so.
+                            strong_in_legacy(
+                                ctx,
+                                toolbar_face(
+                                    ctx,
                                     ph::BROADCAST,
                                     "Enable Broadcast",
                                     labels.ribbon_labels(),
-                                ))
-                                .strong(),
+                                ),
+                            ),
+                        )
+                        .on_hover_text("Send typed input to every bound pane of this split");
+                        broadcast.widget_info(|| {
+                            egui::WidgetInfo::selected(
+                                egui::WidgetType::Checkbox,
+                                true,
+                                broadcast_on,
+                                "Enable Broadcast",
                             )
-                            .on_hover_text("Send typed input to every bound pane of this split")
-                            .changed()
-                        {
+                        });
+                        if broadcast.changed() {
                             toggle_broadcast = true;
                         }
                         if active_broadcast {
@@ -268,7 +332,7 @@ impl NativeWorkstationApp {
                                         .map_or_else(String::new, EmbeddedTerminal::display_title);
                                     let mut included = !excluded;
                                     let label = format!("Pane {} \u{b7} {title}", pane_index + 1);
-                                    if ui.checkbox(&mut included, label).changed() {
+                                    if checkbox(ui, &mut included, label).changed() {
                                         set_pane_excluded = Some((pane_index, !included));
                                     }
                                 }
@@ -304,7 +368,8 @@ impl NativeWorkstationApp {
                         // pane they act on. Ctrl+Shift+Z still zooms.
                         if active_split_orientation.is_none() {
                             let copy = ui
-                                .button(toolbar_button_text(
+                                .button(toolbar_face(
+                                    ctx,
                                     ph::COPY,
                                     "Copy screen",
                                     labels.secondary_labels(),
@@ -317,7 +382,8 @@ impl NativeWorkstationApp {
                         }
                         let options = menu_button(
                             ui,
-                            toolbar_button_text(
+                            toolbar_face(
+                                ctx,
                                 ph::SLIDERS_HORIZONTAL,
                                 "Options",
                                 labels.secondary_labels(),
@@ -343,21 +409,21 @@ impl NativeWorkstationApp {
                                     }
                                 }
                                 ui.separator();
-                                if ui
-                                    .checkbox(
-                                        &mut self.prefs.copy_on_select,
-                                        "Copy selection to clipboard",
-                                    )
-                                    .changed()
+                                if checkbox(
+                                    ui,
+                                    &mut self.prefs.copy_on_select,
+                                    "Copy selection to clipboard",
+                                )
+                                .changed()
                                 {
                                     prefs_dirty = true;
                                 }
-                                if ui
-                                    .checkbox(
-                                        &mut self.prefs.highlight_output,
-                                        "Highlight URLs, IPs, and errors",
-                                    )
-                                    .changed()
+                                if checkbox(
+                                    ui,
+                                    &mut self.prefs.highlight_output,
+                                    "Highlight URLs, IPs, and errors",
+                                )
+                                .changed()
                                 {
                                     prefs_dirty = true;
                                 }
@@ -400,7 +466,7 @@ impl NativeWorkstationApp {
                         accessible_name(&options, "Terminal options");
                         let snippets = menu_button(
                             ui,
-                            toolbar_button_text(ph::CODE, "Snippets", labels.secondary_labels()),
+                            toolbar_face(ctx, ph::CODE, "Snippets", labels.secondary_labels()),
                             |ui| {
                                 if self.prefs.snippets.is_empty() {
                                     ui.label("No snippets yet; add them in Settings.");
@@ -515,7 +581,7 @@ impl NativeWorkstationApp {
                     let fullscreen = ui
                         .selectable_label(
                             is_fullscreen,
-                            toolbar_button_text(fs_icon, fs_label, labels.secondary_labels()),
+                            toolbar_face(ctx, fs_icon, fs_label, labels.secondary_labels()),
                         )
                         .on_hover_text(format!("{fs_label} (F11)"));
                     accessible_name(&fullscreen, fs_label);

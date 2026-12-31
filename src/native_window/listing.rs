@@ -72,7 +72,12 @@ pub(super) fn file_listing_columns(ui: &eframe::egui::Ui, spacing: f32) -> Vec<L
 /// whichever one the next change happens to touch.
 pub(super) fn file_listing_header(ui: &mut eframe::egui::Ui, columns: &[ListingColumn]) {
     for column in columns {
-        ui.label(eframe::egui::RichText::new(column.title()).strong());
+        ui.label(match skin(ui.ctx()) {
+            Some(skin) => eframe::egui::RichText::new(column.title())
+                .small()
+                .color(skin.weak),
+            None => eframe::egui::RichText::new(column.title()).strong(),
+        });
     }
     ui.end_row();
 }
@@ -196,6 +201,12 @@ pub(super) fn entry_hover_card(
 /// default is `Wrap`.
 pub(super) fn extend_listing_text(ui: &mut eframe::egui::Ui) {
     ui.style_mut().wrap_mode = Some(eframe::egui::TextWrapMode::Extend);
+    if skin(ui.ctx()).is_some() {
+        // A listing is read by the screenful, so its rows stay as low as they
+        // are in the Legacy Look.
+        ui.spacing_mut().interact_size.y = 18.0;
+        ui.spacing_mut().button_padding = eframe::egui::vec2(4.0, 0.0);
+    }
 }
 
 /// Screen-reader name for the invisible widget the active terminal holds egui

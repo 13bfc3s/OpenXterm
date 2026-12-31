@@ -15,6 +15,39 @@ OpenXterm should support readable defaults plus custom terminal and UI themes.
 - ~~Per-session terminal profiles.~~ Done: `ui_prefs::TerminalProfileConfig`.
 - Syncable non-secret theme configuration.
 
+## The two looks
+
+A *scheme* is a set of colors. A *look* is how the window is drawn with them,
+and there are two: the modern look, the default, and the **Legacy look**
+(`UiPrefs::legacy_look`, Settings > Appearance), which is how OpenXterm was
+drawn up to 0.6. Every scheme works in both.
+
+- **Legacy is kept exactly.** Drawing code asks `native_window::skin(ctx)` for
+  the modern look's surfaces. `None` means Legacy, and the code that was there
+  before runs unchanged. When a part of the window is restyled, its Legacy
+  branch stays as it is. `apply_look` resets spacing and text sizes before it
+  sets either look, so switching at run time leaves nothing behind
+  (`switching_back_to_the_legacy_look_leaves_nothing_of_the_modern_one`).
+- **The modern look's colors are worked out, not listed.**
+  `controllers::look::surfaces` blends the scheme's panel color toward its own
+  text color, so a warm scheme gets warm greys. `readable` then moves text,
+  accent, error and warning to 4.5:1 where they fall short; the surfaces never
+  move. A scheme with strong outlines (High contrast) keeps them. A scheme the
+  user made is drawn with the colors they picked (`chosen_surfaces`).
+- **Color carries meaning.** Controls are neutral. The accent marks what is
+  selected, focused or on, and the one main button of a dialog. A session's own
+  color marks its icon and tints its tab, only as strongly as its title allows.
+- **Flat.** No gradients, blur or transparency: shades and hairlines tell
+  surfaces apart, which is also what keeps a frame cheap. `UiPrefs::gradients`
+  shades the Legacy look only (`UiPrefs::shaded`).
+- **Compact.** A list row is 26 points, a file row 18. The terminal starts at
+  the window's edge, and must not have fewer rows or columns than in Legacy.
+- **The font** is Geist, regular and medium, in front of egui's own in the
+  interface only. The terminal's fonts are the same in both looks.
+
+Sizes and radii are constants in `controllers::look`; the shared parts (rows,
+bars, the main button, checkboxes) are in `native_window/skin.rs`.
+
 ## How a scheme is picked
 
 Both pickers - application chrome and terminal colors - are **galleries of

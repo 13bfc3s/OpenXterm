@@ -39,7 +39,7 @@ impl NativeWorkstationApp {
             return;
         };
         let editing = self.model.editing().map(str::to_owned);
-        let gradients = self.prefs.gradients;
+        let gradients = self.prefs.shaded();
         let mut open = true;
         let mut next_step = step;
         let mut close = false;
@@ -182,7 +182,7 @@ impl NativeWorkstationApp {
                         input.consume_key(eframe::egui::Modifiers::COMMAND, eframe::egui::Key::Enter)
                     });
                     if ui
-                        .add_enabled(can_save, eframe::egui::Button::new("Save session"))
+                        .add_enabled(can_save, primary_button(ui.ctx(), "Save session"))
                         .on_hover_text("Save (Enter, or Ctrl+Enter from any field)")
                         .clicked()
                         || ((ctrl_enter || enter_in_field) && can_save)
@@ -280,14 +280,17 @@ impl NativeWorkstationApp {
     pub(super) fn show_transfer_fields(&mut self, ui: &mut eframe::egui::Ui) {
         use crate::sessions::TransferProtocol;
         let transfer = &mut self.model.form.transfer;
-        let combo = eframe::egui::ComboBox::from_id_salt("session-file-transfer")
-            .selected_text(transfer.protocol.label())
-            .width(280.0)
-            .show_ui(ui, |ui| {
-                for protocol in TransferProtocol::ALL {
-                    ui.selectable_value(&mut transfer.protocol, protocol, protocol.label());
-                }
-            });
+        let combo = with_caret(
+            ui.ctx(),
+            eframe::egui::ComboBox::from_id_salt("session-file-transfer")
+                .selected_text(transfer.protocol.label())
+                .width(280.0),
+        )
+        .show_ui(ui, |ui| {
+            for protocol in TransferProtocol::ALL {
+                ui.selectable_value(&mut transfer.protocol, protocol, protocol.label());
+            }
+        });
         let at = TransferProtocol::ALL
             .iter()
             .position(|protocol| *protocol == transfer.protocol);
@@ -321,7 +324,8 @@ impl NativeWorkstationApp {
             );
         });
         if transfer.protocol == TransferProtocol::Ftps {
-            ui.checkbox(
+            checkbox(
+                ui,
                 &mut transfer.implicit_tls,
                 "implicit TLS (port 990) instead of AUTH TLS",
             );
@@ -415,7 +419,8 @@ impl NativeWorkstationApp {
                 ui.vertical(|ui| self.show_transfer_fields(ui));
             }
             SessionField::AgentForwarding => {
-                ui.checkbox(
+                checkbox(
+                    ui,
                     &mut self.model.form.agent_forwarding,
                     "forward local SSH agent (-A)",
                 )
@@ -426,7 +431,8 @@ impl NativeWorkstationApp {
                 ));
             }
             SessionField::Compression => {
-                ui.checkbox(
+                checkbox(
+                    ui,
                     &mut self.model.form.compression,
                     "compress transport (-C), for slow links",
                 );
@@ -449,7 +455,8 @@ impl NativeWorkstationApp {
                         &self.model.form.port_forwards,
                         self.model.form.name.trim(),
                     );
-                    ui.checkbox(
+                    checkbox(
+                        ui,
                         &mut self.model.form.start_tunnel_at_launch,
                         "start these as a tunnel when OpenXterm launches",
                     );
@@ -473,7 +480,8 @@ impl NativeWorkstationApp {
                     .on_hover_text(hint);
             }
             SessionField::KeepShellAfterCommand => {
-                ui.checkbox(
+                checkbox(
+                    ui,
                     &mut self.model.form.keep_shell_after_command,
                     "keep a shell open when it ends",
                 );
@@ -503,7 +511,7 @@ impl NativeWorkstationApp {
         ui.horizontal(|ui| {
             let mut custom = self.model.form.color.is_some();
             let mut rgb = self.model.form.color.unwrap_or([80, 140, 200]);
-            if ui.checkbox(&mut custom, "custom").changed() {
+            if checkbox(ui, &mut custom, "custom").changed() {
                 self.model.form.color = custom.then_some(rgb);
             }
             if custom && ui.color_edit_button_srgb(&mut rgb).changed() {
@@ -515,7 +523,11 @@ impl NativeWorkstationApp {
         ui.text_edit_singleline(&mut self.model.form.tags);
         ui.end_row();
         ui.label("Favorite");
-        ui.checkbox(&mut self.model.form.favorite, "pin to top of its folder");
+        checkbox(
+            ui,
+            &mut self.model.form.favorite,
+            "pin to top of its folder",
+        );
         ui.end_row();
         if let Some(error) = self.notices.current_message() {
             ui.label(RichText::new("Error").strong());
@@ -531,25 +543,28 @@ impl NativeWorkstationApp {
         } else {
             self.model.form.terminal_profile.clone()
         };
-        let combo = eframe::egui::ComboBox::from_id_salt("session-terminal-profile")
-            .selected_text(selected_profile)
-            .show_ui(ui, |ui| {
-                if ui
-                    .selectable_label(
-                        self.model.form.terminal_profile.trim().is_empty(),
-                        "(global settings)",
-                    )
-                    .clicked()
-                {
-                    self.model.form.terminal_profile.clear();
+        let combo = with_caret(
+            ui.ctx(),
+            eframe::egui::ComboBox::from_id_salt("session-terminal-profile")
+                .selected_text(selected_profile),
+        )
+        .show_ui(ui, |ui| {
+            if ui
+                .selectable_label(
+                    self.model.form.terminal_profile.trim().is_empty(),
+                    "(global settings)",
+                )
+                .clicked()
+            {
+                self.model.form.terminal_profile.clear();
+            }
+            for profile in &self.prefs.terminal_profiles {
+                let selected = self.model.form.terminal_profile == profile.name;
+                if ui.selectable_label(selected, &profile.name).clicked() {
+                    self.model.form.terminal_profile = profile.name.clone();
                 }
-                for profile in &self.prefs.terminal_profiles {
-                    let selected = self.model.form.terminal_profile == profile.name;
-                    if ui.selectable_label(selected, &profile.name).clicked() {
-                        self.model.form.terminal_profile = profile.name.clone();
-                    }
-                }
-            });
+            }
+        });
         if let Some(i) = combo_arrow_keys(
             &combo.response,
             if self.model.form.terminal_profile.trim().is_empty() {

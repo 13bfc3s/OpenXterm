@@ -34,7 +34,7 @@ impl NativeWorkstationApp {
                 ui.label(crate::controllers::scale_trial::prompt(&trial, now));
                 ui.add_space(6.0);
                 ui.horizontal(|ui| {
-                    if ui.button("Yes, keep it").clicked() {
+                    if ui.add(primary_button(ui.ctx(), "Yes, keep it")).clicked() {
                         answer = Some(true);
                     }
                     if ui.button("No").clicked() {
@@ -89,7 +89,7 @@ impl NativeWorkstationApp {
             .show_separator_line(false)
             .frame(
                 egui::Frame::new()
-                    .fill(nav_fill(ui.visuals()))
+                    .fill(nav_fill(ui.ctx(), ui.visuals()))
                     .inner_margin(nav_margin),
             )
             .show_inside(ui, |ui| {
@@ -156,7 +156,10 @@ impl NativeWorkstationApp {
     /// The open page: its name, what it covers, and its groups.
     fn settings_page(&mut self, ui: &mut Ui) {
         let page = self.settings_view.page;
-        ui.label(RichText::new(page.label()).size(20.0).strong());
+        ui.label(match skin(ui.ctx()) {
+            Some(_) => RichText::new(page.label()).font(medium(19.0)),
+            None => RichText::new(page.label()).size(20.0).strong(),
+        });
         ui.label(RichText::new(page.summary()).weak());
         ui.add_space(16.0);
         let dirty = match page {
@@ -239,7 +242,10 @@ impl NativeWorkstationApp {
     fn settings_results(&mut self, ui: &mut Ui) {
         let query = self.settings_view.query.trim().to_string();
         let hits = catalog::search(&query);
-        ui.label(RichText::new("Search results").size(20.0).strong());
+        ui.label(match skin(ui.ctx()) {
+            Some(_) => RichText::new("Search results").font(medium(19.0)),
+            None => RichText::new("Search results").size(20.0).strong(),
+        });
         if hits.is_empty() {
             ui.label(
                 RichText::new(format!(
@@ -431,10 +437,16 @@ impl NativeWorkstationApp {
             setting_row(ui, ctx, "Accent color", |ui| {
                 dirty |= self.settings_accent_control(ui)
             });
-            dirty |= toggle_row(
+            dirty |= toggle_row(ui, ctx, "Legacy look", &mut self.prefs.legacy_look);
+            let shading = RowOptions {
+                disabled: !self.prefs.legacy_look,
+                ..Default::default()
+            };
+            dirty |= toggle_row_with(
                 ui,
                 ctx,
                 "Gradients and highlights",
+                shading,
                 &mut self.prefs.gradients,
             );
         });
@@ -470,7 +482,9 @@ impl NativeWorkstationApp {
             .unwrap_or_else(|| self.prefs.ui_theme.stored_name().to_string());
         let cards = ui_theme_cards(&self.prefs, system_dark);
         let palette = match resolve_ui_scheme(&self.prefs) {
-            ResolvedUiScheme::Builtin(theme) => chrome_palette_for(theme, system_dark),
+            ResolvedUiScheme::Builtin(theme) => {
+                chrome_palette_in(self.prefs.look(), theme, system_dark)
+            }
             ResolvedUiScheme::Custom(cfg) => theme_palette::ChromePalette::from_config(&cfg),
         };
         setting_row(ui, ctx, "Window color scheme", |ui| {
@@ -518,7 +532,7 @@ impl NativeWorkstationApp {
     fn settings_accent_control(&mut self, ui: &mut Ui) -> bool {
         let scheme_accent = match resolve_ui_scheme(&self.prefs) {
             ResolvedUiScheme::Builtin(theme) => {
-                chrome_palette_for(theme, self.render.system_dark).accent
+                chrome_palette_in(self.prefs.look(), theme, self.render.system_dark).accent
             }
             ResolvedUiScheme::Custom(cfg) => cfg.accent,
         };
