@@ -3,7 +3,7 @@ type: object
 cluster: sessions
 universe: live
 status: verified
-verified: 2026-12-17 @ 8608798
+verified: 2026-12-17 @ 96f3641
 entity: src/credentials.rs
 description: "Secrets in the desktop keyring behind a `CredentialStore` trait; `askpass` is the prompt window ssh calls"
 ---
@@ -18,8 +18,8 @@ A trait with an in-memory store keeps tests away from the user's real keyring.
 
 ## Shape
 
-- `CredentialStore`: `src/credentials.rs:32`
-- `KeyringCredentialStore`: `src/credentials.rs:173`
+- `CredentialStore`: `src/credentials.rs:37`
+- `KeyringCredentialStore`: `src/credentials.rs:224`
 - askpass prompt: `src/askpass.rs:45`
 
 ## Connected to

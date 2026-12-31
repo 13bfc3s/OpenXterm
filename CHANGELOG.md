@@ -8,6 +8,15 @@ for the GitHub release, and refuses to publish if the section is missing.
 
 ## Unreleased
 
+### Safer D-Bus and file libraries
+
+- The libraries that talk to your keyring and to the desktop's file picker are
+  updated for published security problems: another program on your desktop could
+  cut OpenXterm off from D-Bus or make it use up memory. An older copy, used
+  only for screen reader support, stays until the window toolkit is updated.
+- Saved passwords are kept as they were, and older versions can still read
+  them.
+
 ## 0.5.0
 
 ### A simpler Settings window

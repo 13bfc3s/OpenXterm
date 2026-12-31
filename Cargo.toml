@@ -13,25 +13,18 @@ repository = "https://github.com/13bfc3s/OpenXterm"
 eframe = { version = "0.28", default-features = true }
 portable-pty = "0.8"
 serde = { version = "1", features = ["derive"] }
-# A backend must be named. `keyring` declares no default features, and with
-# none of its store features enabled it resolves `keyring::default` to its own
-# in-memory `mock` module on Linux — no build error, no warning, and no secret
-# surviving exit. `tests/credentials.rs` guards this.
+# The freedesktop Secret Service (GNOME Keyring, KWallet) over D-Bus, in pure
+# Rust: zbus rather than libdbus, so the binary still links only libc, libgcc_s
+# and libm and the Debian package's derived `Depends` is unchanged. The feature
+# keeps the session encryption pure Rust too (the alternative links OpenSSL)
+# and gives zbus an executor without dragging in tokio.
 #
-# `async-secret-service` is the pure-Rust path (zbus): it talks to the
-# freedesktop Secret Service over D-Bus without linking libdbus, so the binary
-# still links only libc, libgcc_s and libm and the Debian package's derived
-# `Depends` is unchanged. `sync-secret-service` would pull in the libdbus C
-# library and break that. `crypto-rust` keeps the session encryption pure Rust
-# too; `async-io` gives zbus an executor without dragging in tokio.
-#
-# `crypto-rust` is not optional: `secret-service` refuses to compile without a
-# crypto feature, and the alternative links OpenSSL. It does put `dbus`,
-# `libdbus-sys` and `dbus-secret-service` into Cargo.lock, because keyring's
-# `crypto-rust` names `dbus-secret-service?/crypto-rust`. Those are lock
-# entries only — nothing builds them, and `ldd` on the release binary shows no
-# libdbus.
-keyring = { version = "3", features = ["async-secret-service", "crypto-rust", "async-io"] }
+# These are what the `keyring` crate is made of since version 4. That crate
+# connects once, on first use, and keeps the result until the process ends: a
+# keyring that was not ready yet, or that restarted, would stay out of reach
+# until OpenXterm was restarted. `credentials` connects for each operation.
+keyring-core = "1"
+zbus-secret-service-keyring-store = { version = "1", features = ["rt-async-io-crypto-rust"] }
 serde_json = "1"
 rustix = { version = "1", features = ["fs", "process"] }
 unicode-width = "0.1"
@@ -49,11 +42,11 @@ winit = { version = "0.29", default-features = false, features = ["x11"] }
 # folder from a drop onto the listing; see `x11_pointer`.
 x11rb = { version = "0.13", default-features = false }
 raw-window-handle = "0.6"
-# Already in the tree through keyring, at this version and with its blocking
-# API. Remote files dragged out of the window are saved where the desktop's
+# Already in the tree through the Secret Service store, at this version and
+# with its blocking API. Remote files dragged out of the window are saved where the desktop's
 # own folder picker says, which is asked over D-Bus through the XDG desktop
 # portal; see `folder_portal`.
-zbus = "4.4"
+zbus = "5"
 # Also already in the tree through winit. When the drag comes from a Wayland
 # app through XWayland the X pointer stands still, so the position is read from
 # the drag's own XdndPosition messages, which only winit's Xlib connection
