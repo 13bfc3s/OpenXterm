@@ -180,6 +180,18 @@ pub(super) fn medium(size: f32) -> FontId {
     )
 }
 
+/// The bars across the window, by their ids. egui remembers how high each was
+/// and never lets one shrink by itself, so [`apply_look`] forgets them: the two
+/// looks' bars differ by a point or two.
+const BARS: [&str; 6] = [
+    "menu_bar",
+    "toolbar",
+    "host-stats-bar",
+    "status_bar",
+    "local-files-sidebar-actions",
+    "remote-files-sidebar-actions",
+];
+
 /// Dress `ctx` in `look`, for `scheme` as the desktop's mode resolves it.
 ///
 /// Going back to the Legacy Look puts back every size egui started with, so
@@ -202,6 +214,11 @@ pub(super) fn apply_look(
         egui::Theme::Light
     });
     let id = egui::Id::new(SKIN);
+    ctx.data_mut(|data| {
+        for bar in BARS {
+            data.remove::<egui::containers::panel::PanelState>(egui::Id::new(bar));
+        }
+    });
     ctx.all_styles_mut(|style| {
         style.spacing = egui::style::Spacing::default();
         style.text_styles = egui::style::default_text_styles();
@@ -389,6 +406,31 @@ pub(super) fn focus_ring(ui: &egui::Ui, response: &egui::Response, skin: &Skin) 
             egui::StrokeKind::Inside,
         );
     }
+}
+
+/// `combo` with the caret every other button here opens with. egui's own is a
+/// solid triangle, which the Legacy Look keeps.
+pub(super) fn with_caret(ctx: &Context, combo: egui::ComboBox) -> egui::ComboBox {
+    if skin(ctx).is_none() {
+        return combo;
+    }
+    combo.icon(paint_caret)
+}
+
+/// The caret of a drop-down, in its button's text color.
+pub(super) fn paint_caret(
+    ui: &egui::Ui,
+    rect: egui::Rect,
+    visuals: &egui::style::WidgetVisuals,
+    _open: bool,
+) {
+    ui.painter().text(
+        rect.center(),
+        egui::Align2::CENTER_CENTER,
+        egui_phosphor::regular::CARET_DOWN,
+        egui::TextStyle::Button.resolve(ui.style()),
+        visuals.text_color(),
+    );
 }
 
 /// A checkbox. egui rounds its box like a button, which on something this

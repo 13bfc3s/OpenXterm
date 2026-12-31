@@ -395,19 +395,22 @@ pub(super) fn session_choice(
     choices: &[(&str, &str)],
 ) {
     let shown = session_choice_label(value, choices).to_string();
-    let combo = eframe::egui::ComboBox::from_id_salt(id)
-        .selected_text(shown)
-        .width(280.0)
-        .show_ui(ui, |ui| {
-            for (stored, label) in choices {
-                if ui
-                    .selectable_label(value.trim().eq_ignore_ascii_case(stored), *label)
-                    .clicked()
-                {
-                    *value = (*stored).to_string();
-                }
+    let combo = with_caret(
+        ui.ctx(),
+        eframe::egui::ComboBox::from_id_salt(id)
+            .selected_text(shown)
+            .width(280.0),
+    )
+    .show_ui(ui, |ui| {
+        for (stored, label) in choices {
+            if ui
+                .selectable_label(value.trim().eq_ignore_ascii_case(stored), *label)
+                .clicked()
+            {
+                *value = (*stored).to_string();
             }
-        });
+        }
+    });
     let at = choices
         .iter()
         .position(|(stored, _)| stored.eq_ignore_ascii_case(value.trim()));

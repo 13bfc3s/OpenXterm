@@ -1151,6 +1151,46 @@ fn switching_back_to_the_legacy_look_leaves_nothing_of_the_modern_one() {
     }
 }
 
+/// egui remembers how high a bar was, and the status bar kept the modern look's
+/// height after a switch to the Legacy Look.
+#[test]
+fn the_bars_have_the_height_of_the_look_they_are_drawn_in() {
+    use crate::controllers::look::Look;
+
+    // The room left between the bars, once their heights have settled.
+    fn room(app: &mut NativeWorkstationApp, ctx: &eframe::egui::Context) -> eframe::egui::Rect {
+        let mut left = eframe::egui::Rect::NOTHING;
+        for _ in 0..3 {
+            let input = eframe::egui::RawInput {
+                screen_rect: Some(eframe::egui::Rect::from_min_size(
+                    eframe::egui::Pos2::ZERO,
+                    eframe::egui::vec2(1100.0, 720.0),
+                )),
+                ..Default::default()
+            };
+            let _ = ctx.run(input, |ctx| {
+                app.draw_toolbar(ctx, false, 24.0);
+                app.show_status_bar(ctx, false);
+                left = ctx.available_rect();
+            });
+        }
+        left
+    }
+
+    for (start, then) in [(true, false), (false, true)] {
+        let (mut fresh, fresh_ctx) = app_in_look(then);
+        let expected = room(&mut fresh, &fresh_ctx);
+
+        let (mut app, ctx) = app_in_look(start);
+        assert_ne!(room(&mut app, &ctx), expected);
+        app.prefs.legacy_look = then;
+        app.apply_terminal_font(&ctx);
+        let look = if then { Look::Legacy } else { Look::Modern };
+        apply_look(&ctx, look, &resolve_ui_scheme(&app.prefs), true, None);
+        assert_eq!(room(&mut app, &ctx), expected, "after a switch to {look:?}");
+    }
+}
+
 /// The modern look paints rows and shows icons where the Legacy Look had
 /// words. A screen reader gets nothing from either unless it is told a name.
 #[test]

@@ -511,26 +511,25 @@ impl NativeWorkstationApp {
                 .selected_profile
                 .clone()
                 .unwrap_or_else(|| "(default)".to_string());
-            let combo = eframe::egui::ComboBox::from_id_salt("local-profile")
-                .selected_text(selected_label)
-                .show_ui(ui, |ui| {
-                    if ui
-                        .selectable_label(
-                            self.settings_view.selected_profile.is_none(),
-                            "(default)",
-                        )
-                        .clicked()
-                    {
-                        self.settings_view.selected_profile = None;
+            let combo = with_caret(
+                ui.ctx(),
+                eframe::egui::ComboBox::from_id_salt("local-profile").selected_text(selected_label),
+            )
+            .show_ui(ui, |ui| {
+                if ui
+                    .selectable_label(self.settings_view.selected_profile.is_none(), "(default)")
+                    .clicked()
+                {
+                    self.settings_view.selected_profile = None;
+                }
+                for profile in &self.prefs.terminal_profiles {
+                    let selected =
+                        self.settings_view.selected_profile.as_deref() == Some(&profile.name);
+                    if ui.selectable_label(selected, &profile.name).clicked() {
+                        self.settings_view.selected_profile = Some(profile.name.clone());
                     }
-                    for profile in &self.prefs.terminal_profiles {
-                        let selected =
-                            self.settings_view.selected_profile.as_deref() == Some(&profile.name);
-                        if ui.selectable_label(selected, &profile.name).clicked() {
-                            self.settings_view.selected_profile = Some(profile.name.clone());
-                        }
-                    }
-                });
+                }
+            });
             if let Some(i) = combo_arrow_keys(
                 &combo.response,
                 match &self.settings_view.selected_profile {

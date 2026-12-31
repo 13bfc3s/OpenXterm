@@ -450,25 +450,28 @@ impl NativeWorkstationApp {
                 } else {
                     self.model.form.terminal_profile.clone()
                 };
-                let combo = eframe::egui::ComboBox::from_id_salt("session-terminal-profile")
-                    .selected_text(selected_profile)
-                    .show_ui(ui, |ui| {
-                        if ui
-                            .selectable_label(
-                                self.model.form.terminal_profile.trim().is_empty(),
-                                "(global settings)",
-                            )
-                            .clicked()
-                        {
-                            self.model.form.terminal_profile.clear();
+                let combo = with_caret(
+                    ui.ctx(),
+                    eframe::egui::ComboBox::from_id_salt("session-terminal-profile")
+                        .selected_text(selected_profile),
+                )
+                .show_ui(ui, |ui| {
+                    if ui
+                        .selectable_label(
+                            self.model.form.terminal_profile.trim().is_empty(),
+                            "(global settings)",
+                        )
+                        .clicked()
+                    {
+                        self.model.form.terminal_profile.clear();
+                    }
+                    for profile in &self.prefs.terminal_profiles {
+                        let selected = self.model.form.terminal_profile == profile.name;
+                        if ui.selectable_label(selected, &profile.name).clicked() {
+                            self.model.form.terminal_profile = profile.name.clone();
                         }
-                        for profile in &self.prefs.terminal_profiles {
-                            let selected = self.model.form.terminal_profile == profile.name;
-                            if ui.selectable_label(selected, &profile.name).clicked() {
-                                self.model.form.terminal_profile = profile.name.clone();
-                            }
-                        }
-                    });
+                    }
+                });
                 if let Some(i) = combo_arrow_keys(
                     &combo.response,
                     if self.model.form.terminal_profile.trim().is_empty() {

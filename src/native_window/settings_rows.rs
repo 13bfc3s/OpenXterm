@@ -687,15 +687,7 @@ pub(super) fn pick_ui(
         // The caret every other button here opens with. egui's own is a solid
         // triangle that also points up where the list opens upward, which
         // from one row to the next reads as a different control.
-        .icon(|ui, rect, visuals, _| {
-            ui.painter().text(
-                rect.center(),
-                egui::Align2::CENTER_CENTER,
-                egui_phosphor::regular::CARET_DOWN,
-                egui::TextStyle::Button.resolve(ui.style()),
-                visuals.text_color(),
-            );
-        })
+        .icon(paint_caret)
         .show_ui(ui, |ui| {
             for (index, name) in names.iter().enumerate() {
                 if ui
