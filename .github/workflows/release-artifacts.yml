@@ -114,7 +114,7 @@ jobs:
       # quota is full the upload fails and a passing job reads as broken.
       - name: Upload tarball and checksum
         if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: openxterm-linux-x86_64
           path: |
@@ -128,7 +128,7 @@ jobs:
           retention-days: 7
       - name: Upload deb and checksum
         if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: openxterm-linux-deb
           path: |
@@ -138,7 +138,7 @@ jobs:
           retention-days: 7
       - name: Upload rpm, AppImage and checksums
         if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: openxterm-linux-rpm-appimage
           path: |
