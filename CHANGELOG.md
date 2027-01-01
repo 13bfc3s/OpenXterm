@@ -8,6 +8,11 @@ for the GitHub release, and refuses to publish if the section is missing.
 
 ## Unreleased
 
+### Changed
+
+- **Check for updates** no longer prints the command it runs to look for an
+  update, only what it found. Installing an update still shows its commands.
+
 ## 0.7.1
 
 ### Fixed

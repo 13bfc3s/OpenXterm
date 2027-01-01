@@ -74,7 +74,10 @@ impl UpdateState {
         std::thread::spawn(move || {
             use std::io::{BufRead, BufReader};
             use std::os::unix::process::CommandExt;
-            let _ = tx.send(UpdateEvent::Line(format!("$ {}", argv.join(" "))));
+            // A check says what it found; its command is of no use to the reader.
+            if !check {
+                let _ = tx.send(UpdateEvent::Line(format!("$ {}", argv.join(" "))));
+            }
             let spawned = std::process::Command::new(&argv[0])
                 .args(&argv[1..])
                 .stdin(std::process::Stdio::null())
@@ -239,7 +242,6 @@ impl UpdateState {
                     })
             };
 
-            send(UpdateEvent::Line("$ git fetch".to_string()));
             if let Err(error) = run(&["git", "fetch", "--quiet"]) {
                 send(UpdateEvent::Stage(UpdateStage::Failed(error)));
                 return;
@@ -281,10 +283,6 @@ impl UpdateState {
         let (tx, rx) = std::sync::mpsc::channel();
         self.events = Some(rx);
         std::thread::spawn(move || {
-            let _ = tx.send(UpdateEvent::Line(format!(
-                "$ {}",
-                crate::updater::ls_remote_argv(&install).join(" ")
-            )));
             let stage = match crate::self_update::latest_commit(&install) {
                 Ok(latest) if latest == install.rev => UpdateStage::UpToDate,
                 Ok(latest) => UpdateStage::NewerCommit(install.rev.clone(), latest),
@@ -435,5 +433,89 @@ impl UpdateState {
                 )))),
             }
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::updater::InstallKind;
+
+    fn finished(installation: crate::self_update::Installation, check: bool) -> UpdateState {
+        let mut state = UpdateState::new(installation);
+        if check {
+            state.start_check();
+        } else {
+            state.start_update();
+        }
+        for _ in 0..500 {
+            state.pump();
+            if !state.stage.is_busy() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        state
+    }
+
+    fn commands(state: &UpdateState) -> Vec<&String> {
+        state.log.iter().filter(|l| l.starts_with("$ ")).collect()
+    }
+
+    #[test]
+    fn a_check_shows_what_it_found_and_not_the_command_it_ran() {
+        let root = std::env::temp_dir().join(format!("ox-update-{}", std::process::id()));
+        let share = root.join("share/openxterm");
+        std::fs::create_dir_all(&share).unwrap();
+        std::fs::write(
+            share.join("install.sh"),
+            "case \"$*\" in *--check*) echo 'OpenXterm 9.9.9 is up to date';; *) exit 1;; esac\n",
+        )
+        .unwrap();
+        let release = || crate::self_update::Installation {
+            kind: InstallKind::ReleaseInstall,
+            checkout: None,
+            cargo: None,
+            release: Some(crate::controllers::release_install::ReleaseInstall {
+                prefix: root.clone(),
+                version: "9.9.9".to_string(),
+                verified: String::new(),
+            }),
+        };
+        let checked = finished(release(), true);
+        assert_eq!(checked.stage, UpdateStage::UpToDate);
+        assert_eq!(checked.log, ["OpenXterm 9.9.9 is up to date"]);
+        // An update that fails is easier to look into with its command.
+        assert_eq!(commands(&finished(release(), false)).len(), 1);
+
+        // Neither folder is a repository, so both checks end without one.
+        let cargo = finished(
+            crate::self_update::Installation {
+                kind: InstallKind::CargoInstall,
+                checkout: None,
+                cargo: Some(crate::updater::CargoInstall {
+                    root: root.clone(),
+                    git_url: root.join("none").display().to_string(),
+                    branch: None,
+                    rev: "0".repeat(40),
+                }),
+                release: None,
+            },
+            true,
+        );
+        let checkout = finished(
+            crate::self_update::Installation {
+                kind: InstallKind::SourceCheckout,
+                checkout: Some(root.clone()),
+                cargo: None,
+                release: None,
+            },
+            true,
+        );
+        std::fs::remove_dir_all(&root).unwrap();
+        for state in [cargo, checkout] {
+            assert!(matches!(state.stage, UpdateStage::Failed(_)));
+            assert!(commands(&state).is_empty(), "{:?}", state.log);
+        }
     }
 }
