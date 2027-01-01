@@ -3,7 +3,7 @@ type: object
 cluster: terminal
 universe: live
 status: verified
-verified: 2026-12-17 @ db09260
+verified: 2026-12-17 @ c0ef2e0
 entity: src/terminal_history.rs
 description: "Optional on-disk terminal history, one file per remote host, with retention rules"
 ---
