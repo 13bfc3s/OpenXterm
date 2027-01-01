@@ -17,6 +17,9 @@ for the GitHub release, and refuses to publish if the section is missing.
   started there, a test build for example, used your real settings even when it
   was given a folder of its own. Shells that are already running keep the
   variable until you close them, or run `unset OPENXTERM_CONFIG_DIR` in them.
+- The D-Bus library is updated for a security problem published on 2026-12-31
+  (RUSTSEC-2026-0752): another program could make some D-Bus services stop
+  answering. OpenXterm has one such service, for screen readers.
 
 ## 0.7.0
 
