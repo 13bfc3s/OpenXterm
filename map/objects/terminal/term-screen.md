@@ -3,7 +3,7 @@ type: object
 cluster: terminal
 universe: live
 status: verified
-verified: 2026-12-17 @ 774a6f4
+verified: 2026-12-17 @ f683224
 entity: src/term_screen.rs
 description: "The terminal screen model: a grid of styled cells plus scrollback, driven by the `vte` parser"
 ---
