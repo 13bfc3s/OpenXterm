@@ -60,6 +60,18 @@ pub enum UiTheme {
     Dark,
     /// egui's stock light palette.
     Light,
+    /// Plain greys, with off-white or near-black as the accent.
+    GraphiteDark,
+    GraphiteLight,
+    /// Blue-black and cool white, with teal.
+    InkDark,
+    InkLight,
+    /// Warm charcoal and paper, with orange.
+    EmberDark,
+    EmberLight,
+    /// Green-grey, with sage.
+    MossDark,
+    MossLight,
     /// OpenXterm's branded dark palette (matches the default terminal).
     OpenXtermDark,
     Nord,
@@ -101,7 +113,7 @@ pub enum UiTheme {
     Yousai,
 }
 
-/// How the picker groups the themes. Thirty-odd entries in one flat list is not
+/// How the picker groups the themes. Forty-odd entries in one flat list is not
 /// a menu, it is a haystack.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum UiThemeGroup {
@@ -154,10 +166,18 @@ impl<'de> Deserialize<'de> for UiTheme {
 impl UiTheme {
     /// Every theme, grouped the way the picker shows them: stock, house, ports,
     /// then the collection in the order it is published.
-    pub const ALL: [Self; 33] = [
+    pub const ALL: [Self; 41] = [
         Self::System,
         Self::Dark,
         Self::Light,
+        Self::GraphiteDark,
+        Self::GraphiteLight,
+        Self::InkDark,
+        Self::InkLight,
+        Self::EmberDark,
+        Self::EmberLight,
+        Self::MossDark,
+        Self::MossLight,
         Self::OpenXtermDark,
         Self::HighContrast,
         Self::Espresso,
@@ -197,7 +217,17 @@ impl UiTheme {
     pub const fn group(self) -> UiThemeGroup {
         match self {
             Self::System | Self::Dark | Self::Light => UiThemeGroup::Stock,
-            Self::OpenXtermDark | Self::HighContrast | Self::Espresso => UiThemeGroup::House,
+            Self::GraphiteDark
+            | Self::GraphiteLight
+            | Self::InkDark
+            | Self::InkLight
+            | Self::EmberDark
+            | Self::EmberLight
+            | Self::MossDark
+            | Self::MossLight
+            | Self::OpenXtermDark
+            | Self::HighContrast
+            | Self::Espresso => UiThemeGroup::House,
             Self::Nord
             | Self::SolarizedDark
             | Self::SolarizedLight
@@ -240,6 +270,14 @@ impl UiTheme {
             Self::System => "System default",
             Self::Dark => "Dark",
             Self::Light => "Light",
+            Self::GraphiteDark => "Graphite Dark",
+            Self::GraphiteLight => "Graphite Light",
+            Self::InkDark => "Ink Dark",
+            Self::InkLight => "Ink Light",
+            Self::EmberDark => "Ember Dark",
+            Self::EmberLight => "Ember Light",
+            Self::MossDark => "Moss Dark",
+            Self::MossLight => "Moss Light",
             Self::OpenXtermDark => "OpenXterm Dark",
             Self::Nord => "Nord",
             Self::SolarizedDark => "Solarized Dark",
@@ -285,6 +323,14 @@ impl UiTheme {
             Self::System => "System",
             Self::Dark => "Dark",
             Self::Light => "Light",
+            Self::GraphiteDark => "GraphiteDark",
+            Self::GraphiteLight => "GraphiteLight",
+            Self::InkDark => "InkDark",
+            Self::InkLight => "InkLight",
+            Self::EmberDark => "EmberDark",
+            Self::EmberLight => "EmberLight",
+            Self::MossDark => "MossDark",
+            Self::MossLight => "MossLight",
             Self::OpenXtermDark => "OpenXtermDark",
             Self::Nord => "Nord",
             Self::SolarizedDark => "SolarizedDark",
@@ -351,12 +397,22 @@ impl UiTheme {
                 .unwrap_or(true);
         }
         match self {
-            Self::Light | Self::SolarizedLight | Self::GruvboxLight => false,
+            Self::Light
+            | Self::GraphiteLight
+            | Self::InkLight
+            | Self::EmberLight
+            | Self::MossLight
+            | Self::SolarizedLight
+            | Self::GruvboxLight => false,
             // `System` is resolved elsewhere against the desktop, so its answer
             // here is a neutral default and is never used for palette
             // selection.
             Self::System
             | Self::Dark
+            | Self::GraphiteDark
+            | Self::InkDark
+            | Self::EmberDark
+            | Self::MossDark
             | Self::OpenXtermDark
             | Self::Nord
             | Self::SolarizedDark

@@ -145,6 +145,44 @@ pub fn derive_chrome(background: Rgb, foreground: Rgb, ansi: &[Rgb; 16]) -> Chro
     }
 }
 
+/// How far a pressed button is pulled toward the accent in OpenXterm's own
+/// schemes. Less than [`SURFACE_ACTIVE`]: Graphite's accent is as light as its
+/// text, and text on a fill halfway there would be hard to read.
+const OWN_ACTIVE: f32 = 0.18;
+
+/// One of OpenXterm's own schemes: a page, the text on it, and one accent. The
+/// surfaces are the same ramp an imported scheme gets.
+const fn own_scheme(theme: crate::ui_prefs::UiTheme) -> Option<(Rgb, Rgb, Rgb)> {
+    use crate::ui_prefs::UiTheme;
+
+    Some(match theme {
+        UiTheme::GraphiteDark => ([20, 20, 21], [237, 237, 237], [196, 196, 201]),
+        UiTheme::GraphiteLight => ([250, 250, 250], [23, 23, 23], [64, 64, 69]),
+        UiTheme::InkDark => ([11, 13, 20], [238, 240, 245], [74, 209, 209]),
+        UiTheme::InkLight => ([245, 247, 250], [17, 24, 39], [6, 113, 122]),
+        UiTheme::EmberDark => ([26, 22, 19], [239, 233, 222], [241, 142, 76]),
+        UiTheme::EmberLight => ([247, 244, 238], [31, 27, 22], [174, 72, 25]),
+        UiTheme::MossDark => ([16, 22, 18], [230, 235, 226], [148, 204, 141]),
+        UiTheme::MossLight => ([245, 247, 241], [26, 31, 23], [52, 108, 53]),
+        _ => return None,
+    })
+}
+
+fn own_palette((page, text, accent): (Rgb, Rgb, Rgb)) -> ChromePalette {
+    // Only the accent is read from the sixteen colors, and there is just one.
+    let ramp = derive_chrome(page, text, &[accent; 16]);
+    ChromePalette {
+        // A light scheme's fields are lighter than its page, not darker.
+        inset: if ramp.dark {
+            ramp.inset
+        } else {
+            mix(page, [255, 255, 255], 0.6)
+        },
+        widget_active: mix(ramp.widget, accent, OWN_ACTIVE),
+        ..ramp
+    }
+}
+
 /// One channel's share of [`relative_luminance`], per WCAG 2.1.
 fn linearize(channel: u8) -> f32 {
     let c = f32::from(channel) / 255.0;
@@ -430,6 +468,14 @@ pub fn palette_for(theme: crate::ui_prefs::UiTheme) -> Option<ChromePalette> {
     let palette = match theme {
         // The toolkit's own palettes; the shell asks it for those directly.
         UiTheme::System | UiTheme::Dark | UiTheme::Light => return None,
+        UiTheme::GraphiteDark
+        | UiTheme::GraphiteLight
+        | UiTheme::InkDark
+        | UiTheme::InkLight
+        | UiTheme::EmberDark
+        | UiTheme::EmberLight
+        | UiTheme::MossDark
+        | UiTheme::MossLight => own_palette(own_scheme(theme)?),
         UiTheme::OpenXtermDark => ChromePalette {
             dark: true,
             background: [14, 15, 17],

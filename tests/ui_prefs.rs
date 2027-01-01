@@ -73,7 +73,7 @@ fn ui_theme_defaults_to_system_and_round_trips() {
     }
     // The richer scheme set is present, and the light variants are the only
     // ones that report light.
-    assert_eq!(UiTheme::ALL.len(), 33);
+    assert_eq!(UiTheme::ALL.len(), 41);
     assert!(UiTheme::Nord.is_dark());
     assert!(UiTheme::GruvboxDark.is_dark());
     assert!(UiTheme::Dracula.is_dark());

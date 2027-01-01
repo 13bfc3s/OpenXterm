@@ -16,6 +16,7 @@ pub mod motion;
 pub mod mouse_report;
 pub mod multi_select;
 pub mod narrow_layout;
+pub mod oklch;
 pub mod pane_layout;
 pub mod pane_view;
 pub mod paste_guard;

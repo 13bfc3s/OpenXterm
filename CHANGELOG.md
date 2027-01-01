@@ -8,6 +8,29 @@ for the GitHub release, and refuses to publish if the section is missing.
 
 ## Unreleased
 
+### Color schemes
+
+- Eight new window schemes, four families in dark and light: **Graphite** (plain
+  greys), **Ink** (blue-black and teal), **Ember** (warm, with orange) and
+  **Moss** (green-grey, with sage). Their surfaces stay near grey; the accent
+  carries the color.
+- Every OpenXterm and ported window scheme now has a terminal scheme of the same
+  name, so the window and its terminals can match: the eight new ones, Nord,
+  Solarized Light, Gruvbox Dark and Light, Dracula, Tokyo Night, One Dark,
+  Espresso and High Contrast are new under Settings > Terminal. A scheme you
+  made yourself under one of these names is still the one that is used.
+- In the modern look, a scheme's accent keeps its own color. It used to be
+  blended with white until it could be read as text, which left Nord's blue
+  nearly white; now only its lightness moves, and less.
+- In the modern look, Nord, Solarized and Gruvbox are drawn on the background
+  they are known for, not on the lighter shade of their panels. Text fields in
+  light schemes are light.
+- The Legacy look draws the schemes it had as it did.
+
+### Fixed
+
+- Bold text in a light terminal scheme is darker than ordinary text, not paler.
+
 ### Changed
 
 - **Check for updates** no longer prints the command it runs to look for an

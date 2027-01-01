@@ -7,7 +7,9 @@
 //! fewer lines: surfaces are told apart by a small step in shade, borders are
 //! hairlines, and the accent marks only what is selected, focused or on.
 
-use super::theme_palette::{contrast_ratio, ensure_contrast, mix, ChromePalette, Rgb};
+use super::oklch::{tinted, with_contrast};
+use super::theme_palette::{contrast_ratio, ensure_contrast, mix, palette_for, ChromePalette, Rgb};
+use crate::ui_prefs::{UiTheme, UiThemeGroup};
 
 /// How the window is drawn.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -63,7 +65,12 @@ pub struct Surfaces {
     pub track: Rgb,
     /// Under what is selected.
     pub selected: Rgb,
+    /// What marks something: a checkbox, a switch, the main button, the ring
+    /// around what the keyboard is on.
     pub accent: Rgb,
+    /// The accent as text: links, and the label of what is selected. Further
+    /// from the page than `accent` where text needs more contrast than a mark.
+    pub link: Rgb,
     pub text: Rgb,
     pub weak: Rgb,
     pub error: Rgb,
@@ -103,6 +110,50 @@ pub const fn stock_palette(dark: bool) -> ChromePalette {
             accent: [18, 102, 204],
         }
     }
+}
+
+/// The palette a built-in scheme has in the modern look.
+///
+/// The Legacy Look draws the window in a scheme's panel shade and its
+/// background only behind what floats. Here the window is one page, so a
+/// scheme known by its background gets that as the page: Nord's is `#2e3440`,
+/// not the lighter shade its panels have.
+pub fn palette(theme: UiTheme, system_dark: bool) -> ChromePalette {
+    let Some(mut palette) = palette_for(theme) else {
+        return stock_palette(match theme {
+            UiTheme::Light => false,
+            UiTheme::Dark => true,
+            _ => system_dark,
+        });
+    };
+    let page_is_background = matches!(
+        theme,
+        UiTheme::GraphiteDark
+            | UiTheme::GraphiteLight
+            | UiTheme::InkDark
+            | UiTheme::InkLight
+            | UiTheme::EmberDark
+            | UiTheme::EmberLight
+            | UiTheme::MossDark
+            | UiTheme::MossLight
+            | UiTheme::Nord
+            | UiTheme::SolarizedDark
+            | UiTheme::SolarizedLight
+            | UiTheme::GruvboxDark
+            | UiTheme::GruvboxLight
+    );
+    if page_is_background {
+        palette.panel = palette.background;
+    }
+    // The ramp an imported scheme gets sets its fields darker than its page,
+    // which on a light page is a grey slab.
+    if !palette.dark && (page_is_background || theme.group() == UiThemeGroup::Collection) {
+        palette.inset = mix(palette.panel, WHITE, 0.6);
+    }
+    if page_is_background {
+        palette.background = surfaces(&palette).raised;
+    }
+    palette
 }
 
 /// The modern look's surfaces for `palette`.
@@ -148,8 +199,15 @@ pub fn surfaces(palette: &ChromePalette) -> Surfaces {
         control_hover: step(0.13, 0.085),
         control_press: step(0.19, 0.13),
         track: step(0.24, 0.24),
-        selected: mix(base, accent, if dark { 0.24 } else { 0.15 }),
+        selected: if outlined {
+            mix(base, accent, if dark { 0.24 } else { 0.15 })
+        } else if dark {
+            tinted(base, accent, 0.13, 0.30, 0.045)
+        } else {
+            tinted(base, accent, -0.075, 0.16, 0.03)
+        },
         accent,
+        link: accent,
         text,
         weak: mix(text, base, 0.34),
         error: if dark { [248, 113, 113] } else { [190, 32, 38] },
@@ -173,8 +231,9 @@ pub fn chosen_surfaces(palette: &ChromePalette) -> Surfaces {
 }
 
 /// `surfaces` with its text and accent moved just far enough to meet WCAG AA
-/// everywhere they are used: 4.5:1 for text, on every surface text sits on.
-/// The surfaces themselves are the scheme's character and never move.
+/// everywhere they are used: 4.5:1 for text, on every surface text sits on,
+/// and 3:1 for marks. Only their lightness moves, so an accent stays the color
+/// it is. The surfaces themselves are the scheme's character and never move.
 pub fn readable(mut surfaces: Surfaces) -> Surfaces {
     // The control fills last: they lie nearest the text, so they decide.
     let under_text = [
@@ -188,18 +247,19 @@ pub fn readable(mut surfaces: Surfaces) -> Surfaces {
         surfaces.control_hover,
         surfaces.control_press,
     ];
-    let on_all = |color: Rgb, under: &[Rgb]| {
+    let on_all = |color: Rgb, under: &[Rgb], min: f32| {
         under
             .iter()
-            .fold(color, |color, below| ensure_contrast(color, *below, 4.5))
+            .fold(color, |color, below| with_contrast(color, *below, min))
     };
-    surfaces.text = on_all(surfaces.text, &under_text);
-    surfaces.weak = on_all(surfaces.weak, &under_text[..7]);
-    // Links and the focus ring sit on pages, panels, menus and cards, and
-    // selected text in a field is drawn in the accent over its own tint.
-    surfaces.accent = on_all(surfaces.accent, &under_text[..6]);
-    surfaces.error = on_all(surfaces.error, &under_text[..5]);
-    surfaces.warning = on_all(surfaces.warning, &under_text[..5]);
+    surfaces.text = on_all(surfaces.text, &under_text, 4.5);
+    surfaces.weak = on_all(surfaces.weak, &under_text[..7], 4.5);
+    // Links and marks sit on pages, panels, menus and cards, and selected text
+    // in a field is drawn in the link color over its own tint.
+    surfaces.accent = on_all(surfaces.accent, &under_text[..6], 3.0);
+    surfaces.link = on_all(surfaces.link, &under_text[..6], 4.5);
+    surfaces.error = on_all(surfaces.error, &under_text[..5], 4.5);
+    surfaces.warning = on_all(surfaces.warning, &under_text[..5], 4.5);
     surfaces
 }
 

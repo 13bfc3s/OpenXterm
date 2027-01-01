@@ -104,7 +104,7 @@ pub(super) fn visuals_from_palette(palette: &ChromePalette) -> eframe::egui::Vis
 /// Needed only for the three stock choices, which have no palette of their own
 /// because they *are* the toolkit's. The theme gallery still has to preview
 /// them, and previewing them from the same ten slots as everything else is what
-/// lets one card layout serve all thirty-three schemes.
+/// lets one card layout serve every scheme.
 pub(super) fn palette_from_visuals(v: &eframe::egui::Visuals) -> ChromePalette {
     let rgb = |color: eframe::egui::Color32| [color.r(), color.g(), color.b()];
     ChromePalette {
@@ -147,19 +147,18 @@ pub fn chrome_palette_for(theme: crate::ui_prefs::UiTheme, system_dark: bool) ->
     })
 }
 
-/// [`chrome_palette_for`] as `look` paints it: the modern look has palettes of
-/// its own for the stock three.
+/// The palette a built-in theme has in `look`: the modern look's are its own,
+/// see [`crate::controllers::look::palette`].
 pub fn chrome_palette_in(
     look: crate::controllers::look::Look,
     theme: crate::ui_prefs::UiTheme,
     system_dark: bool,
 ) -> ChromePalette {
-    use crate::controllers::look::{stock_palette, Look};
+    use crate::controllers::look::{self, Look};
 
-    let palette = chrome_palette_for(theme, system_dark);
-    match crate::controllers::theme_palette::palette_for(theme) {
-        None if look == Look::Modern => stock_palette(palette.dark),
-        _ => palette,
+    match look {
+        Look::Modern => look::palette(theme, system_dark),
+        Look::Legacy => chrome_palette_for(theme, system_dark),
     }
 }
 
@@ -199,12 +198,28 @@ pub fn ui_theme_cards(
     prefs: &UiPrefs,
     system_dark: bool,
 ) -> Vec<crate::controllers::theme_gallery::ThemeCard> {
+    use crate::controllers::look::{self, Look};
     use crate::controllers::theme_gallery::ThemeCard;
 
     let mut cards: Vec<ThemeCard> = crate::ui_prefs::UiTheme::ALL
         .into_iter()
         .map(|theme| {
             let palette = chrome_palette_in(prefs.look(), theme, system_dark);
+            // The modern look's window is not its palette's five slots but
+            // what is worked out from them.
+            let swatches = match prefs.look() {
+                Look::Legacy => palette.swatches(),
+                Look::Modern => {
+                    let drawn = look::readable(look::surfaces(&palette));
+                    [
+                        drawn.base,
+                        drawn.side,
+                        drawn.control,
+                        drawn.accent,
+                        drawn.text,
+                    ]
+                }
+            };
             ThemeCard {
                 key: theme.stored_name().to_string(),
                 label: theme.label().to_string(),
@@ -216,7 +231,7 @@ pub fn ui_theme_cards(
                 // `System` answers with whatever the desktop actually is
                 // instead of its neutral default.
                 dark: palette.dark,
-                swatches: palette.swatches().to_vec(),
+                swatches: swatches.to_vec(),
                 custom: false,
             }
         })
@@ -236,8 +251,23 @@ pub fn ui_theme_cards(
     cards
 }
 
-/// The cards the terminal scheme gallery shows: the hand-written built-ins, the
-/// imported collection, then the user's own schemes.
+/// The gallery section of a built-in terminal scheme that is not from the
+/// collection: the one its window scheme is under.
+fn section_of(name: &str) -> &'static str {
+    use crate::ui_prefs::{UiTheme, UiThemeGroup};
+
+    let group = UiTheme::ALL
+        .into_iter()
+        .find(|theme| theme.label() == name)
+        .map(UiTheme::group);
+    match group {
+        Some(UiThemeGroup::Ported) => UiThemeGroup::Ported.label(),
+        _ => UiThemeGroup::House.label(),
+    }
+}
+
+/// The cards the terminal scheme gallery shows: OpenXterm's own, the ported
+/// ones, the imported collection, then the user's.
 ///
 /// See [`TERMINAL_CARD_BACKGROUND`] for the swatch layout.
 pub fn terminal_scheme_cards(prefs: &UiPrefs) -> Vec<crate::controllers::theme_gallery::ThemeCard> {
@@ -266,11 +296,17 @@ pub fn terminal_scheme_cards(prefs: &UiPrefs) -> Vec<crate::controllers::theme_g
 
     let mut cards: Vec<ThemeCard> = crate::term_render::builtin_themes()
         .into_iter()
+        // One of the user's own by the same name is the one that is used.
+        .filter(|theme| prefs.custom_themes.iter().all(|own| own.name != theme.name))
         .map(|theme| {
             let name = theme.name.to_string();
             // A scheme whose name is in the collection *is* that scheme - the
             // terminal side is a direct copy of the published values.
             let published = crate::collection_schemes::scheme_by_name(&name);
+            let section = match published {
+                Some(_) => crate::ui_prefs::UiThemeGroup::Collection.label(),
+                None => section_of(&name),
+            };
             let ansi = theme.ansi.map(rgb);
             card(
                 name,
@@ -278,11 +314,7 @@ pub fn terminal_scheme_cards(prefs: &UiPrefs) -> Vec<crate::controllers::theme_g
                 rgb(theme.foreground),
                 &ansi,
                 published.map(|scheme| scheme.author.to_string()),
-                if published.is_some() {
-                    crate::ui_prefs::UiThemeGroup::Collection.label()
-                } else {
-                    "Built in"
-                },
+                section,
                 false,
             )
         })

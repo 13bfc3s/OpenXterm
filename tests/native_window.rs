@@ -5242,7 +5242,7 @@ fn the_terminal_gallery_previews_the_whole_palette() {
     // The hand-written built-ins are not credited to anyone and say so by
     // sitting in their own section.
     let default = cards.first().expect("a card");
-    assert_eq!(default.section, "Built in");
+    assert_eq!(default.section, "OpenXterm");
     assert_eq!(default.author, None);
 
     prefs

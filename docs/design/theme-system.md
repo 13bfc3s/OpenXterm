@@ -31,9 +31,21 @@ drawn up to 0.6. Every scheme works in both.
 - **The modern look's colors are worked out, not listed.**
   `controllers::look::surfaces` blends the scheme's panel color toward its own
   text color, so a warm scheme gets warm greys. `readable` then moves text,
-  accent, error and warning to 4.5:1 where they fall short; the surfaces never
-  move. A scheme with strong outlines (High contrast) keeps them. A scheme the
-  user made is drawn with the colors they picked (`chosen_surfaces`).
+  links, error and warning to 4.5:1 and marks to 3:1 where they fall short; the
+  surfaces never move. A scheme with strong outlines (High contrast) keeps them.
+  A scheme the user made is drawn with the colors they picked
+  (`chosen_surfaces`).
+- **A scheme is drawn on its background.** `look::palette` gives the palette a
+  built-in scheme has in the modern look. The Legacy look fills the window with
+  a scheme's panel shade; the modern one uses the background the scheme is known
+  by. The terminal scheme of the same name has that background too, so window
+  and terminal are one surface.
+- **Readable, and still itself.** `controllers::oklch::with_contrast` moves a
+  color's lightness and keeps its hue and strength. Blending with white, which
+  is what `ensure_contrast` does, washes an accent out. An accent is therefore
+  two colors: `accent` for marks (a switch, a checkbox, the main button, the
+  focus ring), which need 3:1 and so mostly stay as published, and `link` for
+  the accent as text.
 - **Color carries meaning.** Controls are neutral. The accent marks what is
   selected, focused or on, and the one main button of a dialog. A session's own
   color marks its icon and tints its tab, only as strongly as its title allows.
@@ -52,7 +64,7 @@ bars, the main button, checkboxes) are in `native_window/skin.rs`.
 
 Both pickers - application chrome and terminal colors - are **galleries of
 preview cards**, not lists of names. A name is not a preview, and at
-thirty-three chrome schemes and thirty-eight terminal ones a flat list is a
+forty-one chrome schemes and thirty-nine terminal ones a flat list is a
 haystack: `Dawn` and `Mostly Bright` sound alike and only one of them is light,
 and nothing short of selecting a scheme and looking at the window told you
 which.
@@ -259,3 +271,41 @@ Their palettes are `ChromePalette` literals in
 `controllers::theme_palette::palette_for`, not in the shell: adding one is a
 literal there plus the `UiTheme` bookkeeping in `ui_prefs`, and no drawing code
 changes.
+
+## OpenXterm's own schemes
+
+Graphite, Ink, Ember and Moss, each dark and light. A scheme is three colors in
+`theme_palette::own_scheme`: a page, the text on it, and one accent. The rest is
+the ramp every scheme gets.
+
+- **Near-grey surfaces.** People look at them for hours, and what is in the
+  terminal has to carry the color. `openxterms_own_schemes_have_quiet_surfaces`
+  holds them to it.
+- **One accent per scheme**, from what the scheme is named after. Graphite's is
+  a light or dark grey: no color at all in the window.
+- **Light and dark are each composed**, not one turned around.
+
+## Terminal schemes that match a window scheme
+
+`src/window_schemes.rs` has a terminal scheme for every OpenXterm and ported
+window scheme, under the same name and with the same background
+(`every_named_window_scheme_has_a_terminal_scheme_of_that_name`). Choosing one
+does not choose the other.
+
+- In OpenXterm's eight the hues are close to one lightness, apart from red,
+  which is deeper in the dark ones so that white shows on it. Every slot
+  programs print text in is at 4.5:1 or better, slot 8 (comments) at 3.5:1. In
+  the light ones "white" is a grey and "bright white" a darker one, since
+  programs print text in both; white text on a colored bar is faint there.
+- The ported ones are the published values, from
+  [Nord](https://github.com/nordtheme/alacritty),
+  [Solarized](https://github.com/altercation/solarized),
+  [Gruvbox](https://github.com/morhetz/gruvbox-contrib),
+  [Dracula](https://github.com/dracula/xresources),
+  [Tokyo Night](https://github.com/folke/tokyonight.nvim) and
+  [One Dark](https://github.com/joshdick/onedark.vim). Two differ where the
+  published file leaves text that cannot be read; the module says which.
+- A name added here may be one a user's own scheme already has. Theirs wins
+  (`term_render::available_themes`).
+- Bold text has no bold font, so its color moves a third further from what it is
+  on: lighter on dark, darker on light.

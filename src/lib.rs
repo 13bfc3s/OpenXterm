@@ -41,6 +41,7 @@ pub mod transfer_queue;
 pub mod tunnels;
 pub mod ui_prefs;
 pub mod updater;
+pub mod window_schemes;
 pub mod workspace_state;
 pub mod workstation;
 pub mod x11;

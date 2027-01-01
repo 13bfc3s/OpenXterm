@@ -1,21 +1,19 @@
 //! The modern look's rules, and which look the settings ask for.
 
 use openxterm::controllers::look::{
-    chosen_surfaces, readable, session_mark, session_tint, stock_palette, surfaces, text_on, Look,
-    Surfaces,
+    chosen_surfaces, palette, readable, session_mark, session_tint, stock_palette, surfaces,
+    text_on, Look, Surfaces,
 };
+use openxterm::controllers::oklch::Oklch;
 use openxterm::controllers::theme_palette::{contrast_ratio, palette_for, ChromePalette, Rgb};
 use openxterm::ui_prefs::{UiPrefs, UiTheme};
 
 /// Every built-in scheme as the modern look starts from it.
 fn palettes() -> Vec<(String, ChromePalette)> {
-    let mut all: Vec<_> = UiTheme::ALL
+    UiTheme::ALL
         .iter()
-        .filter_map(|theme| Some((format!("{theme:?}"), palette_for(*theme)?)))
-        .collect();
-    all.push(("stock dark".into(), stock_palette(true)));
-    all.push(("stock light".into(), stock_palette(false)));
-    all
+        .map(|theme| (format!("{theme:?}"), palette(*theme, true)))
+        .collect()
 }
 
 /// The places text is drawn on, and whether quiet text is drawn there too.
@@ -58,9 +56,14 @@ fn every_built_in_scheme_meets_aa_in_the_modern_look() {
             }
             if quiet && place != "button" {
                 check(
+                    format!("link on {place}"),
+                    contrast_ratio(s.link, below),
+                    4.5,
+                );
+                check(
                     format!("accent on {place}"),
                     contrast_ratio(s.accent, below),
-                    4.5,
+                    3.0,
                 );
             }
         }
@@ -232,5 +235,116 @@ fn only_the_legacy_look_is_shaded() {
         };
         assert_eq!(prefs.shaded(), shaded, "{legacy_look} {gradients}");
         assert_eq!(prefs.gradients, gradients);
+    }
+}
+
+/// The three the modern look has palettes of its own for, and the desktop's
+/// answer for the one that follows it.
+#[test]
+fn the_stock_three_have_palettes_in_the_modern_look() {
+    for dark in [true, false] {
+        assert_eq!(palette(UiTheme::System, dark), stock_palette(dark));
+        assert_eq!(palette(UiTheme::Dark, dark), stock_palette(true));
+        assert_eq!(palette(UiTheme::Light, dark), stock_palette(false));
+    }
+}
+
+/// A scheme is known by its background, and that is the page here. Each of
+/// these has a lighter shade for its panels, which the Legacy Look fills the
+/// window with.
+#[test]
+fn a_ported_scheme_is_drawn_on_its_published_background() {
+    for (theme, published) in [
+        (UiTheme::Nord, [46, 52, 64]),
+        (UiTheme::SolarizedDark, [0, 43, 54]),
+        (UiTheme::SolarizedLight, [253, 246, 227]),
+        (UiTheme::GruvboxDark, [40, 40, 40]),
+        (UiTheme::GruvboxLight, [251, 241, 199]),
+        (UiTheme::Dracula, [40, 42, 54]),
+        (UiTheme::TokyoNight, [26, 27, 38]),
+        (UiTheme::OneDark, [40, 44, 52]),
+    ] {
+        assert_eq!(surfaces(&palette(theme, true)).base, published, "{theme:?}");
+        // And the Legacy Look keeps what it had.
+        assert!(palette_for(theme).is_some());
+    }
+}
+
+/// Readable text used to cost a scheme its accent: Nord's frost blue was
+/// drawn nearly white.
+#[test]
+fn an_accent_stays_the_color_it_is() {
+    for theme in UiTheme::ALL {
+        let before = surfaces(&palette(theme, true));
+        let after = readable(before);
+        for (what, color) in [("accent", after.accent), ("link", after.link)] {
+            let (from, to) = (Oklch::of(before.accent), Oklch::of(color));
+            if from.chroma < 0.02 {
+                continue;
+            }
+            let apart = (from.hue - to.hue).rem_euclid(std::f32::consts::TAU);
+            let apart = apart.min(std::f32::consts::TAU - apart).to_degrees();
+            assert!(
+                apart < 6.0,
+                "{theme:?}: {what} turned by {apart:.1} degrees"
+            );
+            // Weaker than the scheme's own only where a screen has no stronger
+            // color that light.
+            let strongest = Oklch::of(
+                Oklch {
+                    lightness: to.lightness,
+                    ..from
+                }
+                .to_rgb(),
+            );
+            assert!(
+                to.chroma > strongest.chroma - 0.01,
+                "{theme:?}: {what} faded to {:.3}, {:.3} can be shown",
+                to.chroma,
+                strongest.chroma
+            );
+        }
+    }
+    let nord = readable(surfaces(&palette(UiTheme::Nord, true)));
+    assert_eq!(nord.accent, [136, 192, 208]);
+}
+
+/// The fields of a light scheme are lighter than its page. The ramp an
+/// imported scheme gets made them a grey slab.
+#[test]
+fn a_light_schemes_fields_are_light() {
+    for theme in UiTheme::ALL {
+        let s = surfaces(&palette(theme, false));
+        if !s.dark {
+            assert!(
+                Oklch::of(s.field).lightness >= Oklch::of(s.base).lightness,
+                "{theme:?}"
+            );
+        }
+    }
+}
+
+/// What people look at for hours stays near grey in OpenXterm's own schemes;
+/// the accent carries the color.
+#[test]
+fn openxterms_own_schemes_have_quiet_surfaces() {
+    for theme in [
+        UiTheme::GraphiteDark,
+        UiTheme::GraphiteLight,
+        UiTheme::InkDark,
+        UiTheme::InkLight,
+        UiTheme::EmberDark,
+        UiTheme::EmberLight,
+        UiTheme::MossDark,
+        UiTheme::MossLight,
+    ] {
+        let s = readable(surfaces(&palette(theme, true)));
+        for (place, color, _) in under_text(&s) {
+            if place != "selected row" {
+                let chroma = Oklch::of(color).chroma;
+                assert!(chroma < 0.02, "{theme:?}: {place} has {chroma:.3}");
+            }
+        }
+        assert_eq!(s.text, palette(theme, true).text, "{theme:?}");
     }
 }

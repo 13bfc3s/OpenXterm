@@ -198,6 +198,28 @@ fn bold_brightens_the_foreground() {
     assert!(fg.r() > FG.r());
 }
 
+/// Bold stands out from what it is on. Made lighter on a light background, it
+/// was the faintest text on the screen.
+#[test]
+fn bold_darkens_the_foreground_on_a_light_background() {
+    let light = TermTheme {
+        foreground: BG,
+        background: FG,
+        ..test_theme()
+    };
+    let bold = |bytes: &[u8], theme: &TermTheme| {
+        let mut buffer = TerminalBuffer::new(10, 1);
+        buffer.feed(bytes);
+        effective_colors(&buffer.screen().styled_lines()[0][0].style, theme).0
+    };
+    let green = light.ansi[2];
+    assert!(bold(b"\x1b[1;32mx", &light).g() < green.g());
+    // By the cell's own background, not the scheme's: here it is the other way
+    // around in each.
+    assert!(bold(b"\x1b[1;7mx", &light).r() > FG.r());
+    assert!(bold(b"\x1b[1;7mx", &test_theme()).r() < BG.r());
+}
+
 #[test]
 fn themes_recolor_the_named_ansi_slots() {
     use openxterm::term_render::{theme_by_name, themed_color};

@@ -89,6 +89,8 @@ make it look like the others.
 | `command_palette` | free functions | palette entries, fuzzy score/filter, menu-bar contents |
 | `directory_load` | stateful struct | which remote listing is current, and what the pane draws while it is in flight |
 | `file_transfer` | stateful struct | transfer job registry, browser provenance and drop targeting |
+| `look` | free functions + data | which of the two looks is on, the palette each built-in scheme has in the modern one, and the surfaces worked out from it |
+| `oklch` | free functions | a color's lightness, strength and hue, and making it readable without changing its hue |
 | `pane_layout` | free functions | pane/tab index remapping, split fractions, and the view cycle across inserts, removes and moves |
 | `recent_sessions` | free functions | the recents list, its labels and relative times |
 | `scheme_io` | free functions | parsing and writing terminal color schemes as text, and renaming an import that collides |

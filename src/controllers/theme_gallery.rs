@@ -2,8 +2,8 @@
 //! filtered, and how the result is described back to the user.
 //!
 //! There are two pickers - application chrome and terminal colors - and both
-//! used to be a combo box listing every entry. At thirty-three chrome schemes
-//! and thirty-eight terminal ones that is not a menu, it is a haystack: a flat
+//! used to be a combo box listing every entry. At forty-one chrome schemes and
+//! thirty-nine terminal ones that is not a menu, it is a haystack: a flat
 //! list of names, no way to narrow it, and no way to see what a scheme looks
 //! like without selecting it and looking at the window.
 //!
@@ -18,7 +18,7 @@ use crate::controllers::theme_palette::Rgb;
 
 /// Whether the gallery is showing light schemes, dark ones, or both.
 ///
-/// The single most common way someone narrows thirty-odd schemes is "I want a
+/// The single most common way someone narrows forty schemes is "I want a
 /// light one", and it is the one question a name never answers - `Mostly
 /// Bright` and `Dawn` sound alike and only one of them is light.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]

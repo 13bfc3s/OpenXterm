@@ -5,6 +5,7 @@ use std::borrow::Cow;
 use eframe::egui::text::LayoutJob;
 use eframe::egui::{Color32, FontId, Stroke, TextFormat};
 
+use crate::controllers::theme_palette::perceived_luma;
 use crate::term_screen::{Cell, CellStyle, TermColor};
 
 /// A terminal color scheme: default foreground/background plus the 16
@@ -21,10 +22,11 @@ const fn rgb(r: u8, g: u8, b: u8) -> Color32 {
     Color32::from_rgb(r, g, b)
 }
 
-/// Hand-written color schemes; the first entry is the application default.
+/// The first color schemes; the first entry is the application default.
 ///
-/// The rest of the built-in set comes from the terminal.sexy collection - see
-/// [`builtin_themes`], which is what callers should enumerate. Monokai used to
+/// The rest of the built-in set comes from [`crate::window_schemes`] and the
+/// terminal.sexy collection - see [`builtin_themes`], which is what callers
+/// should enumerate. Monokai used to
 /// live here as an uncredited port and now comes from the collection under the
 /// same name, so a saved `terminal_theme` naming it keeps resolving.
 pub const BUILTIN_THEMES: [TermTheme; 3] = [
@@ -99,16 +101,22 @@ pub const BUILTIN_THEMES: [TermTheme; 3] = [
     },
 ];
 
-/// Every theme that ships with the application: the hand-written ones, then
-/// every scheme in the terminal.sexy collection.
+/// Every theme that ships with the application: the hand-written ones, the ones
+/// that match a window scheme, then every scheme in the terminal.sexy
+/// collection.
 ///
-/// A function rather than a constant because the collection entries are built
-/// from their published scheme rather than written out here. The first entry is
+/// A function rather than a constant because the others are built from their
+/// own lists rather than written out here. The first entry is
 /// still the application default.
 pub fn builtin_themes() -> Vec<TermTheme> {
     BUILTIN_THEMES
         .iter()
         .cloned()
+        .chain(
+            crate::window_schemes::WINDOW_SCHEMES
+                .iter()
+                .map(crate::window_schemes::WindowScheme::term_theme),
+        )
         .chain(
             crate::collection_schemes::COLLECTION_SCHEMES
                 .iter()
@@ -117,12 +125,24 @@ pub fn builtin_themes() -> Vec<TermTheme> {
         .collect()
 }
 
+/// Every theme there is to choose: the built-in ones, then the user's own.
+///
+/// A scheme the user made wins over a built-in one of the same name. New ones
+/// cannot take a built-in's name, but a release can add a built-in called what
+/// theirs already is, and their terminal must not change color for it.
+pub fn available_themes(custom: &[TermTheme]) -> Vec<TermTheme> {
+    builtin_themes()
+        .into_iter()
+        .filter(|theme| custom.iter().all(|own| own.name != theme.name))
+        .chain(custom.iter().cloned())
+        .collect()
+}
+
 /// Look up a theme by name among everything built in and the user's custom
 /// themes, defaulting to the first built-in.
 pub fn theme_by_name(name: &str, custom: &[TermTheme]) -> TermTheme {
-    builtin_themes()
+    available_themes(custom)
         .into_iter()
-        .chain(custom.iter().cloned())
         .find(|theme| theme.name == name)
         .unwrap_or_else(|| BUILTIN_THEMES[0].clone())
 }
@@ -140,10 +160,19 @@ pub fn themed_color(color: TermColor, theme: &TermTheme) -> Color32 {
     }
 }
 
-/// Brighten a color to approximate bold text without a bold font.
-fn brighten(color: Color32) -> Color32 {
-    let lift = |channel: u8| channel.saturating_add((255 - channel) / 3);
-    Color32::from_rgb(lift(color.r()), lift(color.g()), lift(color.b()))
+/// Bold text, without a bold font: its color, a third further from what it is
+/// drawn on. Lighter on a dark background, darker on a light one, where a
+/// lighter color would make bold the faintest text on the screen.
+fn embolden(color: Color32, background: Color32) -> Color32 {
+    let luma = |c: Color32| perceived_luma([c.r(), c.g(), c.b()]);
+    let moved = |channel: u8| {
+        if luma(color) < luma(background) {
+            channel - channel / 3
+        } else {
+            channel.saturating_add((255 - channel) / 3)
+        }
+    };
+    Color32::from_rgb(moved(color.r()), moved(color.g()), moved(color.b()))
 }
 
 /// Resolve a cell style to concrete colors through the theme.
@@ -158,7 +187,7 @@ pub fn effective_colors(style: &CellStyle, theme: &TermTheme) -> (Color32, Color
         .unwrap_or(theme.background);
     let (mut fg, bg) = if style.inverse { (bg, fg) } else { (fg, bg) };
     if style.bold {
-        fg = brighten(fg);
+        fg = embolden(fg, bg);
     }
     (fg, bg)
 }
