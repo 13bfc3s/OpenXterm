@@ -60,6 +60,26 @@ fn valid_text_split_across_reads_is_untouched() {
     }
 }
 
+/// The parser loses the character after one that reaches it in two parts
+/// (alacritty/vte#159), so it must never see a part.
+#[test]
+fn text_arriving_a_byte_at_a_time_is_untouched() {
+    let text = "éa中b\u{1F600}c é中\u{1F600} ─│┐";
+    let mut buffer = TerminalBuffer::new(40, 2);
+    for byte in text.as_bytes() {
+        buffer.feed(std::slice::from_ref(byte));
+    }
+    assert_eq!(buffer.screen().all_lines()[0], text);
+
+    // And where a long read is cut into pieces, wherever that falls.
+    for shift in 0..4 {
+        let long = format!("{}{}", "x".repeat(shift), "é中\u{1F600}a".repeat(3000));
+        let mut buffer = TerminalBuffer::new(50_000, 2);
+        buffer.feed(long.as_bytes());
+        assert_eq!(buffer.screen().all_lines()[0], long, "shift {shift}");
+    }
+}
+
 #[test]
 fn the_repair_passes_valid_bytes_through_unchanged() {
     let mut repair = Utf8Repair::default();
