@@ -1,6 +1,6 @@
 //! Tests for `openxterm::controllers::theme_palette`.
 
-use openxterm::collection_schemes::COLLECTION_SCHEMES;
+use openxterm::color_schemes::COLOR_SCHEMES;
 use openxterm::controllers::theme_palette::{
     accent_from_ansi, chrome_contrast, contrast_ratio, derive_chrome, is_dark, mix, palette_for,
     perceived_luma, relative_luminance, terminal_contrast, weakest, ChromePalette, ContrastGrade,
@@ -44,33 +44,39 @@ fn mixing_interpolates_rather_than_offsetting() {
 #[test]
 fn the_surface_ramp_actually_separates() {
     // The reason the ramp is lifted from the background instead of read out of
-    // the scheme's own greys: Gotham's background and bright black are six
-    // levels apart, so borrowing those slots gives a chrome whose window, panel
+    // the scheme's own greys: many schemes' background and bright black are a
+    // few levels apart, so borrowing those slots gives a chrome whose window, panel
     // and widgets are indistinguishable.
-    for scheme in &COLLECTION_SCHEMES {
-        let colors = scheme.rgb_colors();
-        let palette = derive_chrome(colors.background, colors.foreground, &colors.ansi);
+    for scheme in &COLOR_SCHEMES {
+        // Pure black and white have no room for a ramp, and their own palettes.
+        if matches!(
+            scheme.theme,
+            UiTheme::HighContrast | UiTheme::HighContrastLight
+        ) {
+            continue;
+        }
+        let palette = derive_chrome(scheme.page, scheme.text, &scheme.ansi);
         let distance =
             |color: [u8; 3]| (perceived_luma(color) - perceived_luma(palette.background)).abs();
         assert!(
             distance(palette.panel) < distance(palette.striped),
             "{}: panel and striped do not separate",
-            scheme.name
+            scheme.name()
         );
         assert!(
             distance(palette.striped) < distance(palette.widget),
             "{}: striped and widget do not separate",
-            scheme.name
+            scheme.name()
         );
         assert!(
             distance(palette.widget) < distance(palette.widget_hover),
             "{}: widget and its hover do not separate",
-            scheme.name
+            scheme.name()
         );
         assert!(
             distance(palette.widget_hover) < distance(palette.outline),
             "{}: hover and outline do not separate",
-            scheme.name
+            scheme.name()
         );
     }
 }
@@ -89,8 +95,8 @@ fn a_derived_palette_keeps_its_schemes_own_colors() {
 
 #[test]
 fn lightness_is_read_off_the_two_colors() {
-    // Two of the nineteen bundled schemes are light, so a hand-recorded flag
-    // would eventually disagree with the palette it described.
+    // A hand-recorded flag would eventually disagree with the palette it
+    // described.
     assert!(is_dark([0, 0, 0], [255, 255, 255]));
     assert!(!is_dark([255, 255, 255], [0, 0, 0]));
     let light = derive_chrome([250, 248, 240], [40, 40, 40], &xterm_ansi());
@@ -188,7 +194,7 @@ fn the_grades_sit_on_the_wcag_thresholds() {
 
 #[test]
 fn the_weakest_reading_is_the_one_reported() {
-    let palette = palette_for(UiTheme::OpenXtermDark).expect("a house palette");
+    let palette = palette_for(UiTheme::InkDark).expect("a palette");
     let readings = chrome_contrast(&palette);
     let worst = weakest(&readings).expect("three readings");
     for reading in &readings {
@@ -206,11 +212,8 @@ fn the_weakest_reading_is_the_one_reported() {
 
 #[test]
 fn no_built_in_palette_is_illegible() {
-    // Not an AA assertion: `Mostly Bright` reaches 4.46:1 on the window and
-    // 3.79:1 on widgets, which misses AA by a hair. It is an imported scheme
-    // and stays faithful to what its author published - the readout in Settings
-    // is how a user finds that out, and this test is the floor below which a
-    // scheme would be unusable rather than merely thin.
+    // The floor under what Settings reports for a scheme. What a scheme has to
+    // reach is in tests/theme_contrast.rs and tests/look.rs.
     for theme in UiTheme::ALL {
         let Some(palette) = palette_for(theme) else {
             continue;
@@ -228,13 +231,15 @@ fn no_built_in_palette_is_illegible() {
 
 #[test]
 fn high_contrast_is_actually_maximal() {
-    // The theme exists for low-vision use, so its window and panels are the one
+    // They exist for low-vision use, so their window and panels are the one
     // place a 21:1 assertion belongs.
-    let palette = palette_for(UiTheme::HighContrast).expect("a house palette");
-    let readings = chrome_contrast(&palette);
-    assert_eq!(readings[0].grade, ContrastGrade::Aaa);
-    assert!((readings[0].ratio - 21.0).abs() < 0.01);
-    assert!((readings[1].ratio - 21.0).abs() < 0.01);
+    for theme in [UiTheme::HighContrast, UiTheme::HighContrastLight] {
+        let palette = palette_for(theme).expect("a palette");
+        let readings = chrome_contrast(&palette);
+        assert_eq!(readings[0].grade, ContrastGrade::Aaa);
+        assert!((readings[0].ratio - 21.0).abs() < 0.01, "{theme:?}");
+        assert!((readings[1].ratio - 21.0).abs() < 0.01, "{theme:?}");
+    }
 }
 
 #[test]
@@ -242,7 +247,7 @@ fn only_the_toolkits_own_three_have_no_palette() {
     // Every other theme's colors have to be answerable without a frame, because
     // that is what lets the picker preview them.
     for theme in UiTheme::ALL {
-        let expected_none = theme.group() == UiThemeGroup::Stock;
+        let expected_none = matches!(theme, UiTheme::System | UiTheme::Dark | UiTheme::Light);
         assert_eq!(
             palette_for(theme).is_none(),
             expected_none,
@@ -260,31 +265,23 @@ fn only_the_toolkits_own_three_have_no_palette() {
 }
 
 #[test]
-fn a_collection_theme_is_derived_from_its_published_scheme() {
-    for theme in UiTheme::in_group(UiThemeGroup::Collection) {
-        let scheme = COLLECTION_SCHEMES
-            .iter()
-            .find(|scheme| scheme.name == theme.label())
-            .unwrap_or_else(|| panic!("{} has no published scheme", theme.label()));
-        let colors = scheme.rgb_colors();
-        let palette = palette_for(theme).expect("a collection palette");
-        assert_eq!(palette.background, colors.background, "{}", scheme.name);
-        assert_eq!(palette.text, colors.foreground, "{}", scheme.name);
-        assert_eq!(palette.dark, scheme.is_dark(), "{}", scheme.name);
-        // Not transcribed: the whole palette must equal what the derivation
-        // produces, so a scheme cannot drift from its published values.
-        assert_eq!(
-            palette,
-            derive_chrome(colors.background, colors.foreground, &colors.ansi),
-            "{}",
-            scheme.name
-        );
+fn a_familys_palette_is_worked_out_from_its_scheme() {
+    for scheme in &COLOR_SCHEMES {
+        if scheme.theme.group() == UiThemeGroup::Standard {
+            continue;
+        }
+        let name = scheme.name();
+        let palette = palette_for(scheme.theme).expect("a palette");
+        assert_eq!(palette.background, scheme.page, "{name}");
+        assert_eq!(palette.text, scheme.text, "{name}");
+        assert_eq!(palette.accent, scheme.accent, "{name}");
+        assert_eq!(palette.dark, scheme.theme.is_dark(), "{name}");
     }
 }
 
 #[test]
 fn a_palette_round_trips_through_the_saved_scheme_type() {
-    let palette = palette_for(UiTheme::Espresso).expect("a house palette");
+    let palette = palette_for(UiTheme::EmberDark).expect("a palette");
     let config = palette.to_config("Mine".to_string());
     assert_eq!(config.name, "Mine");
     assert_eq!(ChromePalette::from_config(&config), palette);
@@ -301,14 +298,14 @@ fn a_palette_round_trips_through_the_saved_scheme_type() {
 
 #[test]
 fn the_preview_strip_says_what_a_scheme_looks_like() {
-    let palette = palette_for(UiTheme::Nord).expect("a ported palette");
+    let palette = palette_for(UiTheme::SlateDark).expect("a palette");
     let swatches = palette.swatches();
     // Surfaces first, then what the scheme is *about*: its accent and its text.
     assert_eq!(swatches[0], palette.background);
     assert_eq!(swatches[3], palette.accent);
     assert_eq!(swatches[4], palette.text);
     // Two schemes that differ meaningfully must preview differently.
-    let other = palette_for(UiTheme::GruvboxLight).expect("a ported palette");
+    let other = palette_for(UiTheme::BrassLight).expect("a palette");
     assert_ne!(swatches, other.swatches());
 }
 

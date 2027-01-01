@@ -18,110 +18,23 @@ pub struct TermTheme {
     pub ansi: [Color32; 16],
 }
 
-const fn rgb(r: u8, g: u8, b: u8) -> Color32 {
-    Color32::from_rgb(r, g, b)
+impl From<&crate::color_schemes::ColorScheme> for TermTheme {
+    fn from(scheme: &crate::color_schemes::ColorScheme) -> Self {
+        let color = |[r, g, b]: [u8; 3]| Color32::from_rgb(r, g, b);
+        Self {
+            name: Cow::Borrowed(scheme.name()),
+            foreground: color(scheme.text),
+            background: color(scheme.page),
+            ansi: scheme.ansi.map(color),
+        }
+    }
 }
 
-/// The first color schemes; the first entry is the application default.
-///
-/// The rest of the built-in set comes from [`crate::window_schemes`] and the
-/// terminal.sexy collection - see [`builtin_themes`], which is what callers
-/// should enumerate. Monokai used to
-/// live here as an uncredited port and now comes from the collection under the
-/// same name, so a saved `terminal_theme` naming it keeps resolving.
-pub const BUILTIN_THEMES: [TermTheme; 3] = [
-    TermTheme {
-        name: Cow::Borrowed("OpenXterm Dark"),
-        foreground: rgb(229, 229, 229),
-        background: rgb(24, 26, 27),
-        ansi: [
-            rgb(0, 0, 0),
-            rgb(205, 49, 49),
-            rgb(13, 188, 121),
-            rgb(229, 229, 16),
-            rgb(36, 114, 200),
-            rgb(188, 63, 188),
-            rgb(17, 168, 205),
-            rgb(229, 229, 229),
-            rgb(102, 102, 102),
-            rgb(241, 76, 76),
-            rgb(35, 209, 139),
-            rgb(245, 245, 67),
-            rgb(59, 142, 234),
-            rgb(214, 112, 214),
-            rgb(41, 184, 219),
-            rgb(255, 255, 255),
-        ],
-    },
-    TermTheme {
-        name: Cow::Borrowed("Solarized Dark"),
-        foreground: rgb(131, 148, 150),
-        background: rgb(0, 43, 54),
-        ansi: [
-            rgb(7, 54, 66),
-            rgb(220, 50, 47),
-            rgb(133, 153, 0),
-            rgb(181, 137, 0),
-            rgb(38, 139, 210),
-            rgb(211, 54, 130),
-            rgb(42, 161, 152),
-            rgb(238, 232, 213),
-            rgb(0, 43, 54),
-            rgb(203, 75, 22),
-            rgb(88, 110, 117),
-            rgb(101, 123, 131),
-            rgb(131, 148, 150),
-            rgb(108, 113, 196),
-            rgb(147, 161, 161),
-            rgb(253, 246, 227),
-        ],
-    },
-    TermTheme {
-        name: Cow::Borrowed("Light"),
-        foreground: rgb(56, 58, 66),
-        background: rgb(250, 250, 250),
-        ansi: [
-            rgb(0, 0, 0),
-            rgb(202, 18, 67),
-            rgb(35, 151, 78),
-            rgb(176, 137, 0),
-            rgb(0, 113, 193),
-            rgb(163, 21, 178),
-            rgb(0, 150, 166),
-            rgb(150, 152, 150),
-            rgb(102, 102, 102),
-            rgb(223, 41, 53),
-            rgb(29, 184, 90),
-            rgb(200, 160, 0),
-            rgb(28, 133, 218),
-            rgb(191, 47, 207),
-            rgb(0, 170, 187),
-            rgb(40, 44, 52),
-        ],
-    },
-];
-
-/// Every theme that ships with the application: the hand-written ones, the ones
-/// that match a window scheme, then every scheme in the terminal.sexy
-/// collection.
-///
-/// A function rather than a constant because the others are built from their
-/// own lists rather than written out here. The first entry is
-/// still the application default.
+/// Every theme that ships with the application. The first is the default.
 pub fn builtin_themes() -> Vec<TermTheme> {
-    BUILTIN_THEMES
+    crate::color_schemes::COLOR_SCHEMES
         .iter()
-        .cloned()
-        .chain(
-            crate::window_schemes::WINDOW_SCHEMES
-                .iter()
-                .map(crate::window_schemes::WindowScheme::term_theme),
-        )
-        .chain(
-            crate::collection_schemes::COLLECTION_SCHEMES
-                .iter()
-                .map(crate::collection_schemes::CollectionScheme::term_theme),
-        )
+        .map(TermTheme::from)
         .collect()
 }
 
@@ -139,12 +52,16 @@ pub fn available_themes(custom: &[TermTheme]) -> Vec<TermTheme> {
 }
 
 /// Look up a theme by name among everything built in and the user's custom
-/// themes, defaulting to the first built-in.
+/// themes. A name that is gone gives what took its place, and one nobody knows
+/// the default.
 pub fn theme_by_name(name: &str, custom: &[TermTheme]) -> TermTheme {
-    available_themes(custom)
-        .into_iter()
-        .find(|theme| theme.name == name)
-        .unwrap_or_else(|| BUILTIN_THEMES[0].clone())
+    let themes = available_themes(custom);
+    let named = |name: &str| themes.iter().find(|theme| theme.name == name);
+    named(name)
+        .or_else(|| named(crate::color_schemes::successor(name)?.label()))
+        .or_else(|| named(crate::color_schemes::COLOR_SCHEMES[0].name()))
+        .unwrap_or(&themes[0])
+        .clone()
 }
 
 /// Resolve a terminal color through the theme: the 16 named ANSI slots

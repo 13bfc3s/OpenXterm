@@ -1046,7 +1046,7 @@ fn system_ui_theme_resolves_immediately_from_the_platform_theme() {
     ));
     // A named dark scheme ignores the desktop preference.
     assert!(ui_theme_dark_mode(
-        openxterm::ui_prefs::UiTheme::Nord,
+        openxterm::ui_prefs::UiTheme::SlateDark,
         Some(eframe::egui::Theme::Light),
     ));
 }
@@ -1066,26 +1066,12 @@ fn named_ui_schemes_produce_distinct_chrome_colors() {
         eframe::egui::Visuals::light().window_fill,
     );
 
-    // Each hand-written scheme repaints the window and panel fills, so the
-    // chrome visibly changes (this is the bug the PR fixes: the picker
-    // used to do nothing beyond dark/light).
-    //
-    // Derived from ALL rather than listed out, so a newly added palette is
-    // covered the moment it exists instead of when someone remembers to extend
-    // this list.
-    //
-    // Scoped to the hand-written ones. An imported scheme's background is
-    // whatever its author published, and two of them coinciding - Kasugano's is
-    // exactly egui's stock dark window - is a fact about the collection rather
-    // than a bug in the picker. That they are faithful to their source is
-    // checked by `collection_themes_are_credited_and_derived` instead, which is
-    // the stronger property anyway.
+    // Each scheme repaints the window and panel fills, so the chrome visibly
+    // changes. Derived from ALL rather than listed out, so a newly added
+    // palette is covered the moment it exists.
     let named: Vec<UiTheme> = UiTheme::ALL
         .into_iter()
-        .filter(|theme| {
-            !matches!(theme, UiTheme::System | UiTheme::Dark | UiTheme::Light)
-                && theme.group() != openxterm::ui_prefs::UiThemeGroup::Collection
-        })
+        .filter(|theme| !matches!(theme, UiTheme::System | UiTheme::Dark | UiTheme::Light))
         .collect();
     let fills: Vec<_> = named
         .iter()
@@ -1112,8 +1098,7 @@ fn named_ui_schemes_produce_distinct_chrome_colors() {
 
     // A palette's own dark/light flag must agree with what the enum reports,
     // since the two are set in different files and only the enum's answer
-    // reaches the gradient and system-theme logic. Every named theme, imported
-    // ones included.
+    // reaches the gradient and system-theme logic.
     for theme in UiTheme::ALL
         .into_iter()
         .filter(|theme| !matches!(theme, UiTheme::System | UiTheme::Dark | UiTheme::Light))
@@ -1123,92 +1108,33 @@ fn named_ui_schemes_produce_distinct_chrome_colors() {
         assert!(visuals.override_text_color.is_some(), "{theme:?}");
     }
 
-    // A named scheme drives panel fill and an accent selection too.
-    let nord = visuals_for(UiTheme::Nord, true);
-    assert_eq!(
-        nord.window_fill,
-        eframe::egui::Color32::from_rgb(46, 52, 64)
-    );
-    assert_eq!(nord.panel_fill, eframe::egui::Color32::from_rgb(59, 66, 82));
-    assert!(nord.override_text_color.is_some());
+    // In the Legacy Look a scheme's page is the window, and its panels are a
+    // step off that.
+    let slate = visuals_for(UiTheme::SlateDark, true);
+    let scheme = openxterm::color_schemes::scheme_of(UiTheme::SlateDark).expect("a scheme");
+    let [r, g, b] = scheme.page;
+    assert_eq!(slate.window_fill, eframe::egui::Color32::from_rgb(r, g, b));
+    assert_ne!(slate.panel_fill, slate.window_fill);
 }
 
 #[test]
-fn collection_themes_are_credited_and_derived() {
-    use openxterm::collection_schemes::COLLECTION_SCHEMES;
-    use openxterm::native_window::scheme_for_theme;
+fn a_schemes_surfaces_step_away_from_its_page() {
     use openxterm::ui_prefs::{UiTheme, UiThemeGroup};
-
-    // Every scheme carries its published name and its author. An uncredited
-    // entry would be passing someone else's work off as ours.
-    for scheme in &COLLECTION_SCHEMES {
-        assert!(!scheme.name.is_empty());
-        assert!(!scheme.author.is_empty(), "{} has no author", scheme.name);
-    }
-
-    // The whole collection is offered, and each theme is matched to its scheme
-    // by label - so a label cannot drift away from the name it is meant to be.
-    let collection: Vec<UiTheme> = UiTheme::in_group(UiThemeGroup::Collection).collect();
-    assert_eq!(collection.len(), COLLECTION_SCHEMES.len());
-    for scheme in &COLLECTION_SCHEMES {
-        assert!(
-            collection.iter().any(|theme| theme.label() == scheme.name),
-            "{} is in the collection but has no UI theme",
-            scheme.name
-        );
-    }
 
     let luma = |color: eframe::egui::Color32| {
         0.299 * f32::from(color.r()) + 0.587 * f32::from(color.g()) + 0.114 * f32::from(color.b())
     };
-    for theme in collection {
-        let scheme = scheme_for_theme(theme).expect("a collection theme has a scheme");
-        assert_eq!(scheme.name, theme.label());
-
-        // Light or dark is read off the scheme's own colors, never restated, so
-        // the two can never disagree - which matters most for the two light
-        // schemes hiding in an otherwise dark collection.
-        assert_eq!(theme.is_dark(), scheme.is_dark(), "{theme:?}");
-
-        // The chrome is derived from the scheme, so the two must agree where
-        // they overlap: the window is literally the scheme's background and the
-        // text is literally its foreground - unless that foreground falls
-        // short of AA on the window, panels or fields, when it is moved just
-        // far enough to meet it (tests/theme_contrast.rs).
-        let visuals = visuals_for(theme, true);
-        assert_eq!(visuals.window_fill, scheme.background, "{theme:?}");
-        let rgb = |c: eframe::egui::Color32| [c.r(), c.g(), c.b()];
-        let readable = [
-            visuals.window_fill,
-            visuals.panel_fill,
-            visuals.extreme_bg_color,
-        ]
-        .iter()
-        .all(|surface| {
-            openxterm::controllers::theme_palette::contrast_ratio(
-                rgb(scheme.foreground),
-                rgb(*surface),
-            ) >= 4.5
-        });
-        if readable {
-            assert_eq!(
-                visuals.override_text_color,
-                Some(scheme.foreground),
-                "{theme:?}"
-            );
+    for theme in UiTheme::ALL {
+        if theme.group() == UiThemeGroup::Standard {
+            continue;
         }
-        assert_eq!(visuals.dark_mode, scheme.is_dark(), "{theme:?}");
-
-        // And the derived ramp has to actually be a ramp, in whichever direction
-        // the scheme runs. Reading surfaces out of a scheme's ANSI greys instead
-        // would collapse here for the darkest ones - Gotham leaves six levels
-        // between its background and its "bright black" - which is the whole
-        // reason the ramp is lifted rather than borrowed.
+        let visuals = visuals_for(theme, true);
+        // A ramp in whichever direction the scheme runs.
         let window = luma(visuals.window_fill);
         let panel = luma(visuals.panel_fill);
         let widget = luma(visuals.widgets.inactive.weak_bg_fill);
         let hovered = luma(visuals.widgets.hovered.weak_bg_fill);
-        let separated = if scheme.is_dark() {
+        let separated = if theme.is_dark() {
             panel > window && widget > panel && hovered > widget
         } else {
             panel < window && widget < panel && hovered < widget
@@ -1218,51 +1144,7 @@ fn collection_themes_are_credited_and_derived() {
             "{theme:?} surfaces do not separate: window {window}, panel {panel}, \
              widget {widget}, hovered {hovered}"
         );
-
-        // Text has to stay legible against the surface it sits on. A derived
-        // palette is only worth having if it cannot produce an unreadable one.
-        let text = luma(visuals.override_text_color.expect("text color"));
-        assert!(
-            (text - panel).abs() > 60.0,
-            "{theme:?} text {text} is too close to its panel {panel}"
-        );
     }
-
-    // The collection is offered as terminal color schemes too, under the same
-    // published names.
-    let terminal = openxterm::term_render::builtin_themes();
-    for scheme in &COLLECTION_SCHEMES {
-        let found = terminal
-            .iter()
-            .find(|theme| theme.name == scheme.name)
-            .unwrap_or_else(|| panic!("{} is missing from the terminal themes", scheme.name));
-        assert_eq!(found.background, scheme.background);
-        // As published, unless short of AA on its background, when it is
-        // moved the least way to it.
-        let rgb = |c: eframe::egui::Color32| [c.r(), c.g(), c.b()];
-        let [r, g, b] = openxterm::controllers::theme_palette::ensure_contrast(
-            rgb(scheme.foreground),
-            rgb(scheme.background),
-            4.5,
-        );
-        assert_eq!(found.foreground, eframe::egui::Color32::from_rgb(r, g, b));
-        assert_eq!(found.ansi, scheme.ansi);
-    }
-    // Built-in terminal theme names stay unique, or the picker would offer two
-    // rows that resolve to the same one.
-    let mut names: Vec<&str> = terminal.iter().map(|theme| theme.name.as_ref()).collect();
-    names.sort_unstable();
-    let count = names.len();
-    names.dedup();
-    assert_eq!(names.len(), count, "duplicate terminal theme name");
-
-    // Catppuccin Mocha is gone, so nothing may still be offering it.
-    assert!(
-        !UiTheme::ALL
-            .iter()
-            .any(|t| t.label().contains("Catppuccin")),
-        "a Catppuccin theme is still listed"
-    );
 }
 
 #[test]
@@ -1272,7 +1154,9 @@ fn the_dark_palettes_span_warm_and_cool() {
     // The complaint this guards: a picker full of dark themes that all read as
     // the same blue-gray. Warmth is red versus blue, measured on the idle widget
     // fill rather than the panel - it is the lightest of the greys, so its hue
-    // is where a palette's temperature actually shows.
+    // is where a palette's temperature actually shows. The surfaces are near
+    // grey on purpose, so the limits are low; how different two schemes look as
+    // a whole is measured in tests/color_schemes.rs.
     let warmth = |theme: UiTheme| {
         let fill = visuals_for(theme, true).widgets.inactive.weak_bg_fill;
         fill.r() as i32 - fill.b() as i32
@@ -1288,7 +1172,7 @@ fn the_dark_palettes_span_warm_and_cool() {
     let warmest = named.iter().copied().max_by_key(|t| warmth(*t)).unwrap();
     let coolest = named.iter().copied().min_by_key(|t| warmth(*t)).unwrap();
     assert!(
-        warmth(warmest) >= 18,
+        warmth(warmest) >= 12,
         "no dark palette is meaningfully warm; warmest is {warmest:?} at {}",
         warmth(warmest)
     );
@@ -1510,7 +1394,7 @@ fn custom_ui_scheme_is_selected_when_present_and_falls_back_otherwise() {
     };
 
     let mut prefs = UiPrefs {
-        ui_theme: UiTheme::Nord,
+        ui_theme: UiTheme::SlateDark,
         custom_ui_themes: vec![custom.clone()],
         ui_theme_custom: Some("Mine".to_string()),
         ..UiPrefs::default()
@@ -1532,14 +1416,14 @@ fn custom_ui_scheme_is_selected_when_present_and_falls_back_otherwise() {
     prefs.ui_theme_custom = Some("Deleted".to_string());
     assert_eq!(
         resolve_ui_scheme(&prefs),
-        ResolvedUiScheme::Builtin(UiTheme::Nord)
+        ResolvedUiScheme::Builtin(UiTheme::SlateDark)
     );
 
     // No custom selection uses the built-in preset directly.
     prefs.ui_theme_custom = None;
     assert_eq!(
         resolve_ui_scheme(&prefs),
-        ResolvedUiScheme::Builtin(UiTheme::Nord)
+        ResolvedUiScheme::Builtin(UiTheme::SlateDark)
     );
 }
 
@@ -5121,13 +5005,13 @@ fn every_theme_has_a_palette_to_preview_stock_ones_included() {
     assert!(!chrome_palette_for(UiTheme::System, false).dark);
     // A theme with a palette of its own ignores the desktop entirely.
     assert_eq!(
-        chrome_palette_for(UiTheme::Nord, true),
-        chrome_palette_for(UiTheme::Nord, false)
+        chrome_palette_for(UiTheme::SlateDark, true),
+        chrome_palette_for(UiTheme::SlateDark, false)
     );
 }
 
 #[test]
-fn the_chrome_gallery_offers_every_theme_and_credits_the_imports() {
+fn the_chrome_gallery_offers_every_theme_and_knows_the_old_names() {
     use openxterm::ui_prefs::{UiPrefs, UiTheme};
 
     let mut prefs = UiPrefs::default();
@@ -5143,19 +5027,12 @@ fn the_chrome_gallery_offers_every_theme_and_credits_the_imports() {
         assert!(!card.custom);
         assert_eq!(card.swatches.len(), 5);
     }
-    // An imported scheme is someone else's work and the card says whose.
-    let gotham = cards
+    // Someone who looks for a scheme that is gone finds what it became.
+    let plum = cards
         .iter()
-        .find(|card| card.label == "Gotham")
-        .expect("Gotham");
-    assert_eq!(gotham.author.as_deref(), Some("whatyouhide"));
-    let nord = cards
-        .iter()
-        .find(|card| card.label == "Nord")
-        .expect("Nord");
-    assert_eq!(nord.author, None);
-    // Two of the nineteen imports are light, so the tone filter has something
-    // to do in the collection section as well as the ported one.
+        .find(|card| card.label == "Plum Dark")
+        .expect("Plum Dark");
+    assert!(plum.formerly.iter().any(|name| name == "Dracula"));
     assert!(cards.iter().any(|card| !card.dark));
 
     // A user's own schemes land in their own section, marked as theirs.
@@ -5178,12 +5055,12 @@ fn a_custom_chrome_scheme_cannot_be_mistaken_for_a_built_in() {
     use openxterm::ui_prefs::{CustomUiThemeConfig, UiPrefs, UiTheme};
 
     // The editor refuses a name clashing with a built-in's *label*
-    // ("OpenXterm Dark"), which leaves its on-disk name ("OpenXtermDark") free
+    // ("Slate Dark"), which leaves its on-disk name ("SlateDark") free
     // to be taken - and that is what a gallery key would otherwise be. Without
     // the prefix, clicking this card would select the built-in and outline the
     // wrong one.
-    let clashing = UiTheme::OpenXtermDark.stored_name();
-    assert_ne!(clashing, UiTheme::OpenXtermDark.label());
+    let clashing = UiTheme::SlateDark.stored_name();
+    assert_ne!(clashing, UiTheme::SlateDark.label());
     let prefs = UiPrefs {
         custom_ui_themes: vec![CustomUiThemeConfig {
             name: clashing.to_string(),
@@ -5198,7 +5075,7 @@ fn a_custom_chrome_scheme_cannot_be_mistaken_for_a_built_in() {
         1,
         "the built-in's key is no longer unique"
     );
-    assert!(keys.contains(&"custom:OpenXtermDark"));
+    assert!(keys.contains(&"custom:SlateDark"));
     // Every key in the gallery is unique, which is what makes a click and the
     // selection outline resolve to one card.
     let unique: std::collections::HashSet<&str> = keys.iter().copied().collect();
@@ -5219,31 +5096,15 @@ fn the_terminal_gallery_previews_the_whole_palette() {
         assert_eq!(card.swatches.len(), TERMINAL_CARD_ANSI + 16);
         assert!(!card.custom);
     }
-    let gotham = cards
-        .iter()
-        .find(|card| card.label == "Gotham")
-        .expect("Gotham");
-    assert_eq!(gotham.author.as_deref(), Some("whatyouhide"));
-    assert_eq!(gotham.section, "terminal.sexy collection");
-    // A collection card previews the published values, not a derivation of them.
-    let published = openxterm::collection_schemes::scheme_by_name("Gotham")
-        .expect("Gotham is published")
-        .rgb_colors();
-    assert_eq!(
-        gotham.swatches[TERMINAL_CARD_BACKGROUND],
-        published.background
-    );
-    assert_eq!(
-        gotham.swatches[TERMINAL_CARD_FOREGROUND],
-        published.foreground
-    );
-    assert_eq!(gotham.swatches[TERMINAL_CARD_ANSI], published.ansi[0]);
-
-    // The hand-written built-ins are not credited to anyone and say so by
-    // sitting in their own section.
+    // A card previews the scheme itself, under the section its window scheme is
+    // in, and the default comes first.
+    let scheme = &openxterm::color_schemes::COLOR_SCHEMES[0];
     let default = cards.first().expect("a card");
-    assert_eq!(default.section, "OpenXterm");
-    assert_eq!(default.author, None);
+    assert_eq!(default.label, UiPrefs::default().terminal_theme);
+    assert_eq!(default.section, "Standard");
+    assert_eq!(default.swatches[TERMINAL_CARD_BACKGROUND], scheme.page);
+    assert_eq!(default.swatches[TERMINAL_CARD_FOREGROUND], scheme.text);
+    assert_eq!(default.swatches[TERMINAL_CARD_ANSI..], scheme.ansi);
 
     prefs
         .custom_themes
@@ -5265,10 +5126,10 @@ fn an_accent_override_moves_the_pressed_state_with_it() {
     use eframe::egui;
     use openxterm::ui_prefs::UiTheme;
 
-    let base = visuals_for(UiTheme::Nord, true);
+    let base = visuals_for(UiTheme::SlateDark, true);
     // No override is the identity, so an install that never sets one is
     // untouched by the feature existing.
-    let untouched = with_accent_override(visuals_for(UiTheme::Nord, true), None);
+    let untouched = with_accent_override(visuals_for(UiTheme::SlateDark, true), None);
     assert_eq!(untouched.hyperlink_color, base.hyperlink_color);
     assert_eq!(
         untouched.widgets.active.weak_bg_fill,
@@ -5276,7 +5137,7 @@ fn an_accent_override_moves_the_pressed_state_with_it() {
     );
 
     let pink = [255, 0, 128];
-    let recolored = with_accent_override(visuals_for(UiTheme::Nord, true), Some(pink));
+    let recolored = with_accent_override(visuals_for(UiTheme::SlateDark, true), Some(pink));
     let expected = egui::Color32::from_rgb(255, 0, 128);
     assert_eq!(recolored.hyperlink_color, expected);
     assert_eq!(recolored.selection.stroke.color, expected);

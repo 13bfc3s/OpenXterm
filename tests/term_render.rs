@@ -1,5 +1,5 @@
 use eframe::egui::{Color32, FontId};
-use openxterm::term_render::{effective_colors, line_layout, url_at, TermTheme, BUILTIN_THEMES};
+use openxterm::term_render::{builtin_themes, effective_colors, line_layout, url_at, TermTheme};
 use openxterm::term_screen::TerminalBuffer;
 
 #[test]
@@ -63,7 +63,7 @@ fn test_theme() -> TermTheme {
     TermTheme {
         foreground: FG,
         background: BG,
-        ..BUILTIN_THEMES[0].clone()
+        ..builtin_themes().swap_remove(0)
     }
 }
 
@@ -225,18 +225,16 @@ fn themes_recolor_the_named_ansi_slots() {
     use openxterm::term_render::{theme_by_name, themed_color};
     use openxterm::term_screen::TermColor;
 
-    let solarized = theme_by_name("Solarized Dark", &[]);
-    assert_eq!(
-        themed_color(TermColor::Indexed(1), &solarized),
-        Color32::from_rgb(220, 50, 47)
-    );
+    let slate = theme_by_name("Slate Dark", &[]);
+    assert_ne!(slate.ansi[1], theme_by_name("Dark", &[]).ansi[1]);
+    assert_eq!(themed_color(TermColor::Indexed(1), &slate), slate.ansi[1]);
     // The 256-color cube stays theme-independent.
     assert_eq!(
-        themed_color(TermColor::Indexed(196), &solarized),
+        themed_color(TermColor::Indexed(196), &slate),
         Color32::from_rgb(255, 0, 0)
     );
     // Unknown names fall back to the default theme.
-    assert_eq!(theme_by_name("nope", &[]).name, "OpenXterm Dark");
+    assert_eq!(theme_by_name("nope", &[]).name, "Dark");
 }
 
 #[test]

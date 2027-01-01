@@ -114,46 +114,27 @@ pub const fn stock_palette(dark: bool) -> ChromePalette {
 
 /// The palette a built-in scheme has in the modern look.
 ///
-/// The Legacy Look draws the window in a scheme's panel shade and its
-/// background only behind what floats. Here the window is one page, so a
-/// scheme known by its background gets that as the page: Nord's is `#2e3440`,
-/// not the lighter shade its panels have.
+/// The Legacy Look fills the window with a shade a step off a scheme's page.
+/// Here the window is the page, the same one its terminals have.
 pub fn palette(theme: UiTheme, system_dark: bool) -> ChromePalette {
-    let Some(mut palette) = palette_for(theme) else {
+    let Some(palette) = palette_for(theme) else {
         return stock_palette(match theme {
             UiTheme::Light => false,
             UiTheme::Dark => true,
             _ => system_dark,
         });
     };
-    let page_is_background = matches!(
-        theme,
-        UiTheme::GraphiteDark
-            | UiTheme::GraphiteLight
-            | UiTheme::InkDark
-            | UiTheme::InkLight
-            | UiTheme::EmberDark
-            | UiTheme::EmberLight
-            | UiTheme::MossDark
-            | UiTheme::MossLight
-            | UiTheme::Nord
-            | UiTheme::SolarizedDark
-            | UiTheme::SolarizedLight
-            | UiTheme::GruvboxDark
-            | UiTheme::GruvboxLight
-    );
-    if page_is_background {
-        palette.panel = palette.background;
+    if theme.group() == UiThemeGroup::Standard {
+        return palette;
     }
-    // The ramp an imported scheme gets sets its fields darker than its page,
-    // which on a light page is a grey slab.
-    if !palette.dark && (page_is_background || theme.group() == UiThemeGroup::Collection) {
-        palette.inset = mix(palette.panel, WHITE, 0.6);
+    let palette = ChromePalette {
+        panel: palette.background,
+        ..palette
+    };
+    ChromePalette {
+        background: surfaces(&palette).raised,
+        ..palette
     }
-    if page_is_background {
-        palette.background = surfaces(&palette).raised;
-    }
-    palette
 }
 
 /// The modern look's surfaces for `palette`.

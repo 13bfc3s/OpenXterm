@@ -510,8 +510,7 @@ impl NativeWorkstationApp {
                 ThemeCardKind::Chrome,
             );
             // What the scheme on screen actually reads like. A palette built or
-            // imported by eye gives no way to know its text landed at 2.4:1,
-            // and the two light collection schemes are genuinely thin.
+            // imported by eye gives no way to know its text landed at 2.4:1.
             chrome_contrast_ui(ui, "Text contrast", &palette);
             let Some(key) = picked else {
                 return false;

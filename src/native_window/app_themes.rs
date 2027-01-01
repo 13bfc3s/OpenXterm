@@ -74,9 +74,9 @@ impl NativeWorkstationApp {
             "Saving under a name you already used updates that scheme. Saving also selects it.",
         );
         // Ten colors is a lot to pick by hand, and the derivation that builds
-        // the nineteen imported schemes' chrome works on any scheme at all - so
-        // it is offered as a starting point rather than reserved for the
-        // bundled ones. This is what "make the window match my terminal" was.
+        // the built-in schemes' chrome works on any scheme at all, so it is
+        // offered as a starting point. This is what "make the window match my
+        // terminal" was.
         ui.horizontal_wrapped(|ui| {
             let scheme_name = self.prefs.terminal_theme.clone();
             if ui
@@ -270,11 +270,9 @@ impl NativeWorkstationApp {
                     .collect();
                 let theme = crate::term_render::theme_by_name(&self.prefs.terminal_theme, &custom);
                 let rgb = |color: eframe::egui::Color32| [color.r(), color.g(), color.b()];
-                let author = crate::collection_schemes::scheme_by_name(&theme.name)
-                    .map(|scheme| scheme.author);
                 let text = scheme_io::export_scheme(
                     &theme.name,
-                    author,
+                    None,
                     rgb(theme.background),
                     rgb(theme.foreground),
                     &theme.ansi.map(rgb),

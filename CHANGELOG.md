@@ -10,22 +10,24 @@ for the GitHub release, and refuses to publish if the section is missing.
 
 ### Color schemes
 
-- Eight new window schemes, four families in dark and light: **Graphite** (plain
-  greys), **Ink** (blue-black and teal), **Ember** (warm, with orange) and
-  **Moss** (green-grey, with sage). Their surfaces stay near grey; the accent
-  carries the color.
-- Every OpenXterm and ported window scheme now has a terminal scheme of the same
-  name, so the window and its terminals can match: the eight new ones, Nord,
-  Solarized Light, Gruvbox Dark and Light, Dracula, Tokyo Night, One Dark,
-  Espresso and High Contrast are new under Settings > Terminal. A scheme you
-  made yourself under one of these names is still the one that is used.
+- All color schemes are new, for the window and for the terminal. There were 41
+  and 39, and many looked alike. Now there are twenty, and no two do: **Dark**,
+  **Light**, **High Contrast** in dark and light, and eight families in dark and
+  light: **Graphite** (grey), **Slate** (blue-grey), **Ink** (teal), **Moss**
+  (green), **Brass** (yellow), **Ember** (orange), **Rose** (pink) and **Plum**
+  (violet).
+- Every scheme is there for the window and for the terminal under the same name,
+  on the same background, so the two can match.
+- Every color of a terminal scheme can be read on its background.
+- If you used a scheme that is gone, you get the nearest new one: Nord and One
+  Dark become Slate Dark, Dracula becomes Plum Dark, Gruvbox becomes Brass, for
+  example. Typing an old name in the scheme list finds its successor. Schemes
+  you made yourself stay as they are, and an old one can be brought back with
+  Settings > Terminal > Import or export a color scheme.
 - In the modern look, a scheme's accent keeps its own color. It used to be
-  blended with white until it could be read as text, which left Nord's blue
-  nearly white; now only its lightness moves, and less.
-- In the modern look, Nord, Solarized and Gruvbox are drawn on the background
-  they are known for, not on the lighter shade of their panels. Text fields in
-  light schemes are light.
-- The Legacy look draws the schemes it had as it did.
+  blended with white until it could be read as text.
+- In the modern look, the window has the background of its scheme, and text
+  fields in light schemes are light.
 
 ### Fixed
 

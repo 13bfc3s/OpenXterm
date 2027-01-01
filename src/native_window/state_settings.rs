@@ -3,7 +3,7 @@
 //! preferences are `NativeWorkstationApp::prefs`.
 
 /// Something that opens under its row in Settings. They start closed: a page
-/// is for reading what is set, and a gallery of thirty schemes or an empty form
+/// is for reading what is set, and a gallery of schemes or an empty form
 /// is only in the way until it is asked for.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum SettingsDrawer {

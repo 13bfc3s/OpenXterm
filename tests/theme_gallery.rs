@@ -2,11 +2,11 @@
 
 use openxterm::controllers::theme_gallery::{filter, result_summary, sections, ThemeCard, Tone};
 
-fn card(label: &str, section: &str, author: Option<&str>, dark: bool) -> ThemeCard {
+fn card(label: &str, section: &str, formerly: &[&str], dark: bool) -> ThemeCard {
     ThemeCard {
         key: label.to_string(),
         label: label.to_string(),
-        author: author.map(str::to_owned),
+        formerly: formerly.iter().map(|name| name.to_string()).collect(),
         section: section.to_string(),
         dark,
         swatches: vec![[0, 0, 0], [255, 255, 255]],
@@ -16,23 +16,13 @@ fn card(label: &str, section: &str, author: Option<&str>, dark: bool) -> ThemeCa
 
 fn sample() -> Vec<ThemeCard> {
     vec![
-        card("System default", "Stock", None, true),
-        card("Light", "Stock", None, false),
-        card("OpenXterm Dark", "OpenXterm", None, true),
-        card("Solarized Dark", "Ported", None, true),
-        card("Solarized Light", "Ported", None, false),
-        card(
-            "Mostly Bright",
-            "terminal.sexy collection",
-            Some("m83"),
-            false,
-        ),
-        card(
-            "Gotham",
-            "terminal.sexy collection",
-            Some("whatyouhide"),
-            true,
-        ),
+        card("System default", "Standard", &[], true),
+        card("Light", "Standard", &[], false),
+        card("Slate Dark", "Dark", &["Nord", "One Dark"], true),
+        card("Plum Dark", "Dark", &["Dracula"], true),
+        card("Slate Light", "Light", &[], false),
+        card("Brass Light", "Light", &["Solarized Light"], false),
+        card("Seaside", "Your schemes", &[], true),
     ]
 }
 
@@ -43,18 +33,17 @@ fn an_unfiltered_gallery_shows_everything_in_catalog_order() {
     assert_eq!(shown.len(), cards.len());
     let labels: Vec<&str> = shown.iter().map(|card| card.label.as_str()).collect();
     assert_eq!(labels[0], "System default");
-    assert_eq!(labels[labels.len() - 1], "Gotham");
+    assert_eq!(labels[labels.len() - 1], "Seaside");
 }
 
 #[test]
 fn the_tone_filter_answers_the_question_a_name_cannot() {
-    // "I want a light one" is the most common way to narrow thirty-odd schemes
-    // and the one thing a name never tells you: `Mostly Bright` and `Dawn`
-    // sound alike and only one of them is light.
+    // "I want a light one" is the most common way to narrow the schemes, and
+    // the name of one somebody made need not tell.
     let cards = sample();
     let light = filter(&cards, "", Tone::Light);
     let labels: Vec<&str> = light.iter().map(|card| card.label.as_str()).collect();
-    assert_eq!(labels, ["Light", "Solarized Light", "Mostly Bright"]);
+    assert_eq!(labels, ["Light", "Slate Light", "Brass Light"]);
     let dark = filter(&cards, "", Tone::Dark);
     assert_eq!(dark.len(), cards.len() - light.len());
     for tone in Tone::ALL {
@@ -65,30 +54,32 @@ fn the_tone_filter_answers_the_question_a_name_cannot() {
 #[test]
 fn every_term_has_to_hit_so_a_second_word_narrows() {
     let cards = sample();
-    assert_eq!(filter(&cards, "solarized", Tone::Any).len(), 2);
-    let narrowed = filter(&cards, "solarized light", Tone::Any);
-    assert_eq!(narrowed.len(), 1);
-    assert_eq!(narrowed[0].label, "Solarized Light");
+    assert_eq!(filter(&cards, "slate", Tone::Any).len(), 2);
+    let narrowed = filter(&cards, "slate light", Tone::Any);
     // If terms were OR-ed this would also match every other light scheme.
-    assert!(!narrowed.iter().any(|card| card.label == "Mostly Bright"));
+    assert_eq!(narrowed.len(), 1);
+    assert_eq!(narrowed[0].label, "Slate Light");
 }
 
 #[test]
-fn the_query_reaches_the_author_and_the_section() {
+fn the_query_reaches_former_names_and_the_section() {
     let cards = sample();
-    // Someone who knows the collection looks for the author, not the name.
-    let by_author = filter(&cards, "whatyouhide", Tone::Any);
-    assert_eq!(by_author.len(), 1);
-    assert_eq!(by_author[0].label, "Gotham");
-    // And typing a family name is a reasonable way to ask for a whole section.
-    assert_eq!(filter(&cards, "ported", Tone::Any).len(), 2);
-    assert_eq!(filter(&cards, "terminal.sexy", Tone::Any).len(), 2);
+    // Someone who used a scheme that is gone types the name they know.
+    for (known, now) in [("dracula", "Plum Dark"), ("nord", "Slate Dark")] {
+        let found = filter(&cards, known, Tone::Any);
+        assert_eq!(found.len(), 1, "{known}");
+        assert_eq!(found[0].label, now);
+    }
+    // And typing a section's name is a reasonable way to ask for all of it.
+    assert_eq!(filter(&cards, "standard", Tone::Any).len(), 2);
+    assert_eq!(filter(&cards, "yours", Tone::Any).len(), 0);
+    assert_eq!(filter(&cards, "your schemes", Tone::Any).len(), 1);
 }
 
 #[test]
 fn matching_ignores_case_and_surrounding_space() {
     let cards = sample();
-    assert_eq!(filter(&cards, "  GOTHAM  ", Tone::Any).len(), 1);
+    assert_eq!(filter(&cards, "  SEASIDE  ", Tone::Any).len(), 1);
     // Trimming to empty is the unfiltered case, not a query for the empty
     // string - which would match everything anyway, but by accident.
     assert_eq!(filter(&cards, "   ", Tone::Any).len(), cards.len());
@@ -97,8 +88,8 @@ fn matching_ignores_case_and_surrounding_space() {
 #[test]
 fn the_two_filters_compose() {
     let cards = sample();
-    assert_eq!(filter(&cards, "solarized", Tone::Light).len(), 1);
-    assert!(filter(&cards, "gotham", Tone::Light).is_empty());
+    assert_eq!(filter(&cards, "slate", Tone::Light).len(), 1);
+    assert!(filter(&cards, "seaside", Tone::Light).is_empty());
 }
 
 #[test]
@@ -107,10 +98,7 @@ fn sections_keep_the_catalogs_order_not_the_alphabet() {
     let shown = filter(&cards, "", Tone::Any);
     let grouped = sections(&shown);
     let headings: Vec<&str> = grouped.iter().map(|(name, _)| name.as_str()).collect();
-    assert_eq!(
-        headings,
-        ["Stock", "OpenXterm", "Ported", "terminal.sexy collection"]
-    );
+    assert_eq!(headings, ["Standard", "Dark", "Light", "Your schemes"]);
     assert_eq!(grouped[0].1.len(), 2);
     // Nothing is lost or duplicated in the grouping.
     let total: usize = grouped.iter().map(|(_, bucket)| bucket.len()).sum();
@@ -122,9 +110,9 @@ fn an_emptied_section_disappears_rather_than_reordering_the_rest() {
     let cards = sample();
     let grouped = sections(&filter(&cards, "", Tone::Light));
     let headings: Vec<&str> = grouped.iter().map(|(name, _)| name.as_str()).collect();
-    // "OpenXterm" held only a dark scheme, so it is gone - and the surviving
-    // sections are still in their catalog order.
-    assert_eq!(headings, ["Stock", "Ported", "terminal.sexy collection"]);
+    // "Dark" and "Your schemes" held only dark ones, so they are gone - and the
+    // surviving sections are still in their catalog order.
+    assert_eq!(headings, ["Standard", "Light"]);
 }
 
 #[test]
@@ -132,9 +120,9 @@ fn a_section_split_by_another_keeps_its_first_position() {
     // Defensive: the catalogs are grouped, but a custom scheme appended to the
     // end of a list must not make its section appear twice.
     let cards = vec![
-        card("A", "First", None, true),
-        card("B", "Second", None, true),
-        card("C", "First", None, true),
+        card("A", "First", &[], true),
+        card("B", "Second", &[], true),
+        card("C", "First", &[], true),
     ];
     let grouped = sections(&filter(&cards, "", Tone::Any));
     assert_eq!(grouped.len(), 2);

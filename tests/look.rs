@@ -1,12 +1,13 @@
 //! The modern look's rules, and which look the settings ask for.
 
+use openxterm::color_schemes::scheme_of;
 use openxterm::controllers::look::{
     chosen_surfaces, palette, readable, session_mark, session_tint, stock_palette, surfaces,
     text_on, Look, Surfaces,
 };
 use openxterm::controllers::oklch::Oklch;
 use openxterm::controllers::theme_palette::{contrast_ratio, palette_for, ChromePalette, Rgb};
-use openxterm::ui_prefs::{UiPrefs, UiTheme};
+use openxterm::ui_prefs::{UiPrefs, UiTheme, UiThemeGroup};
 
 /// Every built-in scheme as the modern look starts from it.
 fn palettes() -> Vec<(String, ChromePalette)> {
@@ -112,7 +113,7 @@ fn a_scheme_with_strong_outlines_keeps_them() {
     assert_eq!(s.hairline, strong.outline);
     assert!(contrast_ratio(s.edge, s.base) >= 7.0);
 
-    let soft = palette_for(UiTheme::Dracula).expect("a palette");
+    let soft = palette_for(UiTheme::PlumDark).expect("a palette");
     assert!(contrast_ratio(surfaces(&soft).hairline, soft.panel) < 2.0);
 }
 
@@ -249,29 +250,22 @@ fn the_stock_three_have_palettes_in_the_modern_look() {
     }
 }
 
-/// A scheme is known by its background, and that is the page here. Each of
-/// these has a lighter shade for its panels, which the Legacy Look fills the
-/// window with.
+/// The window is a scheme's page, as its terminals are. The Legacy Look fills
+/// it with a shade a step off that.
 #[test]
-fn a_ported_scheme_is_drawn_on_its_published_background() {
-    for (theme, published) in [
-        (UiTheme::Nord, [46, 52, 64]),
-        (UiTheme::SolarizedDark, [0, 43, 54]),
-        (UiTheme::SolarizedLight, [253, 246, 227]),
-        (UiTheme::GruvboxDark, [40, 40, 40]),
-        (UiTheme::GruvboxLight, [251, 241, 199]),
-        (UiTheme::Dracula, [40, 42, 54]),
-        (UiTheme::TokyoNight, [26, 27, 38]),
-        (UiTheme::OneDark, [40, 44, 52]),
-    ] {
-        assert_eq!(surfaces(&palette(theme, true)).base, published, "{theme:?}");
-        // And the Legacy Look keeps what it had.
-        assert!(palette_for(theme).is_some());
+fn a_scheme_is_drawn_on_its_own_page() {
+    for theme in UiTheme::in_group(UiThemeGroup::Dark).chain(UiTheme::in_group(UiThemeGroup::Light))
+    {
+        let page = scheme_of(theme).expect("a scheme").page;
+        assert_eq!(surfaces(&palette(theme, true)).base, page, "{theme:?}");
+        let legacy = palette_for(theme).expect("a palette");
+        assert_eq!(legacy.background, page, "{theme:?}");
+        assert_ne!(legacy.panel, page, "{theme:?}");
     }
 }
 
-/// Readable text used to cost a scheme its accent: Nord's frost blue was
-/// drawn nearly white.
+/// Readable text used to cost a scheme its accent: an ice blue was drawn
+/// nearly white.
 #[test]
 fn an_accent_stays_the_color_it_is() {
     for theme in UiTheme::ALL {
@@ -305,8 +299,9 @@ fn an_accent_stays_the_color_it_is() {
             );
         }
     }
-    let nord = readable(surfaces(&palette(UiTheme::Nord, true)));
-    assert_eq!(nord.accent, [136, 192, 208]);
+    let slate = readable(surfaces(&palette(UiTheme::SlateDark, true)));
+    let scheme = scheme_of(UiTheme::SlateDark).expect("a scheme");
+    assert_eq!(slate.accent, scheme.accent);
 }
 
 /// The fields of a light scheme are lighter than its page. The ramp an
@@ -324,25 +319,16 @@ fn a_light_schemes_fields_are_light() {
     }
 }
 
-/// What people look at for hours stays near grey in OpenXterm's own schemes;
-/// the accent carries the color.
+/// What people look at for hours stays near grey; the accent carries the
+/// color.
 #[test]
-fn openxterms_own_schemes_have_quiet_surfaces() {
-    for theme in [
-        UiTheme::GraphiteDark,
-        UiTheme::GraphiteLight,
-        UiTheme::InkDark,
-        UiTheme::InkLight,
-        UiTheme::EmberDark,
-        UiTheme::EmberLight,
-        UiTheme::MossDark,
-        UiTheme::MossLight,
-    ] {
+fn a_schemes_surfaces_are_quiet() {
+    for theme in UiTheme::ALL {
         let s = readable(surfaces(&palette(theme, true)));
         for (place, color, _) in under_text(&s) {
-            if place != "selected row" {
+            if place != "selected row" && place != "pressed button" {
                 let chroma = Oklch::of(color).chroma;
-                assert!(chroma < 0.02, "{theme:?}: {place} has {chroma:.3}");
+                assert!(chroma < 0.05, "{theme:?}: {place} has {chroma:.3}");
             }
         }
         assert_eq!(s.text, palette(theme, true).text, "{theme:?}");

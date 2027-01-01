@@ -100,7 +100,6 @@ pub(super) fn theme_card_ui(
     // it is a label in this window, and a scheme whose foreground happens to
     // match the gallery background must still be selectable by name.
     let text_color = ui.visuals().text_color();
-    let weak_color = ui.visuals().weak_text_color();
     painter.text(
         pos2(rect.min.x + 2.0, preview.max.y + 4.0),
         Align2::LEFT_TOP,
@@ -108,21 +107,13 @@ pub(super) fn theme_card_ui(
         FontId::proportional(12.5),
         text_color,
     );
-    if let Some(author) = &card.author {
-        painter.text(
-            pos2(rect.min.x + 2.0, preview.max.y + 19.0),
-            Align2::LEFT_TOP,
-            format!("by {author}"),
-            FontId::proportional(11.0),
-            weak_color,
-        );
-    } else if card.custom {
+    if card.custom {
         painter.text(
             pos2(rect.min.x + 2.0, preview.max.y + 19.0),
             Align2::LEFT_TOP,
             "yours",
             FontId::proportional(11.0),
-            weak_color,
+            ui.visuals().weak_text_color(),
         );
     }
 
@@ -138,11 +129,11 @@ pub(super) fn theme_card_ui(
         ui.ctx()
             .set_cursor_icon(eframe::egui::CursorIcon::PointingHand);
     }
-    // The picture is decorative; the name and the author are the label.
-    let accessible = match (&card.author, card.custom) {
-        (Some(author), _) => format!("{} by {author}", card.label),
-        (None, true) => format!("{}, your scheme", card.label),
-        (None, false) => card.label.clone(),
+    // The picture is decorative; the name is the label.
+    let accessible = if card.custom {
+        format!("{}, your scheme", card.label)
+    } else {
+        card.label.clone()
     };
     response.widget_info(|| {
         eframe::egui::WidgetInfo::selected(
@@ -158,12 +149,11 @@ pub(super) fn theme_card_ui(
 /// A filterable gallery of scheme cards. Returns the key of a card that was
 /// clicked this frame.
 ///
-/// This replaced a combo box listing thirty-odd names. A name is not a preview,
-/// and a flat list of thirty is not a menu: `Dawn` and `Mostly Bright` sound
-/// alike and only one of them is light, and nothing short of selecting a scheme
-/// and looking at the window told you which. The filter box and the lightness
-/// filter are what make the set navigable; the summary line under them is what
-/// makes an empty result legible rather than looking like a failure.
+/// This replaced a combo box. A name is not a preview, and nothing short of
+/// selecting a scheme and looking at the window told you what it looks like.
+/// The filter box and the lightness filter narrow the set; the summary line
+/// under them is what makes an empty result legible rather than looking like a
+/// failure.
 pub(super) fn theme_gallery_ui(
     ui: &mut eframe::egui::Ui,
     cards: &[crate::controllers::theme_gallery::ThemeCard],
@@ -181,7 +171,7 @@ pub(super) fn theme_gallery_ui(
         ui.add(
             eframe::egui::TextEdit::singleline(query)
                 .hint_text(format!(
-                    "{}  Name or author",
+                    "{}  Name",
                     egui_phosphor::regular::MAGNIFYING_GLASS
                 ))
                 .margin(vec2(8.0, 5.0))
@@ -222,9 +212,7 @@ pub(super) fn theme_gallery_ui(
         for (section, bucket) in sections(&shown) {
             ui.label(RichText::new(section).small().strong());
             // Room for a second line only where a card has one.
-            let two_lines = bucket
-                .iter()
-                .any(|card| card.author.is_some() || card.custom);
+            let two_lines = bucket.iter().any(|card| card.custom);
             let height = CARD_PREVIEW_HEIGHT + if two_lines { 36.0 } else { 21.0 };
             for line in bucket.chunks(columns) {
                 ui.horizontal(|ui| {

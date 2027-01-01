@@ -35,16 +35,16 @@ drawn up to 0.6. Every scheme works in both.
   surfaces never move. A scheme with strong outlines (High contrast) keeps them.
   A scheme the user made is drawn with the colors they picked
   (`chosen_surfaces`).
-- **A scheme is drawn on its background.** `look::palette` gives the palette a
+- **A scheme is drawn on its page.** `look::palette` gives the palette a
   built-in scheme has in the modern look. The Legacy look fills the window with
-  a scheme's panel shade; the modern one uses the background the scheme is known
-  by. The terminal scheme of the same name has that background too, so window
-  and terminal are one surface.
+  a shade a step off a scheme's page; the modern one uses the page itself. The
+  terminal scheme of the same name has that page too, so window and terminal are
+  one surface.
 - **Readable, and still itself.** `controllers::oklch::with_contrast` moves a
   color's lightness and keeps its hue and strength. Blending with white, which
   is what `ensure_contrast` does, washes an accent out. An accent is therefore
   two colors: `accent` for marks (a switch, a checkbox, the main button, the
-  focus ring), which need 3:1 and so mostly stay as published, and `link` for
+  focus ring), which need 3:1 and so mostly stay as they are, and `link` for
   the accent as text.
 - **Color carries meaning.** Controls are neutral. The accent marks what is
   selected, focused or on, and the one main button of a dialog. A session's own
@@ -63,11 +63,8 @@ bars, the main button, checkboxes) are in `native_window/skin.rs`.
 ## How a scheme is picked
 
 Both pickers - application chrome and terminal colors - are **galleries of
-preview cards**, not lists of names. A name is not a preview, and at
-forty-one chrome schemes and thirty-nine terminal ones a flat list is a
-haystack: `Dawn` and `Mostly Bright` sound alike and only one of them is light,
-and nothing short of selecting a scheme and looking at the window told you
-which.
+preview cards**, not lists of names. A name is not a preview, and nothing
+short of selecting a scheme and looking at the window told you what it was.
 
 In Settings the galleries, like the scheme and profile forms, start closed: the
 row shows the scheme in use and its colors, and its button opens the gallery
@@ -78,8 +75,9 @@ was.
 Each card previews the scheme in the scheme's own colors - a chrome card as a
 miniature window (panel band, widget, accent, text), a terminal card as its
 background carrying all sixteen ANSI slots and a line of sample text. Above the
-cards are a filter box (matching name, author *and* section, so typing
-`whatyouhide` or `ported` both work) and an **All / Dark / Light** filter. The
+cards are a filter box and an **All / Dark / Light** filter. The box matches the
+name, the section, and the names of the schemes a scheme took the place of, so
+typing `dracula` finds Plum Dark. The
 line under them says what the filter did, and names the filter when nothing
 matched - a gallery that silently shows nothing is indistinguishable from one
 that failed.
@@ -104,11 +102,7 @@ uses, and the hover explains what the grade means.
 
 This exists because ten colors picked by eye is exactly where a 2.4:1 panel gets
 saved and selected without anyone noticing until they try to read something on
-it. It also surfaces a fact about the bundled set rather than hiding it:
-**`Mostly Bright` reaches 4.46:1 on the window and 3.79:1 on widgets**, which
-misses AA by a hair. It is an imported scheme and stays faithful to what its
-author published - `no_built_in_palette_is_illegible` in `tests/theme_palette.rs`
-holds the floor at "not `Fail`", not at AA, for that reason.
+it. The built-in ones meet AA (`tests/look.rs`, `tests/theme_contrast.rs`).
 
 `controllers::theme_palette` has the math: `relative_luminance` (WCAG's
 linearized luminance, deliberately distinct from the Rec. 601 `perceived_luma`
@@ -120,14 +114,14 @@ used for light-or-dark and for label text), `contrast_ratio`, and
 Three routes, in increasing order of effort:
 
 - **Accent override** (`UiPrefs::ui_accent`). Replaces the selected scheme's
-  highlight color and nothing else - "I like Nord but not that blue" was
+  highlight color and nothing else - "I like this but not that blue" was
   otherwise a ten-picker job. The pressed-widget fill is pulled along with it,
   because an accent that changed the selection and the links but not the button
   you just pressed reads as a bug rather than a setting. Applied by
   `native_window::with_accent_override` after the visuals are built, so it
   reaches the three stock themes too, which have no palette to override.
 - **Derive a chrome scheme from a terminal scheme.** The derivation that builds
-  the nineteen imported schemes' chrome works on *any* scheme, so
+  the built-in schemes' chrome works on *any* scheme, so
   **Appearance ▸ Custom chrome schemes ▸ Start from '<scheme>'** runs it on the
   selected terminal scheme and loads the result into the editor - named after
   its source, made unique, and not saved, so it can be adjusted first. There is
@@ -151,20 +145,19 @@ asked for:
 
 | Format | Shape | Why |
 | --- | --- | --- |
-| terminal.sexy JSON | `{"name", "author", "background", "foreground", "color": [16]}` | what the bundled collection is published in, and what export writes |
+| terminal.sexy JSON | `{"name", "author", "background", "foreground", "color": [16]}` | what many schemes are published in, and what export writes |
 | Windows Terminal JSON | named slots (`black`, `brightPurple`) | the other format schemes are commonly published in; `magenta` is accepted for `purple` |
 | Xresources | `*.color0: #073642` | every `.Xresources` and `.Xdefaults` on the internet |
 
 Colors are read as `#rrggbb`, `#rgb`, bare hex, and X11's own `rgb:rr/gg/bb`.
 Export writes terminal.sexy JSON, so export and import are inverses -
-`every_bundled_scheme_survives_a_round_trip` checks that against all nineteen -
+`every_bundled_scheme_survives_a_round_trip` checks that against all of them -
 and an exported scheme can be pasted straight into terminal.sexy's own editor.
 
 Three decisions worth not re-litigating:
 
 - **A colliding name is renamed, never overwritten.** Half the schemes on the
-  internet are called Solarized Dark and one of them is already built in.
-  `unique_name` suffixes a counter, compares case-insensitively, and is checked
+  internet are called Solarized Dark. `unique_name` suffixes a counter, compares case-insensitively, and is checked
   against the built-ins *and* the custom schemes - a custom scheme shadowing a
   built-in name would make the built-in unreachable, since both pickers resolve
   a scheme by name.
@@ -204,108 +197,76 @@ control, the control goes under them, and the pages list keeps only its icons.
 A new setting is an entry in the catalog and one `setting_row` (or `toggle_row`,
 `choice_row`) with the same label.
 
-## Bundled scheme credits
+## The color schemes
 
-The entire [terminal.sexy](https://terminal.sexy) collection
-([stayradiated/terminal.sexy](https://github.com/stayradiated/terminal.sexy),
-`dist/schemes/collection`) ships with OpenXterm, as **both** terminal color
-schemes and application UI themes. terminal.sexy is MIT licensed, Copyright (c)
-2014 George Czabania; each scheme is credited to the author it is published
-under.
+`src/color_schemes.rs` is every scheme OpenXterm comes with: twenty, each a
+page, the text on it, an accent, and the sixteen ANSI colors. The window and the
+terminal are both drawn from that table, so under one name they match. Choosing
+one does not choose the other.
 
-| Scheme | Author |
-| --- | --- |
-| Dawn | Escapist |
-| Gotham | whatyouhide |
-| hund | hund |
-| Hybrid | w0ng |
-| Invisibone | Baskerville |
-| jmbi | jmbi |
-| Kasugano | Kori Ayakashi |
-| Monokai | Cacodaimon |
-| Mostly Bright | m83 |
-| Navy and Ivory | hal |
-| Pretty and Pastel | IWAFU |
-| s3r0 modified | earsplit |
-| Sweet Love | Boroshlawa |
-| Trim Yer Beard | franksn |
-| Vacuous 2 | hal |
-| Visibone Alt. 2 | Gutterslob |
-| X::DotShare | crshd |
-| X::Erosion | earsplit |
-| Yousai | Kori |
+| Scheme | Page | Accent |
+| --- | --- | --- |
+| Dark, Light | plain greys | the blue of OpenXterm's icon |
+| High Contrast Dark, High Contrast Light | black, white | yellow, dark blue |
+| Graphite | greys without a tint | grey |
+| Slate | blue-grey; the dark one is the lightest of the dark pages | ice blue |
+| Ink | blue-black; cool white | teal |
+| Moss | green-grey | leaf green |
+| Brass | olive-grey; cream | yellow |
+| Ember | brown-grey; paper | orange |
+| Rose | red-grey | pink |
+| Plum | violet-grey | violet |
 
-The theme picker shows the author beside the name, under a
-`terminal.sexy collection` heading.
+**System default** is Dark or Light, as the desktop says.
 
-### How they are stored
-
-`src/collection_schemes.rs` holds each scheme exactly as published - name,
-author, background, foreground, sixteen ANSI slots - and nothing else. Both
-consumers derive from that one table:
-
-- **Terminal**: a direct copy. `CollectionScheme::term_theme` maps the scheme
-  onto a `TermTheme`, because a terminal theme *is* a background, a foreground
-  and sixteen ANSI slots. `term_render::builtin_themes()` is the full built-in
-  list; do not enumerate `BUILTIN_THEMES` directly, it is only the hand-written
-  few.
-- **UI chrome**: derived. `controllers::theme_palette::derive_chrome` lifts a
-  surface ramp from the scheme's background toward its foreground and takes the
-  accent from its most chromatic bright ANSI slot. See §9 of
-  `docs/development/ui-polish-handoff.md` for why the ramp is lifted rather than
-  read out of the scheme's own greys. `CollectionScheme::rgb_colors` is how it
-  reads a published scheme without naming a graphics type.
-
-**Adding a scheme** is a row in `COLLECTION_SCHEMES`, a `UiTheme` variant whose
-`label()` is the scheme's published name, and a row in the table above. Nothing
-else - do not hand-write a palette for a scheme that has a published one. Both
-pickers and the contrast readout pick it up from there.
-
-`Monokai` used to be a hand-written port in both places and now comes from the
-collection under the same name, so saved preferences naming it keep resolving.
-
-The remaining named UI schemes (Nord, Solarized, Gruvbox, Dracula, Tokyo Night,
-One Dark) are hand-written ports of their upstream published values and should
-stay faithful to them. `Espresso`, `OpenXterm Dark` and `High Contrast` are ours.
-Their palettes are `ChromePalette` literals in
-`controllers::theme_palette::palette_for`, not in the shell: adding one is a
-literal there plus the `UiTheme` bookkeeping in `ui_prefs`, and no drawing code
-changes.
-
-## OpenXterm's own schemes
-
-Graphite, Ink, Ember and Moss, each dark and light. A scheme is three colors in
-`theme_palette::own_scheme`: a page, the text on it, and one accent. The rest is
-the ramp every scheme gets.
-
+- **Few, and all different.** Up to 0.7.1 there were 41 window schemes and 39 for
+  the terminal, collected from other projects, and many could not be told apart.
+  `no_two_schemes_look_alike` measures every pair of the same tone, page and
+  accent, and fails for one that is too close to another. The accents are spread
+  around the color circle, and the dark pages differ in lightness as well as in
+  tint.
 - **Near-grey surfaces.** People look at them for hours, and what is in the
-  terminal has to carry the color. `openxterms_own_schemes_have_quiet_surfaces`
-  holds them to it.
-- **One accent per scheme**, from what the scheme is named after. Graphite's is
-  a light or dark grey: no color at all in the window.
+  terminal has to carry the color (`a_schemes_surfaces_are_quiet`).
+- **One accent per scheme.** It marks what is selected, focused or on.
 - **Light and dark are each composed**, not one turned around.
+- **Every slot can be read on its page**: 4.5:1 or better, 7:1 in the two High
+  Contrast ones. Slot 8, the grey of comments, is at 3.5:1. In the dark schemes
+  red is deeper than the other hues, so that white shows on it. In the light
+  ones "white" is a grey and "bright white" a darker one, since programs print
+  text in both; white text on a colored bar is faint there.
+- **The sixteen colors belong to the scheme.** Their strength is the family's
+  (Slate is muted, Plum is vivid), and each hue leans a few degrees toward the
+  accent, never so far that red stops being red
+  (`the_six_colors_stay_the_colors_they_are_called`).
+- **Bold text** has no bold font, so its color moves a third further from what it
+  is on: lighter on dark, darker on light.
 
-## Terminal schemes that match a window scheme
+**Adding a scheme** is a row in `COLOR_SCHEMES` and a `UiTheme` variant; the
+tests say whether it has a place. The three stock ones keep the toolkit's
+palettes in the Legacy look, and the two High Contrast ones have theirs written
+out in `theme_palette::palette_for`.
 
-`src/window_schemes.rs` has a terminal scheme for every OpenXterm and ported
-window scheme, under the same name and with the same background
-(`every_named_window_scheme_has_a_terminal_scheme_of_that_name`). Choosing one
-does not choose the other.
+### Schemes that are gone
 
-- In OpenXterm's eight the hues are close to one lightness, apart from red,
-  which is deeper in the dark ones so that white shows on it. Every slot
-  programs print text in is at 4.5:1 or better, slot 8 (comments) at 3.5:1. In
-  the light ones "white" is a grey and "bright white" a darker one, since
-  programs print text in both; white text on a colored bar is faint there.
-- The ported ones are the published values, from
-  [Nord](https://github.com/nordtheme/alacritty),
-  [Solarized](https://github.com/altercation/solarized),
-  [Gruvbox](https://github.com/morhetz/gruvbox-contrib),
-  [Dracula](https://github.com/dracula/xresources),
-  [Tokyo Night](https://github.com/folke/tokyonight.nvim) and
-  [One Dark](https://github.com/joshdick/onedark.vim). Two differ where the
-  published file leaves text that cannot be read; the module says which.
-- A name added here may be one a user's own scheme already has. Theirs wins
-  (`term_render::available_themes`).
-- Bold text has no bold font, so its color moves a third further from what it is
-  on: lighter on dark, darker on light.
+`color_schemes::RETIRED` has every name a built-in scheme ever had, and the
+scheme that took its place: the nearest by page and accent. A window scheme is
+replaced while `prefs.json` is read (`UiTheme::from_stored_name`), a terminal
+scheme right after (`UiPrefs::with_todays_schemes`), in profiles too. A scheme of
+the user's own by one of those names stays theirs.
+
+| Gone | Now |
+| --- | --- |
+| OpenXterm Dark, Tokyo Night, Dawn, Invisibone, Kasugano | Dark |
+| Nord, One Dark, Solarized Dark, Visibone Alt. 2 | Slate Dark |
+| Gruvbox Dark, hund, Hybrid | Brass Dark |
+| Gruvbox Light, Solarized Light | Brass Light |
+| Dracula, Catppuccin Mocha | Plum Dark |
+| Espresso, jmbi, s3r0 modified, Sweet Love, Trim Yer Beard, X::DotShare, X::Erosion | Ember Dark |
+| Mostly Bright, Yousai | Ember Light |
+| Gotham, Navy and Ivory | Ink Dark |
+| Monokai | Rose Dark |
+| Pretty and Pastel | Moss Dark |
+| Vacuous 2 | Graphite Dark |
+
+Whoever wants one of them back can import it (see "Import and export"): most are
+published in one of the three formats.

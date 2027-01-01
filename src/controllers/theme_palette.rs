@@ -6,9 +6,8 @@
 //!    A terminal scheme is a background, a foreground and sixteen ANSI slots;
 //!    the window chrome needs ten surfaces. The expansion is a fixed ramp lifted
 //!    from the scheme's own background toward its own foreground, plus an accent
-//!    picked out of the bright ANSI slots. This was written for the nineteen
-//!    imported schemes and is now offered for *any* scheme, including a
-//!    hand-built custom one, which is why it had to leave the draw path.
+//!    picked out of the bright ANSI slots. OpenXterm's own schemes get it, and
+//!    it is offered for *any* scheme, including a hand-built custom one.
 //! 2. **Saying whether the result is readable.** A user building a scheme by
 //!    eye has no way to know that their text-on-panel contrast landed at 2.4:1.
 //!    [`contrast_ratio`] is the WCAG 2.1 formula and [`ContrastGrade`] is its
@@ -120,8 +119,8 @@ pub fn accent_from_ansi(ansi: &[Rgb; 16], fallback: Rgb) -> Rgb {
 ///
 /// The surface ramp is lifted from the scheme's own background by fixed steps
 /// rather than read out of its ANSI greys. Schemes differ wildly in how much
-/// room they leave between background and "bright black" - Gotham's are
-/// `#0a0f14` and `#10151b` - so borrowing those slots would leave some schemes
+/// room they leave between background and "bright black" - one popular scheme's
+/// are `#0a0f14` and `#10151b` - so borrowing those slots would leave some schemes
 /// with a chrome whose window, panels and widgets were indistinguishable.
 /// Lifting guarantees a legible ramp, and starting from the scheme's own
 /// background and aiming at its own foreground keeps the result recognisably
@@ -146,30 +145,17 @@ pub fn derive_chrome(background: Rgb, foreground: Rgb, ansi: &[Rgb; 16]) -> Chro
 }
 
 /// How far a pressed button is pulled toward the accent in OpenXterm's own
-/// schemes. Less than [`SURFACE_ACTIVE`]: Graphite's accent is as light as its
-/// text, and text on a fill halfway there would be hard to read.
+/// schemes. Less than [`SURFACE_ACTIVE`]: Graphite's accent is nearly as light
+/// as its text, and text on a fill halfway there would be hard to read.
 const OWN_ACTIVE: f32 = 0.18;
 
-/// One of OpenXterm's own schemes: a page, the text on it, and one accent. The
-/// surfaces are the same ramp an imported scheme gets.
-const fn own_scheme(theme: crate::ui_prefs::UiTheme) -> Option<(Rgb, Rgb, Rgb)> {
-    use crate::ui_prefs::UiTheme;
-
-    Some(match theme {
-        UiTheme::GraphiteDark => ([20, 20, 21], [237, 237, 237], [196, 196, 201]),
-        UiTheme::GraphiteLight => ([250, 250, 250], [23, 23, 23], [64, 64, 69]),
-        UiTheme::InkDark => ([11, 13, 20], [238, 240, 245], [74, 209, 209]),
-        UiTheme::InkLight => ([245, 247, 250], [17, 24, 39], [6, 113, 122]),
-        UiTheme::EmberDark => ([26, 22, 19], [239, 233, 222], [241, 142, 76]),
-        UiTheme::EmberLight => ([247, 244, 238], [31, 27, 22], [174, 72, 25]),
-        UiTheme::MossDark => ([16, 22, 18], [230, 235, 226], [148, 204, 141]),
-        UiTheme::MossLight => ([245, 247, 241], [26, 31, 23], [52, 108, 53]),
-        _ => return None,
-    })
-}
-
-fn own_palette((page, text, accent): (Rgb, Rgb, Rgb)) -> ChromePalette {
-    // Only the accent is read from the sixteen colors, and there is just one.
+/// The chrome palette of one of OpenXterm's schemes: the ramp any terminal
+/// scheme gets, with the accent the scheme names.
+fn own_palette(scheme: &crate::color_schemes::ColorScheme) -> ChromePalette {
+    let crate::color_schemes::ColorScheme {
+        page, text, accent, ..
+    } = *scheme;
+    // The accent is read from the sixteen colors, and here there is just one.
     let ramp = derive_chrome(page, text, &[accent; 16]);
     ChromePalette {
         // A light scheme's fields are lighter than its page, not darker.
@@ -457,77 +443,15 @@ impl ChromePalette {
 /// The palette for a built-in UI theme, or `None` for the three that defer to
 /// the toolkit's own (`System`, `Dark`, `Light`).
 ///
-/// A collection theme is *derived* from its published scheme here rather than
-/// transcribed, so "this is Gotham" stays a true statement and adding a scheme
-/// stays a paste. The hand-written ones are ports and are listed out; the match
-/// is exhaustive so a new variant has to be placed rather than silently landing
-/// wherever a fallback arm said.
+/// The two for low vision are written out: their outlines are as strong as
+/// their text, which no ramp gives. Every family's is worked out from its
+/// scheme's page, text and accent.
 pub fn palette_for(theme: crate::ui_prefs::UiTheme) -> Option<ChromePalette> {
     use crate::ui_prefs::UiTheme;
 
-    let palette = match theme {
+    Some(match theme {
         // The toolkit's own palettes; the shell asks it for those directly.
         UiTheme::System | UiTheme::Dark | UiTheme::Light => return None,
-        UiTheme::GraphiteDark
-        | UiTheme::GraphiteLight
-        | UiTheme::InkDark
-        | UiTheme::InkLight
-        | UiTheme::EmberDark
-        | UiTheme::EmberLight
-        | UiTheme::MossDark
-        | UiTheme::MossLight => own_palette(own_scheme(theme)?),
-        UiTheme::OpenXtermDark => ChromePalette {
-            dark: true,
-            background: [14, 15, 17],
-            panel: [22, 24, 28],
-            inset: [10, 11, 13],
-            striped: [28, 31, 36],
-            widget: [34, 38, 44],
-            widget_hover: [44, 49, 58],
-            widget_active: [54, 60, 71],
-            outline: [58, 64, 72],
-            text: [220, 220, 220],
-            accent: [90, 160, 230],
-        },
-        UiTheme::Nord => ChromePalette {
-            dark: true,
-            background: [46, 52, 64],
-            panel: [59, 66, 82],
-            inset: [39, 44, 54],
-            striped: [67, 76, 94],
-            widget: [67, 76, 94],
-            widget_hover: [76, 86, 106],
-            widget_active: [94, 129, 172],
-            outline: [76, 86, 106],
-            text: [216, 222, 233],
-            accent: [136, 192, 208],
-        },
-        UiTheme::SolarizedDark => ChromePalette {
-            dark: true,
-            background: [0, 43, 54],
-            panel: [7, 54, 66],
-            inset: [0, 37, 46],
-            striped: [7, 54, 66],
-            widget: [10, 58, 71],
-            widget_hover: [14, 70, 83],
-            widget_active: [38, 139, 210],
-            outline: [88, 110, 117],
-            text: [147, 161, 161],
-            accent: [38, 139, 210],
-        },
-        UiTheme::GruvboxDark => ChromePalette {
-            dark: true,
-            background: [40, 40, 40],
-            panel: [60, 56, 54],
-            inset: [29, 32, 33],
-            striped: [60, 56, 54],
-            widget: [80, 73, 69],
-            widget_hover: [102, 92, 84],
-            widget_active: [215, 153, 33],
-            outline: [102, 92, 84],
-            text: [235, 219, 178],
-            accent: [250, 189, 47],
-        },
         UiTheme::HighContrast => ChromePalette {
             dark: true,
             background: [0, 0, 0],
@@ -541,122 +465,21 @@ pub fn palette_for(theme: crate::ui_prefs::UiTheme) -> Option<ChromePalette> {
             text: [255, 255, 255],
             accent: [255, 255, 0],
         },
-        UiTheme::Dracula => ChromePalette {
-            dark: true,
-            background: [33, 34, 44],
-            panel: [40, 42, 54],
-            inset: [25, 26, 33],
-            striped: [49, 52, 66],
-            widget: [68, 71, 90],
-            widget_hover: [86, 90, 113],
-            widget_active: [189, 147, 249],
-            outline: [98, 114, 164],
-            text: [248, 248, 242],
-            accent: [189, 147, 249],
-        },
-        UiTheme::TokyoNight => ChromePalette {
-            dark: true,
-            background: [22, 22, 30],
-            panel: [26, 27, 38],
-            inset: [16, 16, 20],
-            striped: [31, 35, 53],
-            widget: [41, 46, 66],
-            widget_hover: [52, 58, 85],
-            widget_active: [122, 162, 247],
-            outline: [59, 66, 97],
-            text: [192, 202, 245],
-            accent: [122, 162, 247],
-        },
-        UiTheme::OneDark => ChromePalette {
-            dark: true,
-            background: [33, 37, 43],
-            panel: [40, 44, 52],
-            inset: [27, 31, 39],
-            striped: [47, 52, 62],
-            widget: [62, 68, 81],
-            widget_hover: [75, 82, 99],
-            widget_active: [97, 175, 239],
-            outline: [75, 82, 99],
-            text: [171, 178, 191],
-            accent: [97, 175, 239],
-        },
-        // The two light palettes hold their press state to a tinted step rather
-        // than the saturated accent: every state's label is drawn in `text`, and
-        // dark text on a fully saturated fill is the one combination that loses
-        // contrast on a light theme.
-        UiTheme::SolarizedLight => ChromePalette {
+        UiTheme::HighContrastLight => ChromePalette {
             dark: false,
-            background: [253, 246, 227],
-            panel: [238, 232, 213],
-            inset: [253, 246, 227],
-            striped: [230, 223, 200],
-            widget: [224, 216, 191],
-            widget_hover: [211, 203, 176],
-            widget_active: [192, 214, 228],
-            outline: [147, 161, 161],
-            text: [88, 110, 117],
-            accent: [38, 139, 210],
+            background: [255, 255, 255],
+            panel: [255, 255, 255],
+            inset: [255, 255, 255],
+            striped: [243, 243, 243],
+            widget: [235, 235, 235],
+            widget_hover: [214, 214, 214],
+            widget_active: [190, 196, 255],
+            outline: [0, 0, 0],
+            text: [0, 0, 0],
+            accent: [0, 0, 190],
         },
-        UiTheme::GruvboxLight => ChromePalette {
-            dark: false,
-            background: [251, 241, 199],
-            panel: [235, 219, 178],
-            inset: [251, 241, 199],
-            striped: [227, 214, 173],
-            widget: [213, 196, 161],
-            widget_hover: [200, 183, 149],
-            widget_active: [216, 189, 125],
-            outline: [189, 174, 147],
-            text: [60, 56, 54],
-            accent: [181, 118, 20],
-        },
-        // Actual coffee: every other named dark palette is a blue or a
-        // desaturated olive, so nothing in the set was warm. The press state is
-        // a mid-brown rather than the caramel accent, which would not hold the
-        // cream text.
-        UiTheme::Espresso => ChromePalette {
-            dark: true,
-            background: [26, 18, 16],
-            panel: [36, 26, 22],
-            inset: [18, 12, 10],
-            striped: [46, 33, 27],
-            widget: [58, 42, 34],
-            widget_hover: [77, 56, 45],
-            widget_active: [107, 74, 51],
-            outline: [92, 68, 54],
-            text: [232, 213, 192],
-            accent: [217, 154, 91],
-        },
-        // Derived from their published schemes rather than transcribed, so
-        // there is nothing to keep in sync and nothing to get wrong. Listed one
-        // by one rather than caught by a wildcard, so the match stays
-        // exhaustive and a new hand-written palette still has to be placed.
-        UiTheme::Monokai
-        | UiTheme::Gotham
-        | UiTheme::Hybrid
-        | UiTheme::TrimYerBeard
-        | UiTheme::SweetLove
-        | UiTheme::Dawn
-        | UiTheme::Hund
-        | UiTheme::Invisibone
-        | UiTheme::Jmbi
-        | UiTheme::Kasugano
-        | UiTheme::MostlyBright
-        | UiTheme::NavyAndIvory
-        | UiTheme::PrettyAndPastel
-        | UiTheme::S3r0Modified
-        | UiTheme::Vacuous2
-        | UiTheme::VisiboneAlt2
-        | UiTheme::XDotShare
-        | UiTheme::XErosion
-        | UiTheme::Yousai => {
-            // Matched on the theme's label, which for a collection theme *is*
-            // the scheme's published name.
-            let colors = crate::collection_schemes::scheme_by_name(theme.label())?.rgb_colors();
-            derive_chrome(colors.background, colors.foreground, &colors.ansi)
-        }
-    };
-    Some(palette)
+        _ => own_palette(crate::color_schemes::scheme_of(theme)?),
+    })
 }
 
 /// `color` moved the least distance toward white or black that gives it

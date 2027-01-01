@@ -173,7 +173,7 @@ fn main() {
     let screen = mixed_screen(200, 50);
     let lines = screen.screen().styled_lines();
     let font = eframe::egui::FontId::monospace(14.0);
-    let theme = &openxterm::term_render::BUILTIN_THEMES[0];
+    let theme = &openxterm::term_render::builtin_themes()[0];
     let frame = |ctx: &eframe::egui::Context| {
         let scale = ctx.pixels_per_point();
         ctx.fonts_mut(|fonts| {

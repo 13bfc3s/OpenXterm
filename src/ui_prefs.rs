@@ -56,103 +56,59 @@ pub enum UiTheme {
     /// Follow the desktop preference (dark when it cannot be detected).
     #[default]
     System,
-    /// egui's stock dark palette.
+    /// Plain greys with the blue of OpenXterm's icon.
     Dark,
-    /// egui's stock light palette.
     Light,
-    /// Plain greys, with off-white or near-black as the accent.
+    /// As much contrast as a screen has, for low vision.
+    HighContrast,
+    HighContrastLight,
+    /// Greys alone, the accent too.
     GraphiteDark,
     GraphiteLight,
+    /// Blue-grey, with ice blue.
+    SlateDark,
+    SlateLight,
     /// Blue-black and cool white, with teal.
     InkDark,
     InkLight,
-    /// Warm charcoal and paper, with orange.
-    EmberDark,
-    EmberLight,
-    /// Green-grey, with sage.
+    /// Green-grey, with leaf green.
     MossDark,
     MossLight,
-    /// OpenXterm's branded dark palette (matches the default terminal).
-    OpenXtermDark,
-    Nord,
-    SolarizedDark,
-    GruvboxDark,
-    /// Maximum-contrast dark palette for low-vision use.
-    HighContrast,
-    Dracula,
-    TokyoNight,
-    /// Atom's One Dark.
-    OneDark,
-    SolarizedLight,
-    GruvboxLight,
-    /// Deep coffee browns. Not a port of anything - the named palettes were all
-    /// blue or olive, so the set had no warm brown scheme at all.
-    Espresso,
-    // Every scheme in the terminal.sexy collection, credited to its author.
-    // Their palettes are derived from the published scheme rather than written
-    // out - see `crate::collection_schemes`. Each variant's `label` is the
-    // scheme's published name, which is how the two are matched up.
-    Monokai,
-    Gotham,
-    Hybrid,
-    TrimYerBeard,
-    SweetLove,
-    Dawn,
-    Hund,
-    Invisibone,
-    Jmbi,
-    Kasugano,
-    MostlyBright,
-    NavyAndIvory,
-    PrettyAndPastel,
-    S3r0Modified,
-    Vacuous2,
-    VisiboneAlt2,
-    XDotShare,
-    XErosion,
-    Yousai,
+    /// Olive-grey and cream, with yellow.
+    BrassDark,
+    BrassLight,
+    /// Warm brown-grey and paper, with orange.
+    EmberDark,
+    EmberLight,
+    /// Red-grey, with pink.
+    RoseDark,
+    RoseLight,
+    /// Violet-grey, with violet.
+    PlumDark,
+    PlumLight,
 }
 
-/// How the picker groups the themes. Forty-odd entries in one flat list is not
-/// a menu, it is a haystack.
+/// How the picker groups the themes: the plain ones, then the families, dark
+/// ones together and light ones together. Which of the two someone wants is
+/// what they know before they look.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum UiThemeGroup {
-    /// egui's own palettes, and following the desktop.
-    Stock,
-    /// Written for OpenXterm.
-    House,
-    /// Hand-written ports of well-known schemes.
-    Ported,
-    /// Imported from the terminal.sexy collection, credited to their authors.
-    Collection,
+    Standard,
+    Dark,
+    Light,
 }
 
 impl UiThemeGroup {
-    pub const ALL: [Self; 4] = [Self::Stock, Self::House, Self::Ported, Self::Collection];
+    pub const ALL: [Self; 3] = [Self::Standard, Self::Dark, Self::Light];
 
     pub const fn label(self) -> &'static str {
         match self {
-            Self::Stock => "Stock",
-            Self::House => "OpenXterm",
-            Self::Ported => "Ported",
-            Self::Collection => "terminal.sexy collection",
+            Self::Standard => "Standard",
+            Self::Dark => "Dark",
+            Self::Light => "Light",
         }
     }
 }
-
-/// A theme name that used to exist, and what to load instead.
-///
-/// A retired theme must not take the whole preferences file down with it.
-/// `UiPrefs::load` falls back to defaults on any parse error, so without this a
-/// single stale theme name would silently discard every other preference the
-/// user had set - their sidebar width, their locks, their session groups.
-/// Mapping to the nearest survivor also means the window does not change
-/// character out from under them on the upgrade.
-const RETIRED_THEMES: &[(&str, UiTheme)] = &[
-    // Dropped in favour of credited terminal.sexy schemes. Catppuccin Mocha was
-    // a dark blue-purple; Tokyo Night is the closest of what remains.
-    ("CatppuccinMocha", UiTheme::TokyoNight),
-];
 
 impl<'de> Deserialize<'de> for UiTheme {
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
@@ -164,97 +120,55 @@ impl<'de> Deserialize<'de> for UiTheme {
 }
 
 impl UiTheme {
-    /// Every theme, grouped the way the picker shows them: stock, house, ports,
-    /// then the collection in the order it is published.
-    pub const ALL: [Self; 41] = [
+    /// Every theme, in the picker's order.
+    pub const ALL: [Self; 21] = [
         Self::System,
         Self::Dark,
         Self::Light,
-        Self::GraphiteDark,
-        Self::GraphiteLight,
-        Self::InkDark,
-        Self::InkLight,
-        Self::EmberDark,
-        Self::EmberLight,
-        Self::MossDark,
-        Self::MossLight,
-        Self::OpenXtermDark,
         Self::HighContrast,
-        Self::Espresso,
-        Self::Nord,
-        Self::SolarizedDark,
-        Self::SolarizedLight,
-        Self::GruvboxDark,
-        Self::GruvboxLight,
-        Self::Dracula,
-        Self::TokyoNight,
-        Self::OneDark,
-        Self::Dawn,
-        Self::Gotham,
-        Self::Hund,
-        Self::Hybrid,
-        Self::Invisibone,
-        Self::Jmbi,
-        Self::Kasugano,
-        Self::Monokai,
-        Self::MostlyBright,
-        Self::NavyAndIvory,
-        Self::PrettyAndPastel,
-        Self::S3r0Modified,
-        Self::SweetLove,
-        Self::TrimYerBeard,
-        Self::Vacuous2,
-        Self::VisiboneAlt2,
-        Self::XDotShare,
-        Self::XErosion,
-        Self::Yousai,
+        Self::HighContrastLight,
+        Self::GraphiteDark,
+        Self::SlateDark,
+        Self::InkDark,
+        Self::MossDark,
+        Self::BrassDark,
+        Self::EmberDark,
+        Self::RoseDark,
+        Self::PlumDark,
+        Self::GraphiteLight,
+        Self::SlateLight,
+        Self::InkLight,
+        Self::MossLight,
+        Self::BrassLight,
+        Self::EmberLight,
+        Self::RoseLight,
+        Self::PlumLight,
     ];
 
     /// Which section of the picker this theme belongs to.
-    ///
-    /// Exhaustive, so a new variant has to be placed rather than silently
-    /// landing in whichever group a fallback arm named.
     pub const fn group(self) -> UiThemeGroup {
         match self {
-            Self::System | Self::Dark | Self::Light => UiThemeGroup::Stock,
-            Self::GraphiteDark
-            | Self::GraphiteLight
-            | Self::InkDark
-            | Self::InkLight
-            | Self::EmberDark
-            | Self::EmberLight
-            | Self::MossDark
-            | Self::MossLight
-            | Self::OpenXtermDark
+            Self::System
+            | Self::Dark
+            | Self::Light
             | Self::HighContrast
-            | Self::Espresso => UiThemeGroup::House,
-            Self::Nord
-            | Self::SolarizedDark
-            | Self::SolarizedLight
-            | Self::GruvboxDark
-            | Self::GruvboxLight
-            | Self::Dracula
-            | Self::TokyoNight
-            | Self::OneDark => UiThemeGroup::Ported,
-            Self::Dawn
-            | Self::Gotham
-            | Self::Hund
-            | Self::Hybrid
-            | Self::Invisibone
-            | Self::Jmbi
-            | Self::Kasugano
-            | Self::Monokai
-            | Self::MostlyBright
-            | Self::NavyAndIvory
-            | Self::PrettyAndPastel
-            | Self::S3r0Modified
-            | Self::SweetLove
-            | Self::TrimYerBeard
-            | Self::Vacuous2
-            | Self::VisiboneAlt2
-            | Self::XDotShare
-            | Self::XErosion
-            | Self::Yousai => UiThemeGroup::Collection,
+            | Self::HighContrastLight => UiThemeGroup::Standard,
+            Self::GraphiteDark
+            | Self::SlateDark
+            | Self::InkDark
+            | Self::MossDark
+            | Self::BrassDark
+            | Self::EmberDark
+            | Self::RoseDark
+            | Self::PlumDark => UiThemeGroup::Dark,
+            Self::GraphiteLight
+            | Self::SlateLight
+            | Self::InkLight
+            | Self::MossLight
+            | Self::BrassLight
+            | Self::EmberLight
+            | Self::RoseLight
+            | Self::PlumLight => UiThemeGroup::Light,
         }
     }
 
@@ -270,46 +184,24 @@ impl UiTheme {
             Self::System => "System default",
             Self::Dark => "Dark",
             Self::Light => "Light",
+            Self::HighContrast => "High Contrast Dark",
+            Self::HighContrastLight => "High Contrast Light",
             Self::GraphiteDark => "Graphite Dark",
-            Self::GraphiteLight => "Graphite Light",
+            Self::SlateDark => "Slate Dark",
             Self::InkDark => "Ink Dark",
-            Self::InkLight => "Ink Light",
-            Self::EmberDark => "Ember Dark",
-            Self::EmberLight => "Ember Light",
             Self::MossDark => "Moss Dark",
+            Self::BrassDark => "Brass Dark",
+            Self::EmberDark => "Ember Dark",
+            Self::RoseDark => "Rose Dark",
+            Self::PlumDark => "Plum Dark",
+            Self::GraphiteLight => "Graphite Light",
+            Self::SlateLight => "Slate Light",
+            Self::InkLight => "Ink Light",
             Self::MossLight => "Moss Light",
-            Self::OpenXtermDark => "OpenXterm Dark",
-            Self::Nord => "Nord",
-            Self::SolarizedDark => "Solarized Dark",
-            Self::GruvboxDark => "Gruvbox Dark",
-            Self::HighContrast => "High Contrast",
-            Self::Dracula => "Dracula",
-            Self::TokyoNight => "Tokyo Night",
-            Self::OneDark => "One Dark",
-            Self::SolarizedLight => "Solarized Light",
-            Self::GruvboxLight => "Gruvbox Light",
-            Self::Espresso => "Espresso",
-            // A collection theme's label is its scheme's published name; that is
-            // how `scheme_for_theme` finds it, so these are not free text.
-            Self::Monokai => "Monokai",
-            Self::Gotham => "Gotham",
-            Self::Hybrid => "Hybrid",
-            Self::TrimYerBeard => "Trim Yer Beard",
-            Self::SweetLove => "Sweet Love",
-            Self::Dawn => "Dawn",
-            Self::Hund => "hund",
-            Self::Invisibone => "Invisibone",
-            Self::Jmbi => "jmbi",
-            Self::Kasugano => "Kasugano",
-            Self::MostlyBright => "Mostly Bright",
-            Self::NavyAndIvory => "Navy and Ivory",
-            Self::PrettyAndPastel => "Pretty and Pastel",
-            Self::S3r0Modified => "s3r0 modified",
-            Self::Vacuous2 => "Vacuous 2",
-            Self::VisiboneAlt2 => "Visibone Alt. 2",
-            Self::XDotShare => "X::DotShare",
-            Self::XErosion => "X::Erosion",
-            Self::Yousai => "Yousai",
+            Self::BrassLight => "Brass Light",
+            Self::EmberLight => "Ember Light",
+            Self::RoseLight => "Rose Light",
+            Self::PlumLight => "Plum Light",
         }
     }
 
@@ -323,125 +215,49 @@ impl UiTheme {
             Self::System => "System",
             Self::Dark => "Dark",
             Self::Light => "Light",
-            Self::GraphiteDark => "GraphiteDark",
-            Self::GraphiteLight => "GraphiteLight",
-            Self::InkDark => "InkDark",
-            Self::InkLight => "InkLight",
-            Self::EmberDark => "EmberDark",
-            Self::EmberLight => "EmberLight",
-            Self::MossDark => "MossDark",
-            Self::MossLight => "MossLight",
-            Self::OpenXtermDark => "OpenXtermDark",
-            Self::Nord => "Nord",
-            Self::SolarizedDark => "SolarizedDark",
-            Self::GruvboxDark => "GruvboxDark",
             Self::HighContrast => "HighContrast",
-            Self::Dracula => "Dracula",
-            Self::TokyoNight => "TokyoNight",
-            Self::OneDark => "OneDark",
-            Self::SolarizedLight => "SolarizedLight",
-            Self::GruvboxLight => "GruvboxLight",
-            Self::Espresso => "Espresso",
-            Self::Monokai => "Monokai",
-            Self::Gotham => "Gotham",
-            Self::Hybrid => "Hybrid",
-            Self::TrimYerBeard => "TrimYerBeard",
-            Self::SweetLove => "SweetLove",
-            Self::Dawn => "Dawn",
-            Self::Hund => "Hund",
-            Self::Invisibone => "Invisibone",
-            Self::Jmbi => "Jmbi",
-            Self::Kasugano => "Kasugano",
-            Self::MostlyBright => "MostlyBright",
-            Self::NavyAndIvory => "NavyAndIvory",
-            Self::PrettyAndPastel => "PrettyAndPastel",
-            Self::S3r0Modified => "S3r0Modified",
-            Self::Vacuous2 => "Vacuous2",
-            Self::VisiboneAlt2 => "VisiboneAlt2",
-            Self::XDotShare => "XDotShare",
-            Self::XErosion => "XErosion",
-            Self::Yousai => "Yousai",
+            Self::HighContrastLight => "HighContrastLight",
+            Self::GraphiteDark => "GraphiteDark",
+            Self::SlateDark => "SlateDark",
+            Self::InkDark => "InkDark",
+            Self::MossDark => "MossDark",
+            Self::BrassDark => "BrassDark",
+            Self::EmberDark => "EmberDark",
+            Self::RoseDark => "RoseDark",
+            Self::PlumDark => "PlumDark",
+            Self::GraphiteLight => "GraphiteLight",
+            Self::SlateLight => "SlateLight",
+            Self::InkLight => "InkLight",
+            Self::MossLight => "MossLight",
+            Self::BrassLight => "BrassLight",
+            Self::EmberLight => "EmberLight",
+            Self::RoseLight => "RoseLight",
+            Self::PlumLight => "PlumLight",
         }
     }
 
     /// Resolve an on-disk name back to a theme.
     ///
     /// A name this build does not know resolves to its replacement (or to the
-    /// default) rather than failing the parse - see [`RETIRED_THEMES`] for why
-    /// that matters.
+    /// default) rather than failing the parse - see
+    /// [`crate::color_schemes::successor`].
     pub fn from_stored_name(name: &str) -> Self {
-        if let Some(theme) = Self::ALL.into_iter().find(|t| t.stored_name() == name) {
-            return theme;
-        }
-        RETIRED_THEMES
-            .iter()
-            .find(|(retired, _)| *retired == name)
-            .map(|(_, replacement)| *replacement)
+        Self::ALL
+            .into_iter()
+            .find(|theme| theme.stored_name() == name)
+            .or_else(|| crate::color_schemes::successor(name))
             .unwrap_or_default()
     }
 
-    /// Whether the scheme is dark-on-light.
+    /// Whether the scheme is light-on-dark.
     ///
-    /// A collection theme answers from its own published colors rather than from
-    /// a value restated here, so the two can never disagree. The rest are matched
-    /// exhaustively: a new hand-written palette then fails to compile until
-    /// someone states which it is, instead of silently inheriting whichever
-    /// answer a fallback arm gave.
-    pub fn is_dark(self) -> bool {
-        if self.group() == UiThemeGroup::Collection {
-            return crate::collection_schemes::scheme_by_name(self.label())
-                .map(crate::collection_schemes::CollectionScheme::is_dark)
-                // Unreachable while every collection variant's label matches a
-                // published scheme, which `collection_themes_are_credited_and_derived`
-                // holds them to.
-                .unwrap_or(true);
-        }
+    /// `System` is resolved elsewhere against the desktop, so its answer here is
+    /// a neutral default and is never used for palette selection.
+    pub const fn is_dark(self) -> bool {
         match self {
-            Self::Light
-            | Self::GraphiteLight
-            | Self::InkLight
-            | Self::EmberLight
-            | Self::MossLight
-            | Self::SolarizedLight
-            | Self::GruvboxLight => false,
-            // `System` is resolved elsewhere against the desktop, so its answer
-            // here is a neutral default and is never used for palette
-            // selection.
-            Self::System
-            | Self::Dark
-            | Self::GraphiteDark
-            | Self::InkDark
-            | Self::EmberDark
-            | Self::MossDark
-            | Self::OpenXtermDark
-            | Self::Nord
-            | Self::SolarizedDark
-            | Self::GruvboxDark
-            | Self::HighContrast
-            | Self::Dracula
-            | Self::TokyoNight
-            | Self::OneDark
-            | Self::Espresso => true,
-            // Handled above, by the scheme itself.
-            Self::Monokai
-            | Self::Gotham
-            | Self::Hybrid
-            | Self::TrimYerBeard
-            | Self::SweetLove
-            | Self::Dawn
-            | Self::Hund
-            | Self::Invisibone
-            | Self::Jmbi
-            | Self::Kasugano
-            | Self::MostlyBright
-            | Self::NavyAndIvory
-            | Self::PrettyAndPastel
-            | Self::S3r0Modified
-            | Self::Vacuous2
-            | Self::VisiboneAlt2
-            | Self::XDotShare
-            | Self::XErosion
-            | Self::Yousai => true,
+            Self::System | Self::Dark | Self::HighContrast => true,
+            Self::Light | Self::HighContrastLight => false,
+            _ => matches!(self.group(), UiThemeGroup::Dark),
         }
     }
 }
@@ -784,7 +600,7 @@ pub struct UiPrefs {
     pub sidebar_width: f32,
     /// Whether only the activity rail is currently visible.
     pub sidebar_collapsed: bool,
-    /// Name of a built-in terminal theme ([`crate::term_render::BUILTIN_THEMES`]).
+    /// Name of a terminal theme ([`crate::term_render::available_themes`]).
     pub terminal_theme: String,
     /// Copy the terminal selection to the clipboard when the drag ends. With
     /// this off, copying needs the copy chord ([`UiPrefs::copy_chord`]).
@@ -879,8 +695,8 @@ pub struct UiPrefs {
     /// links, and pressed controls - without building a whole scheme.
     ///
     /// `None` keeps whatever the scheme itself specifies. This is one slot
-    /// rather than a scheme because "I like Nord but not that blue" was
-    /// otherwise a nineteen-picker job, and the pressed-widget fill is pulled
+    /// rather than a scheme because "I like this but not that blue" was
+    /// otherwise a ten-picker job, and the pressed-widget fill is pulled
     /// along with it so an overridden accent does not leave one state behind.
     #[serde(default)]
     pub ui_accent: Option<[u8; 3]>,
@@ -1220,8 +1036,8 @@ pub struct CustomUiThemeConfig {
 }
 
 impl Default for CustomUiThemeConfig {
-    /// A blank-named scheme seeded with the OpenXterm Dark palette, so the
-    /// editor starts from a coherent dark theme rather than black.
+    /// A blank-named scheme seeded with a dark palette, so the editor starts
+    /// from a coherent theme rather than black.
     fn default() -> Self {
         Self {
             name: String::new(),
@@ -1336,7 +1152,7 @@ impl Default for UiPrefs {
             sidebar_single_click_open: false,
             sidebar_width: DEFAULT_SIDEBAR_WIDTH,
             sidebar_collapsed: false,
-            terminal_theme: "OpenXterm Dark".to_string(),
+            terminal_theme: "Dark".to_string(),
             copy_on_select: true,
             highlight_output: false,
             custom_themes: Vec::new(),
@@ -1617,8 +1433,30 @@ impl UiPrefs {
     pub fn load() -> Self {
         default_prefs_path()
             .and_then(|path| std::fs::read_to_string(path).ok())
-            .and_then(|contents| serde_json::from_str(&contents).ok())
+            .and_then(|contents| serde_json::from_str::<Self>(&contents).ok())
+            .map(Self::with_todays_schemes)
             .unwrap_or_default()
+    }
+
+    /// The preferences with each terminal scheme that is gone replaced by what
+    /// took its place, so the pickers show the one that is drawn. A scheme of
+    /// the user's own keeps its name. (A window scheme is replaced as it is
+    /// read, see [`UiTheme::from_stored_name`].)
+    pub fn with_todays_schemes(mut self) -> Self {
+        let own: Vec<String> = self.custom_themes.iter().map(|t| t.name.clone()).collect();
+        let today = |name: &mut String| {
+            if !own.contains(name) {
+                if let Some(now) = crate::color_schemes::successor(name) {
+                    *name = now.label().to_string();
+                }
+            }
+        };
+        today(&mut self.terminal_theme);
+        self.terminal_profiles
+            .iter_mut()
+            .filter_map(|profile| profile.theme.as_mut())
+            .for_each(today);
+        self
     }
 
     /// Persist atomically (temp file + rename). A missing config
