@@ -8,10 +8,12 @@ for the GitHub release, and refuses to publish if the section is missing.
 
 ## Unreleased
 
+## 0.7.3
+
 ### Color schemes
 
-- All color schemes are new, for the window and for the terminal. There were 41
-  and 39, and many looked alike. Now there are twenty, and no two do: **Dark**,
+- All color schemes are new, for the window and for the terminal. There were 33
+  and 22, and many looked alike. Now there are twenty, and no two do: **Dark**,
   **Light**, **High Contrast** in dark and light, and eight families in dark and
   light: **Graphite** (grey), **Slate** (blue-grey), **Ink** (teal), **Moss**
   (green), **Brass** (yellow), **Ember** (orange), **Rose** (pink) and **Plum**
