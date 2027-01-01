@@ -35,7 +35,7 @@ fn pairs() -> impl Iterator<Item = (&'static ColorScheme, &'static ColorScheme)>
     })
 }
 
-/// There used to be 41 window schemes and 39 for the terminal, and many of
+/// There used to be 33 window schemes and 22 for the terminal, and many of
 /// them could not be told apart. A new one has to earn its place. The page
 /// counts for more than the accent: it is most of what is on the screen.
 #[test]

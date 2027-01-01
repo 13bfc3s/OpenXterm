@@ -219,7 +219,7 @@ one does not choose the other.
 
 **System default** is Dark or Light, as the desktop says.
 
-- **Few, and all different.** Up to 0.7.1 there were 41 window schemes and 39 for
+- **Few, and all different.** Up to 0.7.1 there were 33 window schemes and 22 for
   the terminal, collected from other projects, and many could not be told apart.
   `no_two_schemes_look_alike` measures every pair of the same tone, page and
   accent, and fails for one that is too close to another. The accents are spread
