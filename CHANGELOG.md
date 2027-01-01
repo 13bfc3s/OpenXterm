@@ -8,6 +8,8 @@ for the GitHub release, and refuses to publish if the section is missing.
 
 ## Unreleased
 
+## 0.7.2
+
 ### Changed
 
 - **Check for updates** no longer prints the command it runs to look for an
