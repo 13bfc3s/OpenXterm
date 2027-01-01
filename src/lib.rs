@@ -4,7 +4,7 @@
 //! secure storage, and file-transfer layers are implemented.
 
 pub mod askpass;
-pub mod collection_schemes;
+pub mod color_schemes;
 pub mod control_master;
 pub mod controllers;
 pub mod credentials;

@@ -8,6 +8,31 @@ for the GitHub release, and refuses to publish if the section is missing.
 
 ## Unreleased
 
+### Color schemes
+
+- All color schemes are new, for the window and for the terminal. There were 41
+  and 39, and many looked alike. Now there are twenty, and no two do: **Dark**,
+  **Light**, **High Contrast** in dark and light, and eight families in dark and
+  light: **Graphite** (grey), **Slate** (blue-grey), **Ink** (teal), **Moss**
+  (green), **Brass** (yellow), **Ember** (orange), **Rose** (pink) and **Plum**
+  (violet).
+- Every scheme is there for the window and for the terminal under the same name,
+  on the same background, so the two can match.
+- Every color of a terminal scheme can be read on its background.
+- If you used a scheme that is gone, you get the nearest new one: Nord and One
+  Dark become Slate Dark, Dracula becomes Plum Dark, Gruvbox becomes Brass, for
+  example. Typing an old name in the scheme list finds its successor. Schemes
+  you made yourself stay as they are, and an old one can be brought back with
+  Settings > Terminal > Import or export a color scheme.
+- In the modern look, a scheme's accent keeps its own color. It used to be
+  blended with white until it could be read as text.
+- In the modern look, the window has the background of its scheme, and text
+  fields in light schemes are light.
+
+### Fixed
+
+- Bold text in a light terminal scheme is darker than ordinary text, not paler.
+
 ### Changed
 
 - **Check for updates** no longer prints the command it runs to look for an

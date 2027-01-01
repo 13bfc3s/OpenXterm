@@ -321,9 +321,9 @@ fn parse_xresources(text: &str) -> Result<ImportedScheme, String> {
 
 /// Write a scheme as terminal.sexy JSON.
 ///
-/// That format rather than one of our own, for two reasons: it is what the
-/// bundled collection is published in, so an exported scheme can be pasted
-/// straight into terminal.sexy's own editor; and [`parse_scheme`] reads it back,
+/// That format rather than one of our own, for two reasons: many
+/// schemes are published in it, and an exported one can be pasted straight into
+/// terminal.sexy's own editor; and [`parse_scheme`] reads it back,
 /// so export and import are inverses instead of two half-compatible features.
 pub fn export_scheme(
     name: &str,
@@ -363,7 +363,7 @@ fn json_string(text: &str) -> String {
 /// A name that is not already taken, by suffixing a counter.
 ///
 /// Imports collide constantly - half the schemes on the internet are called
-/// Solarized Dark, and one of them is already built in - and the alternative to
+/// Solarized Dark - and the alternative to
 /// renaming is either refusing the import or silently overwriting a scheme the
 /// user built. `taken` is compared case-insensitively, because two schemes whose
 /// names differ only in case are indistinguishable in a picker.

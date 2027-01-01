@@ -2,10 +2,9 @@
 //! filtered, and how the result is described back to the user.
 //!
 //! There are two pickers - application chrome and terminal colors - and both
-//! used to be a combo box listing every entry. At thirty-three chrome schemes
-//! and thirty-eight terminal ones that is not a menu, it is a haystack: a flat
-//! list of names, no way to narrow it, and no way to see what a scheme looks
-//! like without selecting it and looking at the window.
+//! used to be a combo box: a flat list of names, no way to narrow it, and no
+//! way to see what a scheme looks like without selecting it and looking at the
+//! window.
 //!
 //! So a picker is a *gallery* of cards, and this module decides the contents:
 //! the cards, the filter, the sections, and the sentence that says what the
@@ -18,9 +17,8 @@ use crate::controllers::theme_palette::Rgb;
 
 /// Whether the gallery is showing light schemes, dark ones, or both.
 ///
-/// The single most common way someone narrows thirty-odd schemes is "I want a
-/// light one", and it is the one question a name never answers - `Mostly
-/// Bright` and `Dawn` sound alike and only one of them is light.
+/// The most common way someone narrows the schemes is "I want a light one", and
+/// a name does not always answer that.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub enum Tone {
     #[default]
@@ -58,12 +56,11 @@ pub struct ThemeCard {
     /// terminal cards it is the scheme name, which is also what `prefs.json`
     /// stores.
     pub key: String,
-    /// What the card is called - a published scheme's name is used verbatim.
+    /// What the card is called.
     pub label: String,
-    /// Who published it, when the scheme is someone else's work. Shown on the
-    /// card, because presenting an imported scheme as ours would be wrong and
-    /// because the author is often how people remember it.
-    pub author: Option<String>,
+    /// The names of the schemes this one took the place of. Searched, not
+    /// shown: someone who types the name they know finds what it became.
+    pub formerly: Vec<String>,
     /// Section heading this card sits under.
     pub section: String,
     pub dark: bool,
@@ -76,14 +73,13 @@ pub struct ThemeCard {
 impl ThemeCard {
     /// Everything a query is matched against, lowercased once.
     ///
-    /// The section is part of it on purpose: typing `collection` or `ported` is
-    /// a reasonable way to ask for a whole family, and typing an author's name
-    /// is how someone who knows the collection looks for their scheme.
+    /// The section is part of it on purpose: typing `standard` or `your` is
+    /// a reasonable way to ask for all of those.
     fn haystack(&self) -> String {
         let mut hay = self.label.to_lowercase();
-        if let Some(author) = &self.author {
+        for name in &self.formerly {
             hay.push(' ');
-            hay.push_str(&author.to_lowercase());
+            hay.push_str(&name.to_lowercase());
         }
         hay.push(' ');
         hay.push_str(&self.section.to_lowercase());
@@ -100,7 +96,7 @@ impl ThemeCard {
             return true;
         }
         // Every term must hit, so a second word narrows rather than widens -
-        // `solarized light` should not also match every other light scheme.
+        // `slate light` should not also match every other light scheme.
         let hay = self.haystack();
         query.split_whitespace().all(|term| hay.contains(term))
     }
@@ -117,9 +113,8 @@ pub fn filter<'a>(cards: &'a [ThemeCard], query: &str, tone: Tone) -> Vec<&'a Th
 /// Group filtered cards under their section headings.
 ///
 /// Sections come out in the order their first card appears rather than sorted,
-/// so the gallery keeps the catalog's deliberate order - stock, house, ports,
-/// then the collection - instead of reordering itself alphabetically when a
-/// filter empties a section.
+/// so the gallery keeps the catalog's deliberate order instead of reordering
+/// itself alphabetically when a filter empties a section.
 pub fn sections<'a>(cards: &[&'a ThemeCard]) -> Vec<(String, Vec<&'a ThemeCard>)> {
     let mut out: Vec<(String, Vec<&'a ThemeCard>)> = Vec::new();
     for card in cards {

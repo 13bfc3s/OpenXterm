@@ -66,6 +66,10 @@ fn strong_in_legacy(
 /// The size of a toolbar icon that stands alone, in the modern look.
 const TOOLBAR_ICON: f32 = 16.0;
 
+/// How high the list of terminal schemes in the Options menu gets before it
+/// scrolls.
+const SCHEME_MENU_HEIGHT: f32 = 260.0;
+
 impl NativeWorkstationApp {
     /// Draw the toolbar, then apply what was clicked.
     pub(super) fn show_toolbar(
@@ -390,24 +394,29 @@ impl NativeWorkstationApp {
                             ),
                             |ui| {
                                 ui.label("Color scheme");
-                                let mut names: Vec<String> = crate::term_render::builtin_themes()
+                                let own: Vec<crate::term_render::TermTheme> = self
+                                    .prefs
+                                    .custom_themes
                                     .iter()
-                                    .map(|theme| theme.name.to_string())
+                                    .map(crate::ui_prefs::CustomThemeConfig::to_theme)
                                     .collect();
-                                names.extend(
-                                    self.prefs
-                                        .custom_themes
-                                        .iter()
-                                        .map(|theme| theme.name.clone()),
-                                );
-                                for name in names {
-                                    let selected = self.prefs.terminal_theme == name;
-                                    if ui.selectable_label(selected, &name).clicked() {
-                                        self.prefs.terminal_theme = name;
-                                        prefs_dirty = true;
-                                        ui.close();
-                                    }
-                                }
+                                let names = crate::term_render::available_themes(&own)
+                                    .into_iter()
+                                    .map(|theme| theme.name.to_string());
+                                // More names than a small screen is high, and
+                                // the options under them have to be in reach.
+                                eframe::egui::ScrollArea::vertical()
+                                    .max_height(SCHEME_MENU_HEIGHT)
+                                    .show(ui, |ui| {
+                                        for name in names {
+                                            let selected = self.prefs.terminal_theme == name;
+                                            if ui.selectable_label(selected, &name).clicked() {
+                                                self.prefs.terminal_theme = name;
+                                                prefs_dirty = true;
+                                                ui.close();
+                                            }
+                                        }
+                                    });
                                 ui.separator();
                                 if checkbox(
                                     ui,

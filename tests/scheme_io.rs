@@ -1,6 +1,6 @@
 //! Tests for `openxterm::controllers::scheme_io`.
 
-use openxterm::collection_schemes::COLLECTION_SCHEMES;
+use openxterm::color_schemes::COLOR_SCHEMES;
 use openxterm::controllers::scheme_io::{
     detect_format, export_scheme, format_hex, parse_hex, parse_scheme, unique_name, SchemeFormat,
 };
@@ -275,23 +275,17 @@ fn a_name_holding_a_quote_survives_the_export() {
 
 #[test]
 fn every_bundled_scheme_survives_a_round_trip() {
-    // The strongest available check that the two directions agree: nineteen
-    // real schemes, exported and read back.
-    for scheme in &COLLECTION_SCHEMES {
-        let colors = scheme.rgb_colors();
-        let text = export_scheme(
-            scheme.name,
-            Some(scheme.author),
-            colors.background,
-            colors.foreground,
-            &colors.ansi,
-        );
-        let back = parse_scheme(&text).unwrap_or_else(|error| panic!("{}: {error}", scheme.name));
-        assert_eq!(back.name, scheme.name);
-        assert_eq!(back.author.as_deref(), Some(scheme.author));
-        assert_eq!(back.background, colors.background, "{}", scheme.name);
-        assert_eq!(back.foreground, colors.foreground, "{}", scheme.name);
-        assert_eq!(back.ansi, colors.ansi, "{}", scheme.name);
+    // The strongest available check that the two directions agree: real
+    // schemes, exported and read back.
+    for scheme in &COLOR_SCHEMES {
+        let name = scheme.name();
+        let text = export_scheme(name, Some("me"), scheme.page, scheme.text, &scheme.ansi);
+        let back = parse_scheme(&text).unwrap_or_else(|error| panic!("{name}: {error}"));
+        assert_eq!(back.name, name);
+        assert_eq!(back.author.as_deref(), Some("me"));
+        assert_eq!(back.background, scheme.page, "{name}");
+        assert_eq!(back.foreground, scheme.text, "{name}");
+        assert_eq!(back.ansi, scheme.ansi, "{name}");
     }
 }
 
@@ -307,8 +301,7 @@ fn an_imported_scheme_becomes_a_savable_entry() {
 
 #[test]
 fn a_colliding_name_is_renamed_rather_than_overwriting() {
-    // Half the schemes on the internet are called Solarized Dark and one of
-    // them is already built in. The alternative to renaming is refusing the
+    // Half the schemes on the internet are called Solarized Dark. The alternative to renaming is refusing the
     // import or silently replacing a scheme the user built.
     let taken = vec!["Solarized Dark".to_string(), "Mine (2)".to_string()];
     assert_eq!(unique_name("Nord", &taken), "Nord");

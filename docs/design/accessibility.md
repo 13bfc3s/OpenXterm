@@ -48,11 +48,10 @@ session's color uses less of it where the title would fall short, and the
 active pane's border is kept 3:1 against the terminal it frames.
 `tests/look.rs` measures all of it for every built-in theme.
 
-Terminal themes imported from a published collection keep their published
-colors, except a foreground that falls short of 4.5:1 on its background, which
-is moved the least distance to it. ANSI slots are left as published: "black"
-on a dark background is meant to be faint, and the scheme editor reports any
-slot under 3:1 instead.
+In a built-in terminal scheme every ANSI slot that programs print text in is at
+4.5:1 on its background, and the grey of comments at 3.5:1; in the two High
+Contrast ones all are at 7:1. "Black" on a dark background is meant to be faint.
+`tests/color_schemes.rs` measures this.
 
 Custom schemes are not adjusted: the user chose those colors, and the scheme
 editor shows their contrast readings as they are built.

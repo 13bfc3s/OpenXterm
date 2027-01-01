@@ -89,6 +89,8 @@ make it look like the others.
 | `command_palette` | free functions | palette entries, fuzzy score/filter, menu-bar contents |
 | `directory_load` | stateful struct | which remote listing is current, and what the pane draws while it is in flight |
 | `file_transfer` | stateful struct | transfer job registry, browser provenance and drop targeting |
+| `look` | free functions + data | which of the two looks is on, the palette each built-in scheme has in the modern one, and the surfaces worked out from it |
+| `oklch` | free functions | a color's lightness, strength and hue, and making it readable without changing its hue |
 | `pane_layout` | free functions | pane/tab index remapping, split fractions, and the view cycle across inserts, removes and moves |
 | `recent_sessions` | free functions | the recents list, its labels and relative times |
 | `scheme_io` | free functions | parsing and writing terminal color schemes as text, and renaming an import that collides |
@@ -97,15 +99,16 @@ make it look like the others.
 | `ssh_launch` | stateful struct | generation-stamped host-key check arbitration |
 | `terminal_workspace` | free functions + struct | workspace save/restore layout decisions |
 | `theme_gallery` | free functions | which schemes a picker offers, how the filter narrows them, and what the result line says |
-| `theme_palette` | free functions + data | every built-in chrome palette, the derivation that expands a terminal scheme into one, and WCAG contrast grading |
+| `theme_palette` | free functions + data | the chrome palette of every built-in scheme, the derivation that expands a terminal scheme into one, and WCAG contrast grading |
 
 `theme_palette` is worth knowing about before touching anything colored: it
 holds the palette *values*, so `native_window` no longer does. The shell's
 `visuals_from_palette` is the whole of what is left there - the mapping from ten
 sRGB triples onto egui's style slots - and `chrome_palette_for` is the reverse
-for the three stock themes that have no palette of their own. Adding a
-hand-written scheme is now a `ChromePalette` literal in the controller plus the
-`UiTheme` bookkeeping in `ui_prefs`; nothing in the shell changes.
+for the three stock themes that have no palette of their own. The schemes
+themselves are in `src/color_schemes.rs`, window and terminal in one table;
+adding one is a row there plus the `UiTheme` bookkeeping in `ui_prefs`, and
+nothing in the shell changes.
 
 `pane_layout` is the one to read first if you are about to change the tab strip
 or the split panes. It holds the arithmetic that keeps a tab's pane-indexed

@@ -26,6 +26,7 @@ pub(super) struct Skin {
     pub(super) track: Color32,
     pub(super) selected: Color32,
     pub(super) accent: Color32,
+    pub(super) link: Color32,
     pub(super) text: Color32,
     pub(super) weak: Color32,
 }
@@ -48,6 +49,7 @@ impl From<&Surfaces> for Skin {
             track: color(surfaces.track),
             selected: color(surfaces.selected),
             accent: color(surfaces.accent),
+            link: color(surfaces.link),
             text: color(surfaces.text),
             weak: color(surfaces.weak),
         }
@@ -70,21 +72,13 @@ pub(super) fn surfaces_for_scheme(
     system_dark: bool,
     accent: Option<[u8; 3]>,
 ) -> Surfaces {
-    use crate::ui_prefs::UiTheme;
-
     let with_accent = |palette: ChromePalette| match accent {
         Some(accent) => palette.with_accent(accent),
         None => palette,
     };
     match scheme {
         ResolvedUiScheme::Builtin(theme) => {
-            let palette = crate::controllers::theme_palette::palette_for(*theme).unwrap_or(
-                look::stock_palette(match theme {
-                    UiTheme::Light => false,
-                    UiTheme::Dark => true,
-                    _ => system_dark,
-                }),
-            );
+            let palette = look::palette(*theme, system_dark);
             look::readable(look::surfaces(&with_accent(palette)))
         }
         ResolvedUiScheme::Custom(cfg) => {
@@ -107,7 +101,7 @@ pub(super) fn modern_visuals(surfaces: &Surfaces) -> Visuals {
     // selected label, in the color of ordinary text.
     v.override_text_color = None;
     v.weak_text_color = Some(skin.weak);
-    v.hyperlink_color = skin.accent;
+    v.hyperlink_color = skin.link;
     v.error_fg_color = color(surfaces.error);
     v.warn_fg_color = color(surfaces.warning);
     v.panel_fill = skin.base;
@@ -134,7 +128,8 @@ pub(super) fn modern_visuals(surfaces: &Surfaces) -> Visuals {
     v.handle_shape = HandleShape::Circle;
     v.text_alpha_from_coverage = AlphaFromCoverage::Gamma(0.55);
     v.selection.bg_fill = skin.selected;
-    v.selection.stroke = Stroke::new(1.0_f32, skin.accent);
+    // egui writes the label of what is selected in this color too.
+    v.selection.stroke = Stroke::new(1.0_f32, skin.link);
 
     let radius = CornerRadius::same(look::CONTROL_RADIUS);
     let paint = |w: &mut egui::style::WidgetVisuals, fill: Color32, mark: Color32, edge| {

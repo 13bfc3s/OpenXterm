@@ -32,21 +32,6 @@ pub(super) fn set_text_sizes(ctx: &eframe::egui::Context) {
     });
 }
 
-/// The collection scheme a theme is built from, or `None` for the hand-written
-/// palettes and egui's stock ones.
-///
-/// Matched on the theme's label, which for a collection theme *is* the scheme's
-/// published name - `collection_themes_are_credited_and_derived` holds the two
-/// to that, so this cannot quietly stop resolving when a label is edited.
-pub fn scheme_for_theme(
-    theme: crate::ui_prefs::UiTheme,
-) -> Option<&'static crate::collection_schemes::CollectionScheme> {
-    if theme.group() != crate::ui_prefs::UiThemeGroup::Collection {
-        return None;
-    }
-    crate::collection_schemes::scheme_by_name(theme.label())
-}
-
 use crate::controllers::theme_palette::ChromePalette;
 
 /// Expand a chrome palette into full egui [`eframe::egui::Visuals`], so a named
@@ -104,7 +89,7 @@ pub(super) fn visuals_from_palette(palette: &ChromePalette) -> eframe::egui::Vis
 /// Needed only for the three stock choices, which have no palette of their own
 /// because they *are* the toolkit's. The theme gallery still has to preview
 /// them, and previewing them from the same ten slots as everything else is what
-/// lets one card layout serve all thirty-three schemes.
+/// lets one card layout serve every scheme.
 pub(super) fn palette_from_visuals(v: &eframe::egui::Visuals) -> ChromePalette {
     let rgb = |color: eframe::egui::Color32| [color.r(), color.g(), color.b()];
     ChromePalette {
@@ -147,19 +132,18 @@ pub fn chrome_palette_for(theme: crate::ui_prefs::UiTheme, system_dark: bool) ->
     })
 }
 
-/// [`chrome_palette_for`] as `look` paints it: the modern look has palettes of
-/// its own for the stock three.
+/// The palette a built-in theme has in `look`: the modern look's are its own,
+/// see [`crate::controllers::look::palette`].
 pub fn chrome_palette_in(
     look: crate::controllers::look::Look,
     theme: crate::ui_prefs::UiTheme,
     system_dark: bool,
 ) -> ChromePalette {
-    use crate::controllers::look::{stock_palette, Look};
+    use crate::controllers::look::{self, Look};
 
-    let palette = chrome_palette_for(theme, system_dark);
-    match crate::controllers::theme_palette::palette_for(theme) {
-        None if look == Look::Modern => stock_palette(palette.dark),
-        _ => palette,
+    match look {
+        Look::Modern => look::palette(theme, system_dark),
+        Look::Legacy => chrome_palette_for(theme, system_dark),
     }
 }
 
@@ -181,8 +165,8 @@ pub const TERMINAL_CARD_ANSI: usize = 2;
 ///
 /// A built-in's key is its on-disk name and a custom scheme's is whatever the
 /// user called it, and those two namespaces overlap: the editor refuses a name
-/// clashing with a built-in's *label* (`OpenXterm Dark`), which leaves its
-/// on-disk name (`OpenXtermDark`) free to be taken. Without a prefix, that
+/// clashing with a built-in's *label* (`Slate Dark`), which leaves its
+/// on-disk name (`SlateDark`) free to be taken. Without a prefix, that
 /// scheme's card would resolve to the built-in - the wrong scheme selected, and
 /// the wrong card outlined. Terminal scheme keys are deliberately *not*
 /// prefixed: there the key is the value `prefs.terminal_theme` stores, and its
@@ -199,24 +183,40 @@ pub fn ui_theme_cards(
     prefs: &UiPrefs,
     system_dark: bool,
 ) -> Vec<crate::controllers::theme_gallery::ThemeCard> {
+    use crate::controllers::look::{self, Look};
     use crate::controllers::theme_gallery::ThemeCard;
 
     let mut cards: Vec<ThemeCard> = crate::ui_prefs::UiTheme::ALL
         .into_iter()
         .map(|theme| {
             let palette = chrome_palette_in(prefs.look(), theme, system_dark);
+            // The modern look's window is not its palette's five slots but
+            // what is worked out from them.
+            let swatches = match prefs.look() {
+                Look::Legacy => palette.swatches(),
+                Look::Modern => {
+                    let drawn = look::readable(look::surfaces(&palette));
+                    [
+                        drawn.base,
+                        drawn.side,
+                        drawn.control,
+                        drawn.accent,
+                        drawn.text,
+                    ]
+                }
+            };
             ThemeCard {
                 key: theme.stored_name().to_string(),
                 label: theme.label().to_string(),
-                // An imported scheme is someone else's work, so the card says
-                // whose rather than presenting it as ours.
-                author: scheme_for_theme(theme).map(|scheme| scheme.author.to_string()),
+                formerly: crate::color_schemes::formerly(theme)
+                    .map(str::to_string)
+                    .collect(),
                 section: theme.group().label().to_string(),
                 // Read off the resolved palette rather than from `is_dark`, so
                 // `System` answers with whatever the desktop actually is
                 // instead of its neutral default.
                 dark: palette.dark,
-                swatches: palette.swatches().to_vec(),
+                swatches: swatches.to_vec(),
                 custom: false,
             }
         })
@@ -226,7 +226,7 @@ pub fn ui_theme_cards(
         ThemeCard {
             key: format!("{CUSTOM_SCHEME_KEY_PREFIX}{}", cfg.name),
             label: cfg.name.clone(),
-            author: None,
+            formerly: Vec::new(),
             section: "Your schemes".to_string(),
             dark: cfg.dark,
             swatches: palette.swatches().to_vec(),
@@ -236,67 +236,47 @@ pub fn ui_theme_cards(
     cards
 }
 
-/// The cards the terminal scheme gallery shows: the hand-written built-ins, the
-/// imported collection, then the user's own schemes.
+/// The cards the terminal scheme gallery shows: OpenXterm's, in the sections
+/// their window schemes are in, then the user's own.
 ///
 /// See [`TERMINAL_CARD_BACKGROUND`] for the swatch layout.
 pub fn terminal_scheme_cards(prefs: &UiPrefs) -> Vec<crate::controllers::theme_gallery::ThemeCard> {
+    use crate::color_schemes::{formerly, COLOR_SCHEMES};
     use crate::controllers::theme_gallery::ThemeCard;
+    use crate::controllers::theme_palette::is_dark;
 
-    let rgb = |color: eframe::egui::Color32| [color.r(), color.g(), color.b()];
-    let card = |name: String,
-                background: [u8; 3],
-                foreground: [u8; 3],
-                ansi: &[[u8; 3]; 16],
-                author: Option<String>,
-                section: &str,
-                custom: bool| {
+    let swatches = |background: [u8; 3], foreground: [u8; 3], ansi: &[[u8; 3]; 16]| {
         let mut swatches = vec![background, foreground];
         swatches.extend_from_slice(ansi);
-        ThemeCard {
-            key: name.clone(),
-            label: name,
-            author,
-            section: section.to_string(),
-            dark: crate::controllers::theme_palette::is_dark(background, foreground),
-            swatches,
-            custom,
-        }
+        swatches
     };
-
-    let mut cards: Vec<ThemeCard> = crate::term_render::builtin_themes()
-        .into_iter()
-        .map(|theme| {
-            let name = theme.name.to_string();
-            // A scheme whose name is in the collection *is* that scheme - the
-            // terminal side is a direct copy of the published values.
-            let published = crate::collection_schemes::scheme_by_name(&name);
-            let ansi = theme.ansi.map(rgb);
-            card(
-                name,
-                rgb(theme.background),
-                rgb(theme.foreground),
-                &ansi,
-                published.map(|scheme| scheme.author.to_string()),
-                if published.is_some() {
-                    crate::ui_prefs::UiThemeGroup::Collection.label()
-                } else {
-                    "Built in"
-                },
-                false,
-            )
+    let mut cards: Vec<ThemeCard> = COLOR_SCHEMES
+        .iter()
+        // One of the user's own by the same name is the one that is used.
+        .filter(|scheme| {
+            prefs
+                .custom_themes
+                .iter()
+                .all(|own| own.name != scheme.name())
+        })
+        .map(|scheme| ThemeCard {
+            key: scheme.name().to_string(),
+            label: scheme.name().to_string(),
+            formerly: formerly(scheme.theme).map(str::to_string).collect(),
+            section: scheme.theme.group().label().to_string(),
+            dark: is_dark(scheme.page, scheme.text),
+            swatches: swatches(scheme.page, scheme.text, &scheme.ansi),
+            custom: false,
         })
         .collect();
-    cards.extend(prefs.custom_themes.iter().map(|cfg| {
-        card(
-            cfg.name.clone(),
-            cfg.background,
-            cfg.foreground,
-            &cfg.ansi,
-            None,
-            "Your schemes",
-            true,
-        )
+    cards.extend(prefs.custom_themes.iter().map(|cfg| ThemeCard {
+        key: cfg.name.clone(),
+        label: cfg.name.clone(),
+        formerly: Vec::new(),
+        section: "Your schemes".to_string(),
+        dark: is_dark(cfg.background, cfg.foreground),
+        swatches: swatches(cfg.background, cfg.foreground, &cfg.ansi),
+        custom: true,
     }));
     cards
 }

@@ -71,26 +71,13 @@ fn ui_theme_defaults_to_system_and_round_trips() {
         // Every picker label must be unique.
         assert!(labels.insert(theme.label()), "duplicate label {:?}", theme);
     }
-    // The richer scheme set is present, and the light variants are the only
-    // ones that report light.
-    assert_eq!(UiTheme::ALL.len(), 33);
-    assert!(UiTheme::Nord.is_dark());
-    assert!(UiTheme::GruvboxDark.is_dark());
-    assert!(UiTheme::Dracula.is_dark());
-    assert!(UiTheme::TokyoNight.is_dark());
-    assert!(UiTheme::OneDark.is_dark());
-    assert!(UiTheme::Espresso.is_dark());
-    assert!(UiTheme::Monokai.is_dark());
-    assert!(UiTheme::Gotham.is_dark());
-    assert!(UiTheme::TrimYerBeard.is_dark());
+    // Few enough to look through, and a light one for every dark one (the
+    // desktop's own choice aside).
+    assert_eq!(UiTheme::ALL.len(), 21);
+    let light = UiTheme::ALL.iter().filter(|theme| !theme.is_dark()).count();
+    assert_eq!(light, 10);
     assert!(!UiTheme::Light.is_dark());
-    assert!(!UiTheme::SolarizedLight.is_dark());
-    assert!(!UiTheme::GruvboxLight.is_dark());
-    // The two light schemes hiding in an otherwise dark collection. These are
-    // read off the published colors rather than restated, so they are the ones
-    // most likely to be wrong if that ever stops happening.
-    assert!(!UiTheme::MostlyBright.is_dark());
-    assert!(!UiTheme::Yousai.is_dark());
+    assert!(!UiTheme::HighContrastLight.is_dark());
 
     // Every theme lands in exactly one picker section, and every section has
     // something in it - an empty heading in the menu would be a bug.
@@ -116,7 +103,7 @@ fn ui_theme_defaults_to_system_and_round_trips() {
 
 #[test]
 fn the_accent_override_defaults_off_and_round_trips() {
-    // One slot rather than a whole scheme: "I like Nord but not that blue" was
+    // One slot rather than a whole scheme: "I like this but not that blue" was
     // otherwise a ten-picker job. `None` keeps whatever the scheme specifies,
     // so nothing changes for an install that never sets it.
     assert_eq!(UiPrefs::default().ui_accent, None);
@@ -125,7 +112,7 @@ fn the_accent_override_defaults_off_and_round_trips() {
     // And a prefs file from before the field existed keeps everything else.
     let older: UiPrefs =
         serde_json::from_str(r#"{"ui_theme":"Nord","ui_scale":1.25}"#).expect("legacy prefs parse");
-    assert_eq!(older.ui_theme, UiTheme::Nord);
+    assert_eq!(older.ui_theme, UiTheme::SlateDark);
     assert_eq!(older.ui_accent, None);
     assert_eq!(older.ui_scale, 1.25);
 
@@ -394,12 +381,12 @@ fn prefs_round_trip_through_the_config_directory() {
     // Missing file loads defaults.
     let defaults = UiPrefs::load();
     assert_eq!(defaults, UiPrefs::default());
-    assert_eq!(defaults.terminal_theme, "OpenXterm Dark");
+    assert_eq!(defaults.terminal_theme, "Dark");
     assert!(defaults.copy_on_select);
     assert!(!defaults.highlight_output);
 
     let prefs = UiPrefs {
-        terminal_theme: "Solarized Dark".to_string(),
+        terminal_theme: "Ink Dark".to_string(),
         copy_on_select: false,
         highlight_output: true,
         ..UiPrefs::default()
@@ -541,7 +528,7 @@ fn custom_themes_round_trip_and_resolve_by_name() {
     // back to the default built-in for unknown names.
     let customs = vec![theme.clone()];
     assert_eq!(theme_by_name("Midnight", &customs), theme);
-    assert_eq!(theme_by_name("missing", &customs).name, "OpenXterm Dark");
+    assert_eq!(theme_by_name("missing", &customs).name, "Dark");
 
     // Serde round trip via UiPrefs.
     let json = serde_json::to_string(&custom).expect("serialize");
@@ -1160,8 +1147,53 @@ fn ui_theme_names_on_disk_match_their_variants() {
 }
 
 #[test]
+fn a_terminal_scheme_that_is_gone_is_replaced_by_name() {
+    use openxterm::ui_prefs::{CustomThemeConfig, TerminalProfileConfig};
+
+    let profile = |theme: Option<&str>| TerminalProfileConfig {
+        name: "ops".to_string(),
+        theme: theme.map(str::to_string),
+        ..TerminalProfileConfig::default()
+    };
+    let prefs = UiPrefs {
+        terminal_theme: "Visibone Alt. 2".to_string(),
+        terminal_profiles: vec![
+            profile(Some("Dracula")),
+            profile(Some("Nord")),
+            profile(Some("Ink Light")),
+            profile(Some("Somebody else's")),
+            profile(None),
+        ],
+        // Their own, by a name that used to be built in: it stays theirs.
+        custom_themes: vec![CustomThemeConfig {
+            name: "Nord".to_string(),
+            ..CustomThemeConfig::default()
+        }],
+        ..UiPrefs::default()
+    }
+    .with_todays_schemes();
+    // The picker shows the name of what is drawn, not one it does not offer.
+    assert_eq!(prefs.terminal_theme, "Slate Dark");
+    let themes: Vec<_> = prefs
+        .terminal_profiles
+        .iter()
+        .map(|profile| profile.theme.as_deref())
+        .collect();
+    assert_eq!(
+        themes,
+        [
+            Some("Plum Dark"),
+            Some("Nord"),
+            Some("Ink Light"),
+            Some("Somebody else's"),
+            None
+        ]
+    );
+}
+
+#[test]
 fn a_retired_theme_name_does_not_take_the_prefs_file_with_it() {
-    // Catppuccin Mocha was dropped in favour of credited terminal.sexy schemes.
+    // Catppuccin Mocha is one of the schemes that are gone.
     // Anyone who had it selected must keep every *other* preference they set:
     // `UiPrefs::load` falls back to defaults on any parse error, so a hard
     // failure here would quietly discard the whole file.
@@ -1169,9 +1201,9 @@ fn a_retired_theme_name_does_not_take_the_prefs_file_with_it() {
     let prefs: UiPrefs = serde_json::from_str(stale).expect("a retired theme name still parses");
     assert_eq!(prefs.sidebar_width, 300.0);
     assert!(!prefs.gradients);
-    // Mapped to the nearest survivor rather than reset, so the window does not
-    // change character on the upgrade. Catppuccin Mocha was dark blue-purple.
-    assert_eq!(prefs.ui_theme, UiTheme::TokyoNight);
+    // Mapped to the nearest one there is rather than reset, so the window does
+    // not change character on the upgrade. Catppuccin Mocha was dark purple.
+    assert_eq!(prefs.ui_theme, UiTheme::PlumDark);
 
     // A name from no version at all is not worth guessing about; it falls back
     // to the default, and again keeps the rest of the file.
