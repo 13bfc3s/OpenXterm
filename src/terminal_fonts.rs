@@ -280,6 +280,42 @@ pub fn system_font_key(name: &str) -> String {
     format!("system-mono:{name}")
 }
 
+/// `font` with its tables of joined characters hidden, so that a terminal
+/// shows the `->` and `!=` the program wrote and not an arrow and a crossed
+/// equals sign. egui has no switch for it, and applies what it finds.
+///
+/// A font file starts with a list of its tables, sorted by name. The names of
+/// the two that join characters are changed to ones no reader looks for, which
+/// keep their places in the list. Marks are placed by another table.
+pub fn without_ligatures(mut font: Vec<u8>) -> Vec<u8> {
+    let number = |font: &[u8], at: usize, bytes: usize| {
+        font.get(at..at + bytes).map_or(0, |found| {
+            found
+                .iter()
+                .fold(0, |sum, byte| sum << 8 | usize::from(*byte))
+        })
+    };
+    // A collection holds several fonts, and starts with where each is.
+    let faces: Vec<usize> = if font.starts_with(b"ttcf") {
+        (0..number(&font, 8, 4).min(font.len() / 4))
+            .map(|face| number(&font, 12 + 4 * face, 4))
+            .collect()
+    } else {
+        vec![0]
+    };
+    for face in faces {
+        for table in 0..number(&font, face + 4, 2) {
+            let at = face + 12 + 16 * table;
+            match font.get_mut(at..at + 4) {
+                Some(name) if name == b"GSUB" => name.copy_from_slice(b"GSU "),
+                Some(name) if name == b"morx" => name.copy_from_slice(b"mor "),
+                _ => {}
+            }
+        }
+    }
+    font
+}
+
 /// Definitions with `primary` (a discovered font's name and bytes) placed
 /// at the front of the Monospace family so the terminal renders in it,
 /// keeping egui's built-in monospace and the symbol fallback behind it for
@@ -288,9 +324,10 @@ pub fn terminal_font_definitions_with(primary: Option<(&str, Vec<u8>)>) -> FontD
     let mut definitions = terminal_font_definitions();
     if let Some((name, bytes)) = primary {
         let key = system_font_key(name);
-        definitions
-            .font_data
-            .insert(key.clone(), FontData::from_owned(bytes).into());
+        definitions.font_data.insert(
+            key.clone(),
+            FontData::from_owned(without_ligatures(bytes)).into(),
+        );
         definitions
             .families
             .entry(FontFamily::Monospace)
@@ -320,9 +357,10 @@ pub fn with_profile_fonts(
         .unwrap_or_default();
     for (name, bytes) in fonts {
         let key = system_font_key(name);
-        definitions
-            .font_data
-            .insert(key.clone(), FontData::from_owned(bytes.clone()).into());
+        definitions.font_data.insert(
+            key.clone(),
+            FontData::from_owned(without_ligatures(bytes.clone())).into(),
+        );
         let mut chain = vec![key.clone()];
         chain.extend(
             monospace

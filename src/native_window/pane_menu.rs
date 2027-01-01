@@ -147,13 +147,13 @@ pub(super) fn alternate_scroll(
     pointer_pos: Option<eframe::egui::Pos2>,
     pane_rect: eframe::egui::Rect,
 ) {
-    // Ctrl+wheel is the font-zoom gesture (raw_scroll_delta still
+    // Ctrl+wheel is the font-zoom gesture (`wheel_travel` still
     // reports it), so it must not also scroll the application.
     let wheel = ui.input(|input| {
         if input.modifiers.ctrl {
             0.0
         } else {
-            input.raw_scroll_delta.y
+            wheel_travel(input)
         }
     });
     if wheel != 0.0 && pointer_pos.is_some_and(|pos| pane_rect.contains(pos)) {

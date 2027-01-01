@@ -43,14 +43,15 @@ use openxterm::native_window::{
     terminal_scrollbar_layout, terminal_status_summary, terminal_text_filename,
     toolbar_button_text, toolbar_extra_width, toolbar_labels, ui_scale_percent_label,
     ui_scale_wheel_factor, ui_theme_cards, ui_theme_dark_mode, validate_remote_name, visuals_for,
-    visuals_for_scheme, with_accent_override, workstation_shortcut, CredentialDraft, DropZone,
-    NativeWorkstationModel, NetworkDiagnosticAction, NetworkDiagnosticDraft, QuickConnectAction,
-    ResolvedUiScheme, SessionAction, SessionForm, SessionLaunch, SessionRowAction,
-    SessionWizardStep, SftpOperationAction, SftpOperationDraft, SftpPane, SftpPromptAction,
-    TabIndicator, TabKind, ToolbarLabels, BELL_FLASH_SECONDS, BUTTON_GRADIENT_STRENGTH,
-    GRADIENT_STRENGTH, HOME_TAB_ACCESSIBLE_NAME, NEW_TAB_LAUNCHER_ACCESSIBLE_NAME,
-    RENAME_CLICK_GRACE, TERMINAL_CARD_ANSI, TERMINAL_CARD_BACKGROUND, TERMINAL_CARD_FOREGROUND,
-    TERMINAL_SCROLLBAR_ARROW, TERMINAL_SCROLLBAR_GUTTER, TERMINAL_SCROLLBAR_MIN_HANDLE,
+    visuals_for_scheme, wheel_travel, with_accent_override, workstation_shortcut, CredentialDraft,
+    DropZone, NativeWorkstationModel, NetworkDiagnosticAction, NetworkDiagnosticDraft,
+    QuickConnectAction, ResolvedUiScheme, SessionAction, SessionForm, SessionLaunch,
+    SessionRowAction, SessionWizardStep, SftpOperationAction, SftpOperationDraft, SftpPane,
+    SftpPromptAction, TabIndicator, TabKind, ToolbarLabels, BELL_FLASH_SECONDS,
+    BUTTON_GRADIENT_STRENGTH, GRADIENT_STRENGTH, HOME_TAB_ACCESSIBLE_NAME,
+    NEW_TAB_LAUNCHER_ACCESSIBLE_NAME, RENAME_CLICK_GRACE, TERMINAL_CARD_ANSI,
+    TERMINAL_CARD_BACKGROUND, TERMINAL_CARD_FOREGROUND, TERMINAL_SCROLLBAR_ARROW,
+    TERMINAL_SCROLLBAR_GUTTER, TERMINAL_SCROLLBAR_MIN_HANDLE,
 };
 use openxterm::session_store::SessionStore;
 use openxterm::sessions::{AuthMethod, SessionKind};
@@ -393,11 +394,12 @@ fn wheel_zoom_targets_the_profile_override_when_the_tab_has_one() {
 
 #[test]
 fn ui_scale_wheel_needs_ctrl_shift_wheel_events() {
-    use eframe::egui::{vec2, Event, Modifiers, MouseWheelUnit};
+    use eframe::egui::{vec2, Event, Modifiers, MouseWheelUnit, TouchPhase};
 
     let wheel = |modifiers: Modifiers| Event::MouseWheel {
         unit: MouseWheelUnit::Line,
         delta: vec2(0.0, 1.0),
+        phase: TouchPhase::Move,
         modifiers,
     };
 
@@ -416,10 +418,60 @@ fn ui_scale_wheel_needs_ctrl_shift_wheel_events() {
     let horizontal = Event::MouseWheel {
         unit: MouseWheelUnit::Line,
         delta: vec2(1.0, 0.0),
+        phase: TouchPhase::Move,
         modifiers: ctrl_shift,
     };
     let combined = ui_scale_wheel_factor(&[wheel(ctrl_shift), horizontal]);
     assert!((combined - (80.0f32 / 200.0).exp()).abs() < 1e-5);
+}
+
+/// The wheel moves a terminal by whole lines, so its travel is read as it came
+/// and not as egui smooths it: all of it at once, and none in later frames.
+#[test]
+fn the_wheel_moves_a_terminal_by_what_was_turned() {
+    use eframe::egui::{vec2, Event, Modifiers, MouseWheelUnit, TouchPhase};
+
+    let context = eframe::egui::Context::default();
+    let travel = |events: Vec<(MouseWheelUnit, f32, f32, Modifiers)>| {
+        let mut input = eframe::egui::RawInput {
+            screen_rect: Some(eframe::egui::Rect::from_min_size(
+                eframe::egui::Pos2::ZERO,
+                vec2(800.0, 600.0),
+            )),
+            ..Default::default()
+        };
+        for (unit, x, y, modifiers) in events {
+            input.events.push(Event::MouseWheel {
+                unit,
+                delta: vec2(x, y),
+                phase: TouchPhase::Move,
+                modifiers,
+            });
+        }
+        let mut travel = f32::NAN;
+        context
+            .run_ui(input, |ui| travel = ui.input(wheel_travel))
+            .textures_delta
+            .clear();
+        travel
+    };
+    let (line, point, page) = (
+        MouseWheelUnit::Line,
+        MouseWheelUnit::Point,
+        MouseWheelUnit::Page,
+    );
+    let none = Modifiers::NONE;
+
+    assert_eq!(travel(vec![(line, 0.0, 1.0, none)]), 40.0);
+    assert_eq!(travel(vec![]), 0.0, "nothing is left for the next frame");
+    assert_eq!(travel(vec![(line, 0.0, -1.0, none); 3]), -120.0);
+    assert_eq!(travel(vec![(point, 0.0, 7.5, none)]), 7.5);
+    assert_eq!(travel(vec![(page, 0.0, 1.0, none)]), 600.0);
+    // Sideways travel is not for the terminal, with Shift or by itself.
+    assert_eq!(travel(vec![(line, 0.0, 1.0, Modifiers::SHIFT)]), 0.0);
+    assert_eq!(travel(vec![(line, 1.0, 0.0, none)]), 0.0);
+    // Some desktops turn the wheel sideways while Alt is held.
+    assert_eq!(travel(vec![(line, 1.0, 0.0, Modifiers::ALT)]), 40.0);
 }
 
 #[test]
@@ -581,39 +633,45 @@ fn plain_ctrl_page_keys_navigate_while_shifted_ones_move() {
 #[test]
 fn pinned_launcher_does_not_advance_the_tab_row_cursor() {
     let ctx = eframe::egui::Context::default();
-    ctx.begin_pass(eframe::egui::RawInput {
+    let input = eframe::egui::RawInput {
         screen_rect: Some(eframe::egui::Rect::from_min_size(
             eframe::egui::Pos2::ZERO,
             eframe::egui::vec2(500.0, 40.0),
         )),
         ..Default::default()
-    });
+    };
     let mut geometry = None;
-    eframe::egui::CentralPanel::default().show(&ctx, |ui| {
-        ui.horizontal(|ui| {
-            let available = ui.available_rect_before_wrap();
-            let size = ui.spacing().interact_size;
-            let launcher_rect = eframe::egui::Rect::from_min_size(
-                eframe::egui::pos2(available.right() - size.x, available.top()),
-                size,
-            );
-            let before = ui.next_widget_position();
-            let mut launcher_ui = pinned_new_tab_launcher_ui(ui, launcher_rect);
-            let launcher = launcher_ui.button("+").rect;
-            assert_eq!(ui.next_widget_position(), before);
+    ctx.run_ui(input, |ui| {
+        eframe::egui::CentralPanel::default().show(ui, |ui| {
+            ui.horizontal(|ui| {
+                let available = ui.available_rect_before_wrap();
+                let size = ui.spacing().interact_size;
+                let launcher_rect = eframe::egui::Rect::from_min_size(
+                    eframe::egui::pos2(available.right() - size.x, available.top()),
+                    size,
+                );
+                let before = ui.next_widget_position();
+                let mut launcher_ui = pinned_new_tab_launcher_ui(ui, launcher_rect);
+                let launcher = launcher_ui.button("+").rect;
+                assert_eq!(ui.next_widget_position(), before);
 
-            let strip_width =
-                reserved_tab_strip_width(available.width(), size.x, ui.spacing().item_spacing.x);
-            let tab_rect = eframe::egui::Rect::from_min_size(
-                available.min,
-                eframe::egui::vec2(strip_width, available.height()),
-            );
-            ui.set_clip_rect(ui.clip_rect().intersect(tab_rect));
-            let tab = ui.button("Workspace").rect;
-            geometry = Some((launcher, tab, tab_rect));
+                let strip_width = reserved_tab_strip_width(
+                    available.width(),
+                    size.x,
+                    ui.spacing().item_spacing.x,
+                );
+                let tab_rect = eframe::egui::Rect::from_min_size(
+                    available.min,
+                    eframe::egui::vec2(strip_width, available.height()),
+                );
+                ui.set_clip_rect(ui.clip_rect().intersect(tab_rect));
+                let tab = ui.button("Workspace").rect;
+                geometry = Some((launcher, tab, tab_rect));
+            });
         });
-    });
-    let _ = ctx.end_pass();
+    })
+    .textures_delta
+    .clear();
     let (launcher, tab, tab_rect) = geometry.expect("tab-row geometry");
     assert!(tab.intersects(tab_rect));
     assert!(tab.max.x <= launcher.min.x);
@@ -631,25 +689,28 @@ fn overflowing_strip_geometry(tabs: usize) -> (bool, f32, f32) {
     let mut result = None;
     // Two frames: the scroll area measures its content on the first.
     for _ in 0..2 {
-        ctx.begin_pass(eframe::egui::RawInput {
+        let input = eframe::egui::RawInput {
             screen_rect: Some(screen),
             ..Default::default()
-        });
-        eframe::egui::CentralPanel::default().show(&ctx, |ui| {
-            let panel_width = ui.available_width();
-            let output = ui
-                .horizontal(|ui| {
-                    tab_strip_scroll_area(ui, 300.0, |ui| {
-                        for index in 0..tabs {
-                            let _ = ui.button(format!("user@host:~ tab {index}"));
-                        }
+        };
+        ctx.run_ui(input, |ui| {
+            eframe::egui::CentralPanel::default().show(ui, |ui| {
+                let panel_width = ui.available_width();
+                let output = ui
+                    .horizontal(|ui| {
+                        tab_strip_scroll_area(ui, 300.0, |ui| {
+                            for index in 0..tabs {
+                                let _ = ui.button(format!("user@host:~ tab {index}"));
+                            }
+                        })
                     })
-                })
-                .inner;
-            // What a terminal pane under the strip would be offered.
-            result = Some((output.overflowing, panel_width, ui.available_width()));
-        });
-        let _ = ctx.end_pass();
+                    .inner;
+                // What a terminal pane under the strip would be offered.
+                result = Some((output.overflowing, panel_width, ui.available_width()));
+            });
+        })
+        .textures_delta
+        .clear();
     }
     result.expect("strip geometry")
 }
@@ -676,44 +737,47 @@ fn revealing_the_last_tab_scrolls_it_fully_into_the_strip() {
     let mut last = None;
     let mut strip = None;
     for frame in 0..30 {
-        ctx.begin_pass(eframe::egui::RawInput {
+        let input = eframe::egui::RawInput {
             screen_rect: Some(screen),
             time: Some(f64::from(frame) / 10.0),
             ..Default::default()
-        });
-        eframe::egui::CentralPanel::default().show(&ctx, |ui| {
-            ui.horizontal(|ui| {
-                let left = ui.next_widget_position().x;
-                strip = Some((left, left + 300.0));
-                // The 30th tab opens on frame 5 with no title yet, and its
-                // shell reports one on frame 8 - the tab grows. The gate the
-                // app uses is keyed on the tab count and the selected label.
-                let tabs = if frame < 5 { 29 } else { 30 };
-                let title = if frame < 8 {
-                    "~"
-                } else {
-                    "user@host:~/src/openxterm"
-                };
-                let reveal = tab_strip_reveal_due(ui, (tabs, title));
-                tab_strip_scroll_area(ui, 300.0, |ui| {
-                    for index in 0..tabs {
-                        let label = if index + 1 == tabs {
-                            title
-                        } else {
-                            "user@host:~"
-                        };
-                        let response = ui.button(format!("{label} tab {index}"));
-                        if index + 1 == tabs {
-                            if reveal {
-                                response.scroll_to_me(None);
+        };
+        ctx.run_ui(input, |ui| {
+            eframe::egui::CentralPanel::default().show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    let left = ui.next_widget_position().x;
+                    strip = Some((left, left + 300.0));
+                    // The 30th tab opens on frame 5 with no title yet, and its
+                    // shell reports one on frame 8 - the tab grows. The gate the
+                    // app uses is keyed on the tab count and the selected label.
+                    let tabs = if frame < 5 { 29 } else { 30 };
+                    let title = if frame < 8 {
+                        "~"
+                    } else {
+                        "user@host:~/src/openxterm"
+                    };
+                    let reveal = tab_strip_reveal_due(ui, (tabs, title));
+                    tab_strip_scroll_area(ui, 300.0, |ui| {
+                        for index in 0..tabs {
+                            let label = if index + 1 == tabs {
+                                title
+                            } else {
+                                "user@host:~"
+                            };
+                            let response = ui.button(format!("{label} tab {index}"));
+                            if index + 1 == tabs {
+                                if reveal {
+                                    response.scroll_to_me(None);
+                                }
+                                last = Some(response.rect);
                             }
-                            last = Some(response.rect);
                         }
-                    }
+                    });
                 });
             });
-        });
-        let _ = ctx.end_pass();
+        })
+        .textures_delta
+        .clear();
     }
     let (left, right) = strip.expect("strip bounds");
     let last = last.expect("last tab");
@@ -994,34 +1058,37 @@ fn tab_accessibility_text_names_protocol_status_and_title() {
 #[test]
 fn workstation_toolbar_keeps_fullscreen_visible_at_narrow_scaled_width() {
     let ctx = eframe::egui::Context::default();
-    ctx.begin_pass(eframe::egui::RawInput {
+    let input = eframe::egui::RawInput {
         screen_rect: Some(eframe::egui::Rect::from_min_size(
             eframe::egui::Pos2::ZERO,
             eframe::egui::vec2(450.0, 220.0),
         )),
         ..Default::default()
-    });
+    };
     let mut geometry = None;
     let mut broadcast = false;
-    eframe::egui::TopBottomPanel::top("responsive-toolbar-test")
-        .min_height(responsive_toolbar_min_height(450.0))
-        .show(&ctx, |ui| {
-            responsive_toolbar(ui, |ui| {
-                ui.heading(eframe::egui::RichText::new("OpenXterm").strong());
-                ui.separator();
-                let _ = ui.button("New session");
-                let _ = ui.button("Local terminal");
-                let _ = ui.button("SFTP");
-                let _ = ui.button("Network tools");
-                let _ = ui.button("Settings");
-                ui.separator();
-                ui.menu_button("Split", |_| {});
-                ui.toggle_value(&mut broadcast, "multi-broadcast");
-                let fullscreen = ui.button("Fullscreen").rect;
-                geometry = Some((fullscreen, ui.clip_rect()));
+    ctx.run_ui(input, |ui| {
+        eframe::egui::Panel::top("responsive-toolbar-test")
+            .min_size(responsive_toolbar_min_height(450.0))
+            .show(ui, |ui| {
+                responsive_toolbar(ui, |ui| {
+                    ui.heading(eframe::egui::RichText::new("OpenXterm").strong());
+                    ui.separator();
+                    let _ = ui.button("New session");
+                    let _ = ui.button("Local terminal");
+                    let _ = ui.button("SFTP");
+                    let _ = ui.button("Network tools");
+                    let _ = ui.button("Settings");
+                    ui.separator();
+                    ui.menu_button("Split", |_| {});
+                    ui.toggle_value(&mut broadcast, "multi-broadcast");
+                    let fullscreen = ui.button("Fullscreen").rect;
+                    geometry = Some((fullscreen, ui.clip_rect()));
+                });
             });
-        });
-    let _ = ctx.end_pass();
+    })
+    .textures_delta
+    .clear();
     let (fullscreen, clip) = geometry.expect("toolbar geometry");
     assert!(
         fullscreen.intersects(clip),
@@ -1286,13 +1353,13 @@ fn menu_bar_renders_headlessly_without_panicking() {
     // pure builder is covered separately). With no pointer interaction it
     // reports no chosen command.
     let ctx = eframe::egui::Context::default();
-    ctx.begin_pass(eframe::egui::RawInput {
+    let input = eframe::egui::RawInput {
         screen_rect: Some(eframe::egui::Rect::from_min_size(
             eframe::egui::Pos2::ZERO,
             eframe::egui::vec2(800.0, 40.0),
         )),
         ..Default::default()
-    });
+    };
     let menus = build_menu_bar(
         true,
         &["prod".to_string()],
@@ -1300,10 +1367,13 @@ fn menu_bar_renders_headlessly_without_panicking() {
         "9.9.9",
     );
     let mut chosen = Some(MenuCommand::OpenPalette);
-    eframe::egui::TopBottomPanel::top("menu_bar_test").show(&ctx, |ui| {
-        chosen = menu_bar_ui(ui, &menus, false);
-    });
-    let _ = ctx.end_pass();
+    ctx.run_ui(input, |ui| {
+        eframe::egui::Panel::top("menu_bar_test").show(ui, |ui| {
+            chosen = menu_bar_ui(ui, &menus, false);
+        });
+    })
+    .textures_delta
+    .clear();
     assert_eq!(chosen, None);
 }
 
@@ -1357,24 +1427,27 @@ fn quick_connect_field_renders_headlessly_and_preserves_its_filter() {
     // with no keyboard interaction, reports no connect request while leaving
     // the caller's filter text intact.
     let ctx = eframe::egui::Context::default();
-    ctx.begin_pass(eframe::egui::RawInput {
+    let input = eframe::egui::RawInput {
         screen_rect: Some(eframe::egui::Rect::from_min_size(
             eframe::egui::Pos2::ZERO,
             eframe::egui::vec2(220.0, 200.0),
         )),
         ..Default::default()
-    });
+    };
     let mut filter = String::from("prod");
     let mut action = QuickConnectAction {
         submit: true,
         local_terminal: true,
         into_list: true,
     };
-    eframe::egui::SidePanel::left("quick_connect_test").show(&ctx, |ui| {
-        // Requesting focus without an Enter press must not activate.
-        action = quick_connect_ui(ui, &mut filter, true);
-    });
-    let _ = ctx.end_pass();
+    ctx.run_ui(input, |ui| {
+        eframe::egui::Panel::left("quick_connect_test").show(ui, |ui| {
+            // Requesting focus without an Enter press must not activate.
+            action = quick_connect_ui(ui, &mut filter, true);
+        });
+    })
+    .textures_delta
+    .clear();
     assert!(!action.submit, "focus alone must not open a session");
     // The local-terminal button is drawn but not pressed, so it must not fire
     // either — a shell opening itself on every frame would be worse than none.
@@ -4295,6 +4368,7 @@ fn copying_and_paging_do_not_refocus_the_active_line() {
     assert!(!events_request_scroll_to_bottom(&[Event::MouseWheel {
         unit: eframe::egui::MouseWheelUnit::Line,
         delta: eframe::egui::vec2(0.0, -3.0),
+        phase: eframe::egui::TouchPhase::Move,
         modifiers: Modifiers::NONE,
     }]));
     // Keys that produce no terminal input at all (F13+, unmapped) stay put.
@@ -5762,8 +5836,8 @@ fn focus_claimed_on_a_registered_widget_stays_inside_the_accesskit_tree() {
     let ctx = eframe::egui::Context::default();
     ctx.enable_accesskit();
 
-    let output = ctx.run(eframe::egui::RawInput::default(), |ctx| {
-        eframe::egui::CentralPanel::default().show(ctx, |ui| {
+    let mut output = ctx.run_ui(eframe::egui::RawInput::default(), |ui| {
+        eframe::egui::CentralPanel::default().show(ui, |ui| {
             // Exactly what `show_terminal` does: register the keyboard owner as
             // a focusable-but-not-interactive widget, then focus it through the
             // response it handed back.
@@ -5775,6 +5849,7 @@ fn focus_claimed_on_a_registered_widget_stays_inside_the_accesskit_tree() {
             keyboard.request_focus();
         });
     });
+    output.textures_delta.clear();
 
     let update = output
         .platform_output
@@ -5796,12 +5871,13 @@ fn focus_claimed_on_an_unregistered_id_escapes_the_accesskit_tree() {
     let ctx = eframe::egui::Context::default();
     ctx.enable_accesskit();
 
-    let output = ctx.run(eframe::egui::RawInput::default(), |ctx| {
-        eframe::egui::CentralPanel::default().show(ctx, |ui| {
+    let mut output = ctx.run_ui(eframe::egui::RawInput::default(), |ui| {
+        eframe::egui::CentralPanel::default().show(ui, |ui| {
             let _ = ui.label("something focusable is deliberately absent");
         });
-        ctx.memory_mut(|memory| memory.request_focus(eframe::egui::Id::new("not-a-widget")));
+        ui.memory_mut(|memory| memory.request_focus(eframe::egui::Id::new("not-a-widget")));
     });
+    output.textures_delta.clear();
 
     let update = output
         .platform_output
@@ -6280,12 +6356,13 @@ fn an_inline_rename_starts_with_the_name_but_not_its_extension_selected() {
 fn an_icon_button_is_announced_by_its_name() {
     let ctx = eframe::egui::Context::default();
     ctx.enable_accesskit();
-    let output = ctx.run(eframe::egui::RawInput::default(), |ctx| {
-        eframe::egui::CentralPanel::default().show(ctx, |ui| {
+    let mut output = ctx.run_ui(eframe::egui::RawInput::default(), |ui| {
+        eframe::egui::CentralPanel::default().show(ui, |ui| {
             let response = ui.button(egui_phosphor::regular::ARROW_CLOCKWISE);
             openxterm::native_window::accessible_name(&response, "Refresh");
         });
     });
+    output.textures_delta.clear();
     let update = output
         .platform_output
         .accesskit_update

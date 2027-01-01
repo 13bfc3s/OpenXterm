@@ -13,11 +13,11 @@ all-features = false
 # Any advisory against a locked crate fails. An exception goes in `ignore`
 # with the advisory id and why it is acceptable.
 ignore = [
-    # ttf-parser is unmaintained, not vulnerable. egui 0.33 parses fonts with
-    # it (through ab_glyph), and the tests read the bundled symbol font with
-    # it. It goes when egui moves to a maintained parser; until then the only
-    # fonts it reads are ones OpenXterm ships or the user installed.
-    { id = "RUSTSEC-2026-0192", reason = "unmaintained; arrives through egui's font stack" },
+    # ttf-parser is unmaintained, not vulnerable. winit draws the title of its
+    # own Wayland window frame with it (through sctk-adwaita and ab_glyph), and
+    # the tests read the bundled symbol font with it. egui no longer uses it.
+    # The only fonts it reads are ones OpenXterm ships or the user installed.
+    { id = "RUSTSEC-2026-0192", reason = "unmaintained; arrives through winit's Wayland window frame" },
 ]
 # Unmaintained crates are reported, not fatal, when they arrive through
 # eframe/wgpu and have no maintained replacement upstream yet; a crate

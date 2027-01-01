@@ -113,8 +113,36 @@ pub fn paint_vertical_gradient(
     painter.add(Shape::mesh(mesh));
 }
 
+/// The frame of a panel whose separator line is over the last point of what the
+/// panel holds. egui puts a point beside the contents for its line, so this
+/// takes one off the inner margin there: one more would move everything after
+/// the panel. `edge` says where the line is; none if the panel shows no line.
+pub(super) fn line_within(
+    mut frame: eframe::egui::Frame,
+    edge: eframe::egui::Margin,
+) -> eframe::egui::Frame {
+    frame.inner_margin = frame.inner_margin + edge;
+    frame
+}
+
+/// [`line_within`] for a panel at the top.
+pub(super) const LINE_BELOW: eframe::egui::Margin = eframe::egui::Margin {
+    bottom: -1,
+    ..eframe::egui::Margin::ZERO
+};
+/// [`line_within`] for a panel at the bottom.
+pub(super) const LINE_ABOVE: eframe::egui::Margin = eframe::egui::Margin {
+    top: -1,
+    ..eframe::egui::Margin::ZERO
+};
+/// [`line_within`] for a panel on the left.
+pub(super) const LINE_RIGHT: eframe::egui::Margin = eframe::egui::Margin {
+    right: -1,
+    ..eframe::egui::Margin::ZERO
+};
+
 /// egui's own inner margin for a panel frame (`Frame::side_top_panel`, used by
-/// both `SidePanel` and `TopBottomPanel`).
+/// every `Panel` but the central one).
 ///
 /// A surface gradient has to expand out to it. A panel's `max_rect` is the
 /// *content* rect, inset by this much, so shading only that leaves a ring of

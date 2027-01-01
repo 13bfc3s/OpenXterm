@@ -514,11 +514,11 @@ pub(super) fn outline_folder_row(
 
 /// The listings' scroll area. Not dragged to scroll: in a file listing a
 /// drag picks up a row (and the wheel and the bar still scroll).
-pub(super) fn listing_scroll_area(id: impl std::hash::Hash) -> eframe::egui::ScrollArea {
+pub(super) fn listing_scroll_area(id: impl eframe::egui::AsIdSalt) -> eframe::egui::ScrollArea {
     eframe::egui::ScrollArea::both()
         .auto_shrink([false; 2])
         .scroll_source(eframe::egui::scroll_area::ScrollSource {
-            drag: false,
+            drag: eframe::egui::scroll_area::DragScroll::Never,
             ..Default::default()
         })
         .id_salt(id)

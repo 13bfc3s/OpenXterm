@@ -3,14 +3,23 @@ name = "openxterm"
 version = "0.7.3"
 edition = "2021"
 # The oldest compiler that builds this crate: the newest any dependency
-# requires (image, suppaftp). CI builds with exactly this version.
-rust-version = "1.88"
+# requires (eframe). CI builds with exactly this version.
+rust-version = "1.95"
 description = "Linux-native terminal and remote-access suite"
 license = "MIT"
 repository = "https://github.com/13bfc3s/OpenXterm"
 
 [dependencies]
-eframe = { version = "0.33", default-features = true }
+# eframe's default features, with `glow` (OpenGL) in the place of `wgpu`: what
+# OpenXterm has always drawn with. `winit/default` is on `winit` below.
+eframe = { version = "0.36", default-features = false, features = [
+    "accesskit",
+    "default_fonts",
+    "glow",
+    "links",
+    "wayland",
+    "x11",
+] }
 portable-pty = "0.8"
 serde = { version = "1", features = ["derive"] }
 # The freedesktop Secret Service (GNOME Keyring, KWallet) over D-Bus, in pure
@@ -29,13 +38,14 @@ serde_json = "1"
 rustix = { version = "1", features = ["fs", "process"] }
 unicode-width = "0.2"
 vte = "0.15"
-egui-phosphor = "0.11"
+egui-phosphor = "0.14"
 arboard = "3"
-# Already in the tree through eframe, at the same version; named here only to
-# reach its X11 event-loop option, which eframe does not re-export. Choosing
+# Already in the tree through eframe, at the same version; named here to turn
+# on its default features, as eframe's own defaults would, and to reach its X11
+# event-loop option, which eframe does not re-export. Choosing
 # X11 on a Wayland desktop is what makes file drag-and-drop work (winit 0.30
 # delivers dropped files on X11 only); see `controllers::display_backend`.
-winit = { version = "0.30", default-features = false, features = ["x11"] }
+winit = "0.30"
 # Both already in the tree through winit/eframe, at these versions. While
 # files are dragged over the window winit reports no pointer position, so the
 # file panes ask the X server where the pointer is, to tell a drop onto a

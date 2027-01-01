@@ -196,7 +196,7 @@ pub(super) fn show_inside_main_window(
         .min_size([320.0, 200.0])
         .pivot(Align2::CENTER_CENTER)
         .default_pos(room.center())
-        .frame(Frame::window(&ctx.style()).inner_margin(Margin::ZERO))
+        .frame(Frame::window(&ctx.global_style()).inner_margin(Margin::ZERO))
         .open(&mut open)
         .show(ctx, |ui| {
             // A window shrinks to its contents, and panels, which is what
@@ -218,12 +218,12 @@ pub(super) fn show_inside_main_window(
 /// cannot open a second window, egui draws it inside the main one instead.
 pub(super) fn show_os_window(
     ctx: &eframe::egui::Context,
-    id: impl std::hash::Hash,
+    id: impl eframe::egui::AsId,
     title: &str,
     size: [f32; 2],
     add_contents: impl FnMut(&mut eframe::egui::Ui),
 ) -> bool {
-    let frame = eframe::egui::Frame::central_panel(&ctx.style());
+    let frame = eframe::egui::Frame::central_panel(&ctx.global_style());
     let kind = eframe::egui::X11WindowType::Normal;
     show_os_window_framed(ctx, id, title, size, frame, kind, add_contents)
 }
@@ -233,7 +233,7 @@ pub(super) fn show_os_window(
 /// button.
 pub(super) fn show_os_window_framed(
     ctx: &eframe::egui::Context,
-    id: impl std::hash::Hash,
+    id: impl eframe::egui::AsId,
     title: &str,
     size: [f32; 2],
     frame: eframe::egui::Frame,
@@ -247,8 +247,9 @@ pub(super) fn show_os_window_framed(
         .with_inner_size(size)
         .with_min_inner_size([320.0, 200.0])
         .with_window_type(kind);
-    ctx.show_viewport_immediate(ViewportId::from_hash_of(id), builder, |ctx, class| {
-        if class != ViewportClass::Embedded && ctx.cumulative_frame_nr() < 3 {
+    ctx.show_viewport_immediate(ViewportId::from_hash_of(id), builder, |ui, class| {
+        let ctx = &ui.ctx().clone();
+        if class != ViewportClass::EmbeddedWindow && ctx.cumulative_frame_nr() < 3 {
             draw_without_waiting(ctx);
         }
         // Asked before the contents draw: a popup that Escape closes is
@@ -257,7 +258,7 @@ pub(super) fn show_os_window_framed(
         let escape = |ctx: &eframe::egui::Context| {
             !in_popup && ctx.input(|input| input.key_pressed(eframe::egui::Key::Escape))
         };
-        if class == ViewportClass::Embedded {
+        if class == ViewportClass::EmbeddedWindow {
             let mut open = true;
             eframe::egui::Window::new(title)
                 .collapsible(false)
@@ -268,7 +269,7 @@ pub(super) fn show_os_window_framed(
         }
         eframe::egui::CentralPanel::default()
             .frame(frame)
-            .show(ctx, &mut add_contents);
+            .show(ui, &mut add_contents);
         // A key pressed here reaches this window's input, not the main
         // window's, so the main window's shortcuts never see it. Quit is the
         // one that must work from anywhere: it asks the main window to close,

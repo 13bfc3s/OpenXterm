@@ -89,7 +89,7 @@ pub(super) fn surfaces_for_scheme(
 
 /// egui's visuals for the modern look.
 pub(super) fn modern_visuals(surfaces: &Surfaces) -> Visuals {
-    use eframe::egui::{epaint::AlphaFromCoverage, style::HandleShape};
+    use eframe::egui::style::HandleShape;
 
     let skin = Skin::from(surfaces);
     let mut v = if surfaces.dark {
@@ -126,7 +126,7 @@ pub(super) fn modern_visuals(surfaces: &Surfaces) -> Visuals {
     v.collapsing_header_frame = false;
     v.slider_trailing_fill = true;
     v.handle_shape = HandleShape::Circle;
-    v.text_alpha_from_coverage = AlphaFromCoverage::Gamma(0.55);
+    v.text_options = text_options();
     v.selection.bg_fill = skin.selected;
     // egui writes the label of what is selected in this color too.
     v.selection.stroke = Stroke::new(1.0_f32, skin.link);
@@ -219,6 +219,7 @@ pub(super) fn apply_look(
         style.text_styles = egui::style::default_text_styles();
     });
     set_text_sizes(ctx);
+    set_control_behavior(ctx);
     if look == Look::Legacy {
         ctx.data_mut(|data| data.remove::<Skin>(id));
         ctx.set_visuals(with_accent_override(
@@ -260,7 +261,7 @@ pub(super) fn apply_look(
 pub(super) fn bar_frame(ctx: &Context, margin: Margin) -> egui::Frame {
     match skin(ctx) {
         Some(skin) => egui::Frame::new().fill(skin.side).inner_margin(margin),
-        None => egui::Frame::side_top_panel(&ctx.style()),
+        None => egui::Frame::side_top_panel(&ctx.global_style()),
     }
 }
 

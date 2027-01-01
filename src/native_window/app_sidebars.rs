@@ -188,7 +188,7 @@ impl NativeWorkstationApp {
     ///   host and directory you were looking at.
     ///
     /// **Only the footer is a panel, and that is deliberate.** A
-    /// `TopBottomPanel` is not sized to its content on the frame it first
+    /// `Panel` is not sized to its content on the frame it first
     /// appears: `show_inside_dyn` starts from `interact_size.y` (18pt) plus its
     /// frame margins, calls `set_clip_rect` so anything taller is hidden rather
     /// than overflowing, and only *then* stores the content rect for the next
@@ -209,7 +209,7 @@ impl NativeWorkstationApp {
         listing: impl FnOnce(&mut eframe::egui::Ui),
         footer: impl FnOnce(&mut eframe::egui::Ui),
     ) {
-        use eframe::egui::{CentralPanel, Frame, TopBottomPanel};
+        use eframe::egui::{CentralPanel, Frame, Panel};
 
         header(ui);
         ui.separator();
@@ -217,27 +217,24 @@ impl NativeWorkstationApp {
         // Claimed before the central region, so the listing is handed what is
         // left rather than taking everything and pushing this off the bottom.
         let footer_height = ui.spacing().interact_size.y + ui.spacing().item_spacing.y * 2.0;
-        TopBottomPanel::bottom(format!("{id}-actions"))
-            .frame(Frame::NONE)
-            .default_height(footer_height)
-            .show_inside(ui, |ui| {
+        Panel::bottom(format!("{id}-actions"))
+            .frame(line_within(Frame::NONE, LINE_ABOVE))
+            .default_size(footer_height)
+            .show(ui, |ui| {
                 ui.separator();
                 footer(ui);
             });
-        CentralPanel::default()
-            .frame(Frame::NONE)
-            .show_inside(ui, |ui| {
-                // Names extend rather than wrap, so a long one has to be
-                // reachable sideways. This is the scroll area that bar belongs
-                // to: it moves the rows and nothing else.
-                extend_listing_text(ui);
-                // `auto_shrink` off is the point of the whole layout: without
-                // it the listing shrinks to its rows instead of filling the
-                // region, which is what left the dead space under a short
-                // directory.
-                listing_scroll_area(format!("{id}-listing"))
-                    .show(ui, |ui| listing_rows(ui, listing));
-            });
+        CentralPanel::default().frame(Frame::NONE).show(ui, |ui| {
+            // Names extend rather than wrap, so a long one has to be
+            // reachable sideways. This is the scroll area that bar belongs
+            // to: it moves the rows and nothing else.
+            extend_listing_text(ui);
+            // `auto_shrink` off is the point of the whole layout: without
+            // it the listing shrinks to its rows instead of filling the
+            // region, which is what left the dead space under a short
+            // directory.
+            listing_scroll_area(format!("{id}-listing")).show(ui, |ui| listing_rows(ui, listing));
+        });
     }
 
     pub(super) fn show_local_files_sidebar(&mut self, ui: &mut eframe::egui::Ui) {

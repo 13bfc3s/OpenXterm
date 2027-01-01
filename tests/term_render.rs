@@ -1,4 +1,5 @@
 use eframe::egui::{Color32, FontId};
+use eframe::epaint::text::ByteRangeExt;
 use openxterm::term_render::{builtin_themes, effective_colors, line_layout, url_at, TermTheme};
 use openxterm::term_screen::TerminalBuffer;
 
@@ -103,50 +104,53 @@ fn split_pane_rows_stack_vertically_inside_the_horizontal_layout() {
     // Match the real app: the bundled symbol font is appended to the
     // Monospace family, which is what fonts.row_height() measures.
     ctx.set_fonts(openxterm::terminal_fonts::terminal_font_definitions());
-    ctx.begin_pass(eframe::egui::RawInput {
+    let input = eframe::egui::RawInput {
         screen_rect: Some(eframe::egui::Rect::from_min_size(
             eframe::egui::Pos2::ZERO,
             eframe::egui::vec2(800.0, 600.0),
         )),
         ..Default::default()
-    });
+    };
 
     let theme = test_theme();
     let mut rects: Vec<eframe::egui::Rect> = Vec::new();
-    eframe::egui::CentralPanel::default().show(&ctx, |ui| {
-        let font = FontId::monospace(14.0);
-        let line_height = ui.fonts_mut(|fonts| fonts.row_height(&font));
-        let lines = buffer.screen().styled_lines();
-        let total = lines.len();
-        // Replicate the split-pane nesting: a horizontal row wraps each
-        // pane via allocate_ui, so the pane ui inherits a horizontal layout.
-        ui.horizontal(|ui| {
-            ui.spacing_mut().item_spacing.x = 0.0;
-            // The fix render_terminal_pane uses: allocate the pane with an
-            // explicit top-down layout so rows stack despite the horizontal
-            // parent. Without it (plain allocate_ui) the rows flow sideways.
-            ui.allocate_ui_with_layout(
-                eframe::egui::vec2(400.0, 500.0),
-                eframe::egui::Layout::top_down(eframe::egui::Align::Min),
-                |ui| {
-                    ui.spacing_mut().item_spacing.y = 0.0;
-                    eframe::egui::ScrollArea::vertical().show_rows(
-                        ui,
-                        line_height,
-                        total,
-                        |ui, range| {
-                            for index in range {
-                                let response =
-                                    ui.label(line_layout(&lines[index], font.clone(), &theme));
-                                rects.push(response.rect);
-                            }
-                        },
-                    );
-                },
-            );
+    ctx.run_ui(input, |ui| {
+        eframe::egui::CentralPanel::default().show(ui, |ui| {
+            let font = FontId::monospace(14.0);
+            let line_height = ui.fonts_mut(|fonts| fonts.row_height(&font));
+            let lines = buffer.screen().styled_lines();
+            let total = lines.len();
+            // Replicate the split-pane nesting: a horizontal row wraps each
+            // pane via allocate_ui, so the pane ui inherits a horizontal layout.
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 0.0;
+                // The fix render_terminal_pane uses: allocate the pane with an
+                // explicit top-down layout so rows stack despite the horizontal
+                // parent. Without it (plain allocate_ui) the rows flow sideways.
+                ui.allocate_ui_with_layout(
+                    eframe::egui::vec2(400.0, 500.0),
+                    eframe::egui::Layout::top_down(eframe::egui::Align::Min),
+                    |ui| {
+                        ui.spacing_mut().item_spacing.y = 0.0;
+                        eframe::egui::ScrollArea::vertical().show_rows(
+                            ui,
+                            line_height,
+                            total,
+                            |ui, range| {
+                                for index in range {
+                                    let response =
+                                        ui.label(line_layout(&lines[index], font.clone(), &theme));
+                                    rects.push(response.rect);
+                                }
+                            },
+                        );
+                    },
+                );
+            });
         });
-    });
-    let _ = ctx.end_pass();
+    })
+    .textures_delta
+    .clear();
 
     assert!(rects.len() >= 4, "expected a rect per rendered row");
     // Each row must begin at or below the previous row's bottom.
@@ -290,9 +294,9 @@ fn off_grid_glyphs_are_spaced_onto_the_cell_grid() {
 
     // Cells are 6 wide; the CJK glyph draws 10 (two cells want 12) and the
     // arrow 7 (one cell wants 6).
-    let advance = |ch: char| match ch {
-        '日' => 10.0,
-        '\u{2192}' => 7.0,
+    let advance = |text: &str| match text {
+        "日" => 10.0,
+        "\u{2192}" => 7.0,
         _ => 6.0,
     };
     let grid = CellGrid {
@@ -306,7 +310,7 @@ fn off_grid_glyphs_are_spaced_onto_the_cell_grid() {
         .iter()
         .map(|section| {
             (
-                job.text[section.byte_range.clone()].to_string(),
+                job.text[section.byte_range.as_usize()].to_string(),
                 section.leading_space,
             )
         })
@@ -315,9 +319,10 @@ fn off_grid_glyphs_are_spaced_onto_the_cell_grid() {
         spaced,
         vec![
             ("ab".to_string(), 0.0),
-            ("日".to_string(), 0.0),
+            // egui itself puts the run's own spacing (2.0 and -1.0) in front.
+            ("日".to_string(), -2.0),
             ("c".to_string(), 2.0),
-            ("\u{2192}".to_string(), 0.0),
+            ("\u{2192}".to_string(), 1.0),
             ("d".to_string(), -1.0),
         ]
     );
@@ -332,7 +337,7 @@ fn alike_off_grid_glyphs_share_a_run() {
     let mut buffer = TerminalBuffer::new(20, 1);
     buffer.feed("\u{65e5}\u{672c}\u{8a9e}ab".as_bytes());
     let cells = &buffer.screen().styled_lines()[0];
-    let advance = |ch: char| if ch.is_ascii() { 6.0 } else { 10.0 };
+    let advance = |text: &str| if text.is_ascii() { 6.0 } else { 10.0 };
     let grid = CellGrid {
         cell_width: 6.0,
         advance: &advance,
@@ -352,7 +357,7 @@ fn a_combining_mark_does_not_push_the_row_off_the_grid() {
     let mut buffer = TerminalBuffer::new(20, 1);
     buffer.feed("abe\u{0301}cd".as_bytes());
     let cells = &buffer.screen().styled_lines()[0];
-    let advance = |ch: char| if ch == '\u{0301}' { 0.0 } else { 6.25 };
+    let advance = |_: &str| 6.25;
     let grid = CellGrid {
         cell_width: 6.0,
         advance: &advance,
@@ -363,7 +368,7 @@ fn a_combining_mark_does_not_push_the_row_off_the_grid() {
         .iter()
         .map(|section| {
             (
-                job.text[section.byte_range.clone()].to_string(),
+                job.text[section.byte_range.as_usize()].to_string(),
                 section.leading_space,
                 section.format.extra_letter_spacing,
             )
@@ -374,7 +379,8 @@ fn a_combining_mark_does_not_push_the_row_off_the_grid() {
         vec![
             ("ab".to_string(), 0.0, -0.25),
             ("e\u{0301}".to_string(), -0.25, 0.0),
-            ("cd".to_string(), -0.25, -0.25),
+            // The quarter the mark's cell is over is what egui puts here.
+            ("cd".to_string(), 0.0, -0.25),
         ]
     );
 }
@@ -386,7 +392,7 @@ fn a_combining_mark_does_not_push_the_row_off_the_grid() {
 #[test]
 fn every_column_of_a_long_row_is_drawn_on_the_cell_grid() {
     use openxterm::native_window::terminal_cell_width;
-    use openxterm::term_render::{line_layout_on_grid, CellGrid};
+    use openxterm::term_render::{line_layout_on_grid, CellGrid, DrawnWidths};
 
     let mut buffer = TerminalBuffer::new(120, 1);
     buffer.feed("drwxr-xr-x \x1b[1;34msrc\x1b[0m \u{2502}\u{2500}\u{2588} \u{28ff} ".as_bytes());
@@ -406,15 +412,16 @@ fn every_column_of_a_long_row_is_drawn_on_the_cell_grid() {
             let mut worst = (0.0_f32, 0);
             // The scale takes effect from the second frame.
             for _ in 0..2 {
-                let _ = ctx.run(eframe::egui::RawInput::default(), |ctx| {
+                ctx.run_ui(eframe::egui::RawInput::default(), |ui| {
                     let font = FontId::monospace(size);
-                    let scale = ctx.pixels_per_point();
-                    worst = ctx.fonts_mut(|fonts| {
+                    let scale = ui.pixels_per_point();
+                    worst = ui.fonts_mut(|fonts| {
                         let cell_width = terminal_cell_width(fonts.glyph_width(&font, 'm'), scale);
                         let shared = std::cell::RefCell::new(fonts);
+                        let widths = std::cell::RefCell::new(DrawnWidths::new(font.clone()));
                         let grid = CellGrid {
                             cell_width,
-                            advance: &|ch| shared.borrow_mut().glyph_width(&font, ch),
+                            advance: &|text| widths.borrow_mut().of(&mut shared.borrow_mut(), text),
                         };
                         let job =
                             line_layout_on_grid(&cells, font.clone(), &test_theme(), Some(&grid));
@@ -438,7 +445,9 @@ fn every_column_of_a_long_row_is_drawn_on_the_cell_grid() {
                         assert_eq!(columns.next(), None);
                         worst
                     });
-                });
+                })
+                .textures_delta
+                .clear();
             }
             assert_eq!(ctx.pixels_per_point(), pixels_per_point);
             assert!(
@@ -460,7 +469,7 @@ fn glyphs_already_on_the_grid_are_left_in_their_runs() {
     let mut buffer = TerminalBuffer::new(20, 1);
     buffer.feed("ab\u{2192}cd".as_bytes());
     let cells = &buffer.screen().styled_lines()[0];
-    let advance = |_: char| 6.0;
+    let advance = |_: &str| 6.0;
     let grid = CellGrid {
         cell_width: 6.0,
         advance: &advance,
@@ -580,4 +589,97 @@ fn a_selection_inverts_from_its_start_column_to_its_end_column() {
     let mut short = cells("ab");
     invert_selected_cells(&mut short, 4, Some(((4, 0), (4, 9))));
     assert_eq!(inverted(&short), [true, true]);
+}
+
+/// How a row is drawn on the grid: each character and the column it is at, in
+/// the order drawn. Marks, which take no room, are left out.
+fn drawn_on_grid(text: &str) -> Vec<(char, f32)> {
+    use openxterm::native_window::terminal_cell_width;
+    use openxterm::term_render::{line_layout_on_grid, CellGrid, DrawnWidths};
+
+    thread_local! {
+        static CTX: eframe::egui::Context = {
+            let ctx = eframe::egui::Context::default();
+            ctx.set_fonts(openxterm::terminal_fonts::terminal_font_definitions());
+            ctx.run_ui(eframe::egui::RawInput::default(), |_| {}).textures_delta.clear();
+            ctx
+        };
+    }
+    let mut buffer = TerminalBuffer::new(300, 1);
+    buffer.feed(text.as_bytes());
+    let cells = buffer.screen().styled_lines()[0].clone();
+    CTX.with(|ctx| {
+        ctx.fonts_mut(|fonts| {
+            let font = FontId::monospace(14.0);
+            let cell_width = terminal_cell_width(fonts.glyph_width(&font, 'm'), 1.0);
+            let shared = std::cell::RefCell::new(fonts);
+            let widths = std::cell::RefCell::new(DrawnWidths::new(font.clone()));
+            let grid = CellGrid {
+                cell_width,
+                advance: &|text| widths.borrow_mut().of(&mut shared.borrow_mut(), text),
+            };
+            let job = line_layout_on_grid(&cells, font.clone(), &test_theme(), Some(&grid));
+            let galley = shared.borrow_mut().layout_job(job);
+            galley.rows[0]
+                .glyphs
+                .iter()
+                .filter(|glyph| glyph.advance_width > 0.0)
+                .map(|glyph| (glyph.chr, glyph.pos.x / cell_width))
+                .collect()
+        })
+    })
+}
+
+/// A terminal draws what is in each cell. A text engine draws Hebrew and Arabic
+/// from right to left and joins the letters of many scripts; the cells then no
+/// longer hold what the program put there.
+#[test]
+fn every_character_stays_in_its_own_cell() {
+    use unicode_width::UnicodeWidthChar;
+
+    let ranges = [
+        0x21..0x3400,
+        0xA000..0xAC00,
+        0xD7B0..0xD800,
+        0xF900..0x1_2000,
+        0x1_6100..0x1_6140,
+        0x1_E000..0x1_FB00,
+    ];
+    let all: Vec<(char, usize)> = ranges
+        .into_iter()
+        .flatten()
+        .filter_map(char::from_u32)
+        .filter_map(|ch| Some((ch, ch.width().filter(|width| matches!(width, 1 | 2))?)))
+        .collect();
+    assert!(all.len() > 20_000);
+
+    // Four at a time: it is a lot of text to lay out.
+    std::thread::scope(|scope| {
+        for part in all.chunks(all.len().div_ceil(4)) {
+            scope.spawn(move || part.chunks(20).for_each(assert_in_their_cells));
+        }
+    });
+}
+
+/// Each character beside itself, beside a letter, and beside the next one.
+fn assert_in_their_cells(some: &[(char, usize)]) {
+    let mut text = String::new();
+    let mut expected = Vec::new();
+    let mut column = 0;
+    for &(ch, width) in some {
+        for (ch, width) in [(ch, width), (ch, width), ('b', 1), (ch, width)] {
+            text.push(ch);
+            expected.push((ch, column));
+            column += width;
+        }
+    }
+    let drawn = drawn_on_grid(&text);
+    for (at, &(ch, column)) in expected.iter().enumerate() {
+        let found = drawn.get(at);
+        assert!(
+            found.is_some_and(|found| found.0 == ch && (found.1 - column as f32).abs() < 0.2),
+            "{ch:?} (U+{:04X}) belongs in column {column}, drawn: {found:?}",
+            ch as u32,
+        );
+    }
 }

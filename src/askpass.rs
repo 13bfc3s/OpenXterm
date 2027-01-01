@@ -62,10 +62,10 @@ pub fn prompt_for_secret(prompt: &str) -> Option<String> {
     let frame_entry = Arc::clone(&entry);
     let mut focused = false;
 
-    let run = eframe::run_simple_native("OpenXterm", options, move |ctx, _frame| {
+    let run = eframe::run_ui_native("OpenXterm", options, move |ui, _frame| {
         use eframe::egui;
 
-        egui::CentralPanel::default().show(ctx, |ui| {
+        egui::CentralPanel::default().show(ui, |ui| {
             ui.add_space(6.0);
             ui.label(egui::RichText::new(&heading).strong());
             ui.add_space(2.0);
@@ -109,10 +109,10 @@ pub fn prompt_for_secret(prompt: &str) -> Option<String> {
 
             if accept || submitted {
                 *frame_outcome.lock().expect("outcome is not poisoned") = Some(secret.clone());
-                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                ui.send_viewport_cmd(egui::ViewportCommand::Close);
             } else if reject || cancelled {
                 *frame_outcome.lock().expect("outcome is not poisoned") = None;
-                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                ui.send_viewport_cmd(egui::ViewportCommand::Close);
             }
         });
     });

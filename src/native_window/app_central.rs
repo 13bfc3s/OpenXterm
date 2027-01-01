@@ -13,11 +13,12 @@ impl NativeWorkstationApp {
     /// the terminal pane under the pointer, as `(tab, pane)`, for file drops.
     pub(super) fn show_central_panel(
         &mut self,
-        ctx: &eframe::egui::Context,
+        ui: &mut eframe::egui::Ui,
         gradients: bool,
         tab_indicators: &[TabIndicator],
     ) -> Option<(usize, usize)> {
         use eframe::egui;
+        let ctx = &ui.ctx().clone();
         let mut hovered_terminal_pane = None;
         let modern = skin(ctx);
         // The modern look's terminal runs to the window's edges, so the strip
@@ -26,7 +27,7 @@ impl NativeWorkstationApp {
             Some(skin) => egui::CentralPanel::default().frame(egui::Frame::new().fill(skin.base)),
             None => egui::CentralPanel::default(),
         };
-        panel.show(ctx, |ui| {
+        panel.show(ui, |ui| {
             // The tab strip gets the same lit band as the toolbar above it, so
             // the two read as one piece of chrome with the terminal below them.
             // Reserved before the strip is built and filled in after, because the

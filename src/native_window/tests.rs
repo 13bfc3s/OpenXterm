@@ -1048,9 +1048,11 @@ fn draw_settings(app: &mut NativeWorkstationApp, ctx: &eframe::egui::Context, wi
         )),
         ..Default::default()
     };
-    let _ = ctx.run(input, |ctx| {
-        eframe::egui::CentralPanel::default().show(ctx, |ui| app.show_settings(ui));
-    });
+    ctx.run_ui(input, |ui| {
+        eframe::egui::CentralPanel::default().show(ui, |ui| app.show_settings(ui));
+    })
+    .textures_delta
+    .clear();
 }
 
 /// An app with default settings in one of the two looks, and a context set up
@@ -1068,7 +1070,9 @@ fn app_in_look(legacy_look: bool) -> (NativeWorkstationApp, eframe::egui::Contex
     let scheme = resolve_ui_scheme(&app.prefs);
     apply_look(&ctx, app.prefs.look(), &scheme, true, None);
     // New fonts are there from the next frame on.
-    let _ = ctx.run(eframe::egui::RawInput::default(), |_| {});
+    ctx.run_ui(eframe::egui::RawInput::default(), |_| {})
+        .textures_delta
+        .clear();
     (app, ctx)
 }
 
@@ -1140,13 +1144,16 @@ fn switching_back_to_the_legacy_look_leaves_nothing_of_the_modern_one() {
             let switched = eframe::egui::Context::default();
             apply_look(&switched, Look::Modern, &scheme, dark, None);
             assert!(skin(&switched).is_some());
-            assert!(untouched.style().visuals != switched.style().visuals);
+            assert!(untouched.global_style().visuals != switched.global_style().visuals);
             apply_look(&switched, Look::Legacy, &scheme, dark, None);
             assert!(skin(&switched).is_none());
             // Compared by address, and every context has its own.
-            let formatter = untouched.style().number_formatter.clone();
+            let formatter = untouched.global_style().number_formatter.clone();
             switched.all_styles_mut(|style| style.number_formatter = formatter.clone());
-            assert!(untouched.style() == switched.style(), "{theme:?}");
+            assert!(
+                untouched.global_style() == switched.global_style(),
+                "{theme:?}"
+            );
         }
     }
 }
@@ -1168,11 +1175,13 @@ fn the_bars_have_the_height_of_the_look_they_are_drawn_in() {
                 )),
                 ..Default::default()
             };
-            let _ = ctx.run(input, |ctx| {
-                app.draw_toolbar(ctx, false, 24.0);
-                app.show_status_bar(ctx, false);
-                left = ctx.available_rect();
-            });
+            ctx.run_ui(input, |ui| {
+                app.draw_toolbar(ui, false, 24.0);
+                app.show_status_bar(ui, false);
+                left = ui.available_rect_before_wrap();
+            })
+            .textures_delta
+            .clear();
         }
         left
     }
@@ -1229,12 +1238,12 @@ fn every_control_of_the_modern_look_has_a_name_in_words() {
                 )),
                 ..Default::default()
             };
-            let output = ctx.run(input, |ctx| {
-                app.draw_toolbar(ctx, false, 24.0);
-                eframe::egui::SidePanel::left("sessions")
-                    .show(ctx, |ui| app.show_sessions_sidebar(ui));
-                app.show_central_panel(ctx, false, &[TabIndicator::Running]);
+            let mut output = ctx.run_ui(input, |ui| {
+                app.draw_toolbar(ui, false, 24.0);
+                eframe::egui::Panel::left("sessions").show(ui, |ui| app.show_sessions_sidebar(ui));
+                app.show_central_panel(ui, false, &[TabIndicator::Running]);
             });
+            output.textures_delta.clear();
             let tree = output.platform_output.accesskit_update.expect("a tree");
             for (_, node) in &tree.nodes {
                 if matches!(
@@ -1268,13 +1277,15 @@ fn a_modern_checkbox_leaves_the_style_as_it_found_it() {
             events,
             ..Default::default()
         };
-        let _ = ctx.run(input, |ctx| {
-            eframe::egui::CentralPanel::default().show(ctx, |ui| {
+        ctx.run_ui(input, |ui| {
+            eframe::egui::CentralPanel::default().show(ui, |ui| {
                 let before = ui.style().clone();
                 at = checkbox(ui, on, "Compression").rect;
                 assert_eq!(&before, ui.style());
             });
-        });
+        })
+        .textures_delta
+        .clear();
         at.center()
     };
     let center = draw(Vec::new(), &mut on);
@@ -1312,7 +1323,7 @@ fn see_through_colors_are_scaled_in_linear_light() {
 /// from one version to the next. A scheme the user made gets them too.
 #[test]
 fn every_scheme_shares_one_text_weight_and_slider_shape() {
-    use eframe::egui::{epaint::AlphaFromCoverage, style::HandleShape};
+    use eframe::egui::style::HandleShape;
 
     let mut schemes: Vec<ResolvedUiScheme> = crate::ui_prefs::UiTheme::ALL
         .iter()
@@ -1325,12 +1336,96 @@ fn every_scheme_shares_one_text_weight_and_slider_shape() {
         for system_dark in [true, false] {
             let visuals = visuals_for_scheme(&scheme, system_dark);
             assert_eq!(visuals.handle_shape, HandleShape::Circle, "{scheme:?}");
-            assert_eq!(
-                visuals.text_alpha_from_coverage,
-                AlphaFromCoverage::Gamma(0.55),
-                "{scheme:?}"
-            );
+            assert_eq!(visuals.text_options, text_options(), "{scheme:?}");
             assert!(visuals.weak_text_color.is_some(), "{scheme:?}");
         }
+    }
+}
+
+/// What egui does by itself that a terminal must not: quit on Ctrl+Q, which
+/// belongs to the program in it, zoom on Ctrl+Plus, and set the window's theme.
+#[test]
+fn egui_keeps_its_hands_off_the_terminals_keys() {
+    use eframe::egui::{Context, Event, Key, Modifiers, RawInput, ViewportCommand, ViewportId};
+
+    let press = |key| Event::Key {
+        key,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers: Modifiers::CTRL | Modifiers::COMMAND,
+    };
+    let commands = |ctx: &Context| {
+        let input = RawInput {
+            events: vec![press(Key::Q), press(Key::Plus)],
+            ..Default::default()
+        };
+        let mut output = ctx.run_ui(input, |_| {});
+        output.textures_delta.clear();
+        ctx.run_ui(RawInput::default(), |_| {})
+            .textures_delta
+            .clear();
+        output.viewport_output[&ViewportId::ROOT].commands.clone()
+    };
+
+    // As egui comes, so the test notices if it stops doing this.
+    assert!(commands(&Context::default()).contains(&ViewportCommand::Close));
+
+    let ctx = Context::default();
+    set_egui_options(&ctx);
+    assert_eq!(commands(&ctx), Vec::new());
+    assert_eq!(ctx.zoom_factor(), 1.0);
+}
+
+#[test]
+fn both_looks_keep_eguis_controls_as_they_were() {
+    for legacy_look in [true, false] {
+        let (_, ctx) = app_in_look(legacy_look);
+        let style = ctx.global_style();
+        assert_eq!(style.spacing.scroll.fade.strength, 0.0);
+        assert_eq!(style.interaction.resize_grab_radius_side, 5.0);
+        let grows = if legacy_look { 1.0 } else { 0.0 };
+        assert_eq!(style.visuals.widgets.hovered.expansion, grows);
+    }
+}
+
+/// A panel's line is on the panel's last point and takes none of its own, so
+/// the panels and the terminal beside it are where they always were.
+#[test]
+fn a_panels_line_takes_no_room_of_its_own() {
+    use eframe::egui::{vec2, Context, Frame, Margin, Panel, Pos2, RawInput, Rect, Shape};
+
+    let ctx = Context::default();
+    let window = Rect::from_min_size(Pos2::ZERO, vec2(300.0, 200.0));
+    let input = RawInput {
+        screen_rect: Some(window),
+        ..Default::default()
+    };
+    let mut left = Rect::NOTHING;
+    let mut output = ctx.run_ui(input, |ui| {
+        let frame = |edge: Margin| line_within(Frame::NONE, edge);
+        let empty = |_: &mut eframe::egui::Ui| {};
+        let top = Panel::top("top").exact_size(20.0);
+        top.frame(frame(LINE_BELOW)).show(ui, empty);
+        let bottom = Panel::bottom("bottom").exact_size(30.0);
+        bottom.frame(frame(LINE_ABOVE)).show(ui, empty);
+        let side = Panel::left("side").exact_size(40.0);
+        side.frame(frame(LINE_RIGHT)).show(ui, empty);
+        left = ui.available_rect_before_wrap();
+    });
+    output.textures_delta.clear();
+    let rest = Rect::from_min_max(Pos2::new(40.0, 20.0), Pos2::new(300.0, 170.0));
+    assert_eq!(left, rest);
+    let lines: Vec<Rect> = output
+        .shapes
+        .iter()
+        .filter_map(|shape| match &shape.shape {
+            Shape::LineSegment { points, .. } => Some(Rect::from_two_pos(points[0], points[1])),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(lines.len(), 3);
+    for line in lines {
+        assert!(!rest.contains(line.center()), "{line:?} is over the rest");
     }
 }

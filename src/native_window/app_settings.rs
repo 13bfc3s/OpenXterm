@@ -83,8 +83,8 @@ impl NativeWorkstationApp {
         } else {
             (layout::ICON_NAV_WIDTH, 6.0)
         };
-        egui::SidePanel::left("settings-pages")
-            .exact_width(nav_width)
+        egui::Panel::left("settings-pages")
+            .exact_size(nav_width)
             .resizable(false)
             .show_separator_line(false)
             .frame(
@@ -92,7 +92,7 @@ impl NativeWorkstationApp {
                     .fill(nav_fill(ui.ctx(), ui.visuals()))
                     .inner_margin(nav_margin),
             )
-            .show_inside(ui, |ui| {
+            .show(ui, |ui| {
                 if named {
                     self.settings_search_field(ui);
                     ui.add_space(8.0);
@@ -106,7 +106,7 @@ impl NativeWorkstationApp {
                 top: 14,
                 bottom: 0,
             }))
-            .show_inside(ui, |ui| {
+            .show(ui, |ui| {
                 if !named {
                     self.settings_search_field(ui);
                     ui.add_space(8.0);

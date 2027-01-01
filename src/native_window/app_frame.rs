@@ -28,8 +28,11 @@ impl eframe::App for NativeWorkstationApp {
         self.release_for_exit();
     }
 
-    fn update(&mut self, ctx: &eframe::egui::Context, frame: &mut eframe::Frame) {
+    fn ui(&mut self, ui: &mut eframe::egui::Ui, frame: &mut eframe::Frame) {
         use eframe::egui;
+
+        // Panels are laid out in `ui`; everything else needs the context only.
+        let ctx = &ui.ctx().clone();
 
         // SIGTERM, SIGHUP or SIGINT: quit as Quit does, without the question
         // (nobody is there to answer it), so the exit cleanup runs.
@@ -203,7 +206,7 @@ impl eframe::App for NativeWorkstationApp {
                 .raw
                 .dropped_files
                 .iter()
-                .filter_map(|file| file.path.clone())
+                .map(|file| file.path().to_path_buf())
                 .collect()
         });
 
@@ -288,17 +291,20 @@ impl eframe::App for NativeWorkstationApp {
                 .collect()
         };
 
-        let toolbar_height = responsive_toolbar_min_height(ctx.available_rect().width());
+        let toolbar_height = responsive_toolbar_min_height(ui.available_width());
         // Application menu bar: every action routes through the same
         // command definitions as the palette (build_menu_bar), so menus and
         // palette never diverge. Runnable items feed pending_palette_command
         // (dispatched next frame); OpenPalette reveals the palette overlay.
         let modern = skin(ctx);
-        let menu_bar = egui::TopBottomPanel::top("menu_bar")
+        let menu_bar = egui::Panel::top("menu_bar")
             // One surface with the toolbar under it.
             .show_separator_line(modern.is_none())
-            .frame(bar_frame(ctx, egui::Margin::symmetric(4, 1)));
-        menu_bar.show(ctx, |ui| {
+            .frame(match &modern {
+                Some(_) => bar_frame(ctx, egui::Margin::symmetric(4, 1)),
+                None => line_within(bar_frame(ctx, egui::Margin::symmetric(4, 1)), LINE_BELOW),
+            });
+        menu_bar.show(ui, |ui| {
             let has_terminal = matches!(self.active_tab, TabView::Terminal(_));
             let sessions = self.model.session_names();
             let snippets: Vec<String> = self
@@ -326,7 +332,7 @@ impl eframe::App for NativeWorkstationApp {
         });
 
         let gradients = self.prefs.shaded();
-        self.show_toolbar(ctx, gradients, toolbar_height);
+        self.show_toolbar(ui, gradients, toolbar_height);
 
         let remote_session_context = self.remote_session_context().map(str::to_owned);
         let (mode, restore) = crate::controllers::sidebar_context::sidebar_for_context(
@@ -343,20 +349,23 @@ impl eframe::App for NativeWorkstationApp {
         }
 
         // Edge to edge, no separator: the selected tab runs into the sidebar.
-        egui::SidePanel::left("activity_rail")
+        egui::Panel::left("activity_rail")
             .resizable(false)
-            .exact_width(rail_width(ctx))
+            .exact_size(rail_width(ctx))
             .show_separator_line(modern.is_some())
             .frame(match &modern {
-                Some(skin) => egui::Frame::new()
-                    .fill(skin.side)
-                    .inner_margin(egui::Margin {
-                        top: 6,
-                        ..Default::default()
-                    }),
-                None => egui::Frame::new().fill(rail_fill(&ctx.style().visuals)),
+                Some(skin) => line_within(
+                    egui::Frame::new()
+                        .fill(skin.side)
+                        .inner_margin(egui::Margin {
+                            top: 6,
+                            ..Default::default()
+                        }),
+                    LINE_RIGHT,
+                ),
+                None => egui::Frame::new().fill(rail_fill(&ctx.global_style().visuals)),
             })
-            .show(ctx, |ui| {
+            .show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = if modern.is_some() { 4.0 } else { 1.0 };
                 for mode in available_sidebar_modes(remote_session_context.is_some()) {
                     let selected = self.prefs.sidebar_mode == mode && !self.prefs.sidebar_collapsed;
@@ -390,15 +399,15 @@ impl eframe::App for NativeWorkstationApp {
                 });
             }
             self.sidebar.cap = Some(max_width);
-            let sidebar = egui::SidePanel::left("contextual_sidebar")
+            let sidebar = egui::Panel::left("contextual_sidebar")
                 .resizable(!self.prefs.lock_panel_resizing)
-                .default_width(crate::controllers::narrow_layout::sidebar_width(
+                .default_size(crate::controllers::narrow_layout::sidebar_width(
                     self.prefs.sidebar_width,
                     window_width,
                 ))
-                .width_range(min_width..=max_width)
-                .frame(bar_frame(ctx, SIDEBAR_MARGIN))
-                .show(ctx, |ui| {
+                .size_range(min_width..=max_width)
+                .frame(line_within(bar_frame(ctx, SIDEBAR_MARGIN), LINE_RIGHT))
+                .show(ui, |ui| {
                     Self::paint_surface(ui, gradients);
                     // Persistent quick connect stays above the mode content,
                     // in every sidebar mode.
@@ -460,23 +469,23 @@ impl eframe::App for NativeWorkstationApp {
             // Collapsed: the mode content is hidden to reclaim width, but a
             // slim quick-connect strip stays so quick connect is available
             // regardless of collapse state.
-            egui::SidePanel::left("quick_connect")
+            egui::Panel::left("quick_connect")
                 .resizable(false)
-                .exact_width(MIN_SIDEBAR_WIDTH)
-                .frame(bar_frame(ctx, SIDEBAR_MARGIN))
-                .show(ctx, |ui| {
+                .exact_size(MIN_SIDEBAR_WIDTH)
+                .frame(line_within(bar_frame(ctx, SIDEBAR_MARGIN), LINE_RIGHT))
+                .show(ui, |ui| {
                     Self::paint_surface(ui, gradients);
                     self.show_quick_connect(ui, focus_quick_connect);
                 });
             self.sidebar.resizing = false;
         }
 
-        self.show_status_bar(ctx, gradients);
+        self.show_status_bar(ui, gradients);
 
         // Remote-session status bar (must register before the CentralPanel).
-        self.show_host_stats_bar(ctx);
+        self.show_host_stats_bar(ui);
 
-        let hovered_terminal_pane = self.show_central_panel(ctx, gradients, &tab_indicators);
+        let hovered_terminal_pane = self.show_central_panel(ui, gradients, &tab_indicators);
 
         if !dropped.is_empty() {
             // The SFTP browser now lives in its own window, so a remote-file

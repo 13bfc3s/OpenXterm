@@ -35,6 +35,22 @@ pub fn window_icon() -> eframe::egui::IconData {
     eframe::icon_data::from_png_bytes(LOGO_PNG).unwrap_or_default()
 }
 
+/// What egui would otherwise do by itself.
+pub(super) fn set_egui_options(ctx: &eframe::egui::Context) {
+    ctx.options_mut(|options| {
+        // The workstation owns Ctrl+=/Ctrl+- (terminal font size) and Ctrl+0
+        // (font reset), and the UI scale is a managed preference; egui's
+        // built-in browser-style keyboard zoom would fight both.
+        options.zoom_with_keyboard = false;
+        // Ctrl+Q belongs to the program in the terminal (it resumes output
+        // stopped with Ctrl+S); egui would quit on it.
+        options.quit_shortcuts.clear();
+        // egui would set the window's own theme to the scheme's, and then read
+        // it back as the desktop's, which "System default" follows.
+        options.sync_window_theme = false;
+    });
+}
+
 pub fn run_native_workstation() -> Result<(), eframe::Error> {
     crate::quit_signals::install();
     if let Some(runtime_dir) = crate::control_master::runtime_dir_from_env() {
@@ -71,12 +87,7 @@ pub fn run_native_workstation() -> Result<(), eframe::Error> {
         Box::new(|cc| {
             crate::terminal_fonts::install_terminal_fonts(&cc.egui_ctx);
             set_text_sizes(&cc.egui_ctx);
-            // The workstation owns Ctrl+=/Ctrl+- (terminal font size) and
-            // Ctrl+0 (font reset), and the UI scale is a managed
-            // preference; egui's built-in browser-style keyboard zoom
-            // would fight both.
-            cc.egui_ctx
-                .options_mut(|options| options.zoom_with_keyboard = false);
+            set_egui_options(&cc.egui_ctx);
             let mut app = NativeWorkstationApp::default();
             if app.prefs.persistent_local_shells
                 && app.persistence.terminal_workspace.only_persistent_locals()

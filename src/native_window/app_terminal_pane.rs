@@ -89,13 +89,11 @@ impl NativeWorkstationApp {
         // Paint the theme background across the whole pane area.
         let bg_rect = ui.available_rect_before_wrap();
         ui.painter().rect_filled(bg_rect, 0.0, theme.background);
-        // Nothing this pane draws may leave it. A `ScrollArea` widens its
-        // content clip by `clip_rect_margin` (3px by default) so widgets can
-        // spill a focus ring, and the scrollback's partly-scrolled top row
-        // used that margin to paint its glyphs above the terminal's own
-        // background and onto the tab strip. Clamping the pane's clip to the
-        // rect just filled bounds that expansion, and every later overlay
-        // with it.
+        // Nothing this pane draws may leave it. The scrollback's
+        // partly-scrolled top row once painted its glyphs above the terminal's
+        // own background and onto the tab strip, in the few pixels egui's
+        // `ScrollArea` then let its content spill. Clamping the pane's clip to
+        // the rect just filled bounds that, and every later overlay with it.
         ui.set_clip_rect(ui.clip_rect().intersect(bg_rect));
 
         // Visual bell: if the application rang BEL since this pane was last
@@ -250,6 +248,8 @@ impl NativeWorkstationApp {
             if let Some(offset) = requested {
                 area = area.vertical_scroll_offset(offset);
             }
+            let widths =
+                std::cell::RefCell::new(crate::term_render::DrawnWidths::new(font.clone()));
             let output = area.show_rows(ui, line_height, shown.len(), |ui, range| {
                 let range = shown.start + range.start..shown.start + range.end;
                 let start = range.start;
@@ -280,7 +280,9 @@ impl NativeWorkstationApp {
                             theme,
                             Some(&crate::term_render::CellGrid {
                                 cell_width: char_width,
-                                advance: &|ch| fonts.borrow_mut().glyph_width(&font, ch),
+                                advance: &|text| {
+                                    widths.borrow_mut().of(&mut fonts.borrow_mut(), text)
+                                },
                             }),
                         )
                     }));
