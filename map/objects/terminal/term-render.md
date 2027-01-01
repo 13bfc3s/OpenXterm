@@ -3,7 +3,7 @@ type: object
 cluster: terminal
 universe: live
 status: verified
-verified: 2026-12-17 @ f683224
+verified: 2026-12-17 @ db09260
 entity: src/term_render.rs
 description: "Turns styled cells into egui text layouts; owns terminal colour schemes (`TermTheme`)"
 ---
@@ -19,8 +19,8 @@ Colour resolution (indexed, truecolor, bold-as-bright) is pure and tested apart 
 ## Shape
 
 - `TermTheme`: `src/term_render.rs:14`
-- `builtin_themes`: `src/term_render.rs:111`
-- `line_layout`: `src/term_render.rs:197`
+- `builtin_themes`: `src/term_render.rs:34`
+- `line_layout`: `src/term_render.rs:114`
 
 ## Connected to
 

@@ -1,7 +1,7 @@
 ---
 type: process
 status: verified
-verified: 2026-12-17 @ f683224
+verified: 2026-12-17 @ db09260
 description: "A version bump becomes signed, published artifacts"
 consumes: [../objects/release/packaging.md]
 produces: []

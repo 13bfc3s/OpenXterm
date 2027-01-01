@@ -3,7 +3,7 @@ type: object
 cluster: files
 universe: live
 status: verified
-verified: 2026-12-17 @ f683224
+verified: 2026-12-17 @ db09260
 entity: src/file_browser.rs
 description: "A navigable directory over a `FileSystem` (local or remote listing)"
 ---
