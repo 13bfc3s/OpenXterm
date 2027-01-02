@@ -13,6 +13,7 @@ Start here:
 - Architecture overview: `docs/architecture/system-overview.md`
 - The stack, and why it is settled: `docs/architecture/adr/0003-eframe-egui-application-stack.md`
 - How the app's state is laid out: `docs/architecture/adr/0004-app-state-grouped-by-concern.md`
+- Windows and macOS, what works and what is missing: `docs/architecture/adr/0005-windows-and-macos.md`
 - Where new logic goes: `docs/architecture/controllers.md`
 - Error handling and logging: `docs/architecture/error-handling.md`
 - Security threat model: `docs/security/threat-model.md`

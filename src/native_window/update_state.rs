@@ -73,18 +73,19 @@ impl UpdateState {
         self.events = Some(rx);
         std::thread::spawn(move || {
             use std::io::{BufRead, BufReader};
-            use std::os::unix::process::CommandExt;
             // A check says what it found; its command is of no use to the reader.
             if !check {
                 let _ = tx.send(UpdateEvent::Line(format!("$ {}", argv.join(" "))));
             }
-            let spawned = std::process::Command::new(&argv[0])
+            let mut command = std::process::Command::new(&argv[0]);
+            // Its own group, so Cancel reaches curl and gpg too.
+            #[cfg(unix)]
+            std::os::unix::process::CommandExt::process_group(&mut command, 0);
+            let spawned = command
                 .args(&argv[1..])
                 .stdin(std::process::Stdio::null())
                 .stdout(std::process::Stdio::piped())
                 .stderr(std::process::Stdio::piped())
-                // Its own group, so Cancel reaches curl and gpg too.
-                .process_group(0)
                 .spawn();
             let mut child = match spawned {
                 Ok(child) => child,
@@ -161,11 +162,15 @@ impl UpdateState {
         if let Some(group) = group {
             self.cancelled
                 .store(true, std::sync::atomic::Ordering::SeqCst);
+            #[cfg(unix)]
             // SAFETY: kill(2) on our own child's process group; no memory is
             // involved.
             unsafe {
                 libc::kill(-group, libc::SIGTERM);
             }
+            // The installer is a shell script, which Windows does not run.
+            #[cfg(not(unix))]
+            let _ = group;
         }
     }
 
@@ -436,7 +441,8 @@ impl UpdateState {
     }
 }
 
-#[cfg(test)]
+// The updater is a shell script.
+#[cfg(all(test, unix))]
 mod tests {
     use super::*;
     use crate::updater::InstallKind;

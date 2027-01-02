@@ -4,6 +4,7 @@
 //! only terminated if a second `## ` heading existed. CHANGELOG.md had exactly
 //! one, so every tagged release would have shipped the whole 53 KB file as its
 //! notes and no release would have recorded what went into it.
+#![cfg(unix)]
 
 use std::path::{Path, PathBuf};
 use std::process::Command;

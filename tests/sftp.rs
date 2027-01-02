@@ -840,6 +840,7 @@ fn fdinfo_position_reads_the_offset() {
 
 /// Read against this very process: an open file's offset is what an upload's
 /// progress is sampled from.
+#[cfg(target_os = "linux")]
 #[test]
 fn read_position_follows_an_open_file() {
     use std::io::{Read, Write};
@@ -868,6 +869,7 @@ fn read_position_follows_an_open_file() {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
+#[cfg(target_os = "linux")]
 #[test]
 fn tree_size_adds_up_the_files_under_a_folder() {
     use openxterm::sftp::{open_file_under, tree_size};
@@ -928,10 +930,10 @@ fn the_local_zone_conversion_round_trips_with_localtime() {
 
     // Whatever zone the test runs in: an instant's local wall clock maps
     // back to the same instant.
-    let instant: libc::time_t = 1_793_000_000;
-    let mut tm: libc::tm = unsafe { std::mem::zeroed() };
-    assert!(!unsafe { libc::localtime_r(&instant, &mut tm) }.is_null());
-    let wall_clock = instant + tm.tm_gmtoff;
+    let instant = 1_793_000_000;
+    let at = std::time::UNIX_EPOCH + std::time::Duration::from_secs(instant as u64);
+    let clock = openxterm::local_time::at(at);
+    let wall_clock = instant + i64::from(clock.utc_offset_minutes) * 60;
     assert_eq!(local_wall_clock_to_utc(wall_clock), instant);
 }
 

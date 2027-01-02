@@ -14,7 +14,7 @@ impl NativeWorkstationApp {
     pub(super) fn recover_shells_at_launch(&mut self) {
         let workspace = &mut self.persistence.terminal_workspace;
         self.recovery.layout_is_shared = workspace.fit_to_running(&persistent_shell::running());
-        if self.prefs.persistent_local_shells {
+        if self.prefs.persistent_local_shells && persistent_shell::SUPPORTED {
             self.ask_for_recovery_key();
             if self.persistence.terminal_workspace.only_persistent_locals() {
                 self.restore_workspace();
@@ -110,6 +110,9 @@ impl NativeWorkstationApp {
 
     /// Why persistent shells are not saved, for Settings.
     pub(super) fn why_shells_are_not_saved(&self) -> Option<&'static str> {
+        if !persistent_shell::SUPPORTED {
+            return Some("Not available on this system yet: local shells end with the window.");
+        }
         if !self.prefs.persistent_local_shells {
             return None;
         }

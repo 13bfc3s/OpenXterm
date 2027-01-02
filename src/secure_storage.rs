@@ -197,7 +197,7 @@ pub fn sweep_stale_private_dirs(base: &Path, prefix: &str) {
     let Ok(entries) = fs::read_dir(base) else {
         return;
     };
-    let running = |pid: u32| Path::new("/proc").join(pid.to_string()).exists();
+    let running = crate::control_master::process_alive;
     for entry in entries.flatten() {
         let name = entry.file_name();
         let Some(name) = name.to_str() else {

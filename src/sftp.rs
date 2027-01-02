@@ -820,20 +820,7 @@ const ONE_DAY_SECS: i64 = 24 * 60 * 60;
 /// `mktime` with `tm_isdst = -1` decides which offset applied on that date.
 /// Falls back to treating it as UTC if the zone cannot be read.
 pub fn local_wall_clock_to_utc(wall_clock: i64) -> i64 {
-    // `time_t` is 64-bit on the one target OpenXterm ships (deny.toml).
-    let as_time: libc::time_t = wall_clock;
-    // SAFETY: `tm` is plain data that `gmtime_r` fills in from a valid
-    // `time_t` and `mktime` reads and normalizes in place; both pointers are
-    // valid for the calls and neither function keeps them.
-    let mut tm: libc::tm = unsafe { std::mem::zeroed() };
-    if unsafe { libc::gmtime_r(&as_time, &mut tm) }.is_null() {
-        return wall_clock;
-    }
-    tm.tm_isdst = -1;
-    match unsafe { libc::mktime(&mut tm) } {
-        -1 => wall_clock,
-        instant => instant,
-    }
+    crate::local_time::to_utc(wall_clock)
 }
 
 fn unix_secs(time: SystemTime) -> Option<i64> {
@@ -845,7 +832,7 @@ fn unix_secs(time: SystemTime) -> Option<i64> {
 /// Days since 1970-01-01 for a proleptic-Gregorian date, after Howard
 /// Hinnant's `days_from_civil`. Written out rather than pulled in: a date
 /// library for one listing column is not a dependency worth carrying.
-fn days_from_civil(year: i64, month: u32, day: u32) -> i64 {
+pub fn days_from_civil(year: i64, month: u32, day: u32) -> i64 {
     let year = year - i64::from(month <= 2);
     let era = if year >= 0 { year } else { year - 399 } / 400;
     let year_of_era = year - era * 400;
@@ -1668,6 +1655,7 @@ pub enum SftpErrorKind {
 mod tests {
     use super::*;
 
+    #[cfg(unix)]
     #[test]
     fn remote_home_lookup_observes_cancellation_while_its_process_is_running() {
         let plan = SftpConnectionPlan {
@@ -1699,6 +1687,7 @@ mod tests {
     /// A stand-in shaped like sftp under load: it floods stdout and never
     /// drains stdin. `script` is the sh body; the trailing "ignored" absorbs
     /// the destination slot `batch_args` appends.
+    #[cfg(unix)]
     fn flooding_plan(script: &str) -> SftpConnectionPlan {
         SftpConnectionPlan {
             program: "/bin/sh".to_string(),
@@ -1714,10 +1703,12 @@ mod tests {
 
     /// ~237 KiB, comfortably past the 64 KiB stdin pipe buffer, so the write
     /// cannot simply be absorbed before the child is scheduled.
+    #[cfg(unix)]
     fn oversized_batch() -> String {
         "get /remote/file /local/file\n".repeat(8192)
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_batch_completes_while_the_child_floods_stdout() {
         // 2048 lines of 129 bytes is ~264 KiB: four pipe buffers of output
@@ -1753,6 +1744,7 @@ mod tests {
         }
     }
 
+    #[cfg(unix)]
     #[test]
     fn cancelling_interrupts_a_batch_that_is_still_being_written() {
         // The child never reads stdin and never exits, so the whole batch
@@ -1791,6 +1783,7 @@ mod tests {
     /// defect that made password-authenticated SFTP impossible: the askpass
     /// variables were built for terminal tabs only and the batch spawn got
     /// nothing, so it had no way to answer a password prompt.
+    #[cfg(unix)]
     #[test]
     fn the_spawned_process_receives_the_plans_environment() {
         let plan = SftpConnectionPlan {
@@ -1818,6 +1811,7 @@ mod tests {
 
     /// The control: with nothing on the plan the variable is simply absent,
     /// so this cannot pass by picking up the test runner's own environment.
+    #[cfg(unix)]
     #[test]
     fn a_plan_without_environment_passes_none_through() {
         let plan = SftpConnectionPlan {

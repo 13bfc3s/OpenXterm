@@ -8,14 +8,20 @@ fn pane(ids: &mut TerminalIdAllocator) -> TerminalTab {
     TerminalTab::new(ids.allocate())
 }
 
+/// A program that is still running when the test looks.
+fn sleeper() -> Vec<String> {
+    let words: &[&str] = if cfg!(windows) {
+        &["ping.exe", "-n", "30", "127.0.0.1"]
+    } else {
+        &["/bin/sh", "-c", "sleep 30"]
+    };
+    words.iter().map(ToString::to_string).collect()
+}
+
 /// A real, short-lived shell, adopted by the store. Used where the test is
 /// about a process ending rather than about index arithmetic.
 fn spawned(app: &mut NativeWorkstationApp, label: &str) -> TerminalId {
-    let argv = vec![
-        "/bin/sh".to_string(),
-        "-c".to_string(),
-        "sleep 30".to_string(),
-    ];
+    let argv = sleeper();
     app.terminals.insert(
         EmbeddedTerminal::spawn(label, &argv, 80, 24).expect("pty spawn should succeed"),
         TabKind::Local,
@@ -276,11 +282,7 @@ fn the_workstation_app_can_be_built_and_driven_without_a_window() {
 #[test]
 fn a_split_tabs_identity_follows_its_active_pane() {
     let mut app = NativeWorkstationApp::default();
-    let argv = vec![
-        "/bin/sh".to_string(),
-        "-c".to_string(),
-        "sleep 30".to_string(),
-    ];
+    let argv = sleeper();
     let ssh = app.terminals.insert(
         EmbeddedTerminal::spawn("ssh", &argv, 80, 24).expect("pty spawn should succeed"),
         TabKind::Ssh,
@@ -372,11 +374,7 @@ fn a_changed_layout_is_written_once_and_then_left_alone() {
     let mut app = NativeWorkstationApp::default();
     app.persistence.terminal_workspace =
         TerminalWorkspaceController::new(WorkspaceState::default());
-    let argv = vec![
-        "/bin/sh".to_string(),
-        "-c".to_string(),
-        "sleep 30".to_string(),
-    ];
+    let argv = sleeper();
     // With an origin: a terminal the store cannot say how to reopen is not
     // restorable state, and the snapshot rightly leaves it out.
     let id = app.terminals.insert(
@@ -504,11 +502,7 @@ fn the_fan_out_skips_blanks_excluded_panes_and_other_tabs() {
 #[test]
 fn exclusion_belongs_to_the_pane_not_the_terminal() {
     let mut app = NativeWorkstationApp::default();
-    let argv = vec![
-        "/bin/sh".to_string(),
-        "-c".to_string(),
-        "sleep 30".to_string(),
-    ];
+    let argv = sleeper();
     let id = app.terminals.insert(
         EmbeddedTerminal::spawn("local", &argv, 80, 24).expect("pty spawn should succeed"),
         TabKind::Local,
@@ -568,11 +562,7 @@ fn adding_panes_stops_at_the_maximum_and_adds_them_blank() {
 #[test]
 fn removing_a_pane_returns_its_terminal_to_the_strip_alive() {
     let mut app = NativeWorkstationApp::default();
-    let argv = vec![
-        "/bin/sh".to_string(),
-        "-c".to_string(),
-        "sleep 30".to_string(),
-    ];
+    let argv = sleeper();
     let id = app.terminals.insert(
         EmbeddedTerminal::spawn("local", &argv, 80, 24).expect("pty spawn should succeed"),
         TabKind::Local,
@@ -975,6 +965,7 @@ fn app_with_plain_shells() -> NativeWorkstationApp {
 }
 
 /// On by default, so a computer where they do not work must still give shells.
+#[cfg(unix)]
 #[test]
 fn a_shell_that_cannot_be_persistent_opens_as_an_ordinary_one() {
     let mut app = NativeWorkstationApp::default();

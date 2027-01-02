@@ -3,6 +3,7 @@
 //! make. The full builds of both run in the release container
 //! (`tools/build-release-in-container.sh`), which `tools/install-smoke.sh`
 //! then installs and launches on a clean Fedora.
+#![cfg(target_os = "linux")]
 
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};

@@ -188,22 +188,7 @@ pub fn default_log_path() -> Option<PathBuf> {
     if let Some(dir) = std::env::var_os("OPENXTERM_CONFIG_DIR") {
         return Some(PathBuf::from(dir).join(FILE));
     }
-    if let Some(dir) = std::env::var_os("XDG_STATE_HOME") {
-        if !dir.is_empty() {
-            return Some(PathBuf::from(dir).join("openxterm").join(FILE));
-        }
-    }
-    let home = std::env::var_os("HOME")?;
-    if home.is_empty() {
-        return None;
-    }
-    Some(
-        PathBuf::from(home)
-            .join(".local")
-            .join("state")
-            .join("openxterm")
-            .join(FILE),
-    )
+    crate::user_folders::state().map(|folder| folder.join(FILE))
 }
 
 static LOG: OnceLock<Option<Mutex<Log>>> = OnceLock::new();

@@ -53,7 +53,7 @@ pub(super) fn remote_file_listing(
                     }
 
                     for entry in entries {
-                        let path = browser.path().join(&entry.name);
+                        let path = browser.child(&entry.name);
                         let selected = browser.selected_path() == Some(path.as_path());
                         let is_dir = entry.kind == EntryKind::Directory;
                         let rect = ui

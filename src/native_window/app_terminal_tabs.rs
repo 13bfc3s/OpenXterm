@@ -88,7 +88,8 @@ impl NativeWorkstationApp {
         // One that is running is shown even with the setting off, which is
         // about new ones: nothing else would show or end it.
         let running = recovery_id.is_some_and(crate::persistent_shell::is_running);
-        let persistent = (self.prefs.persistent_local_shells || running)
+        let persistent = crate::persistent_shell::SUPPORTED
+            && (self.prefs.persistent_local_shells || running)
             && matches!(
                 &origin,
                 Some(crate::workspace_state::TabOrigin::Local { .. })
@@ -198,14 +199,7 @@ impl NativeWorkstationApp {
         // A profile's folder that no longer exists is reported, and the shell
         // starts where it would have without one, rather than not at all.
         let cwd = profile
-            .and_then(|profile| {
-                profile.start_directory(
-                    std::env::var_os("HOME")
-                        .filter(|home| !home.is_empty())
-                        .map(std::path::PathBuf::from)
-                        .as_deref(),
-                )
-            })
+            .and_then(|profile| profile.start_directory(crate::user_folders::home().as_deref()))
             .and_then(|dir| {
                 if dir.is_dir() {
                     Some(dir.display().to_string())

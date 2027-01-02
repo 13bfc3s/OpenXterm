@@ -23,6 +23,7 @@ pub fn copy_terminal_selection_on_release(
 
 /// Make `text` the primary selection, best effort: a desktop without one
 /// simply keeps the old selection.
+#[cfg(target_os = "linux")]
 pub(super) fn set_primary_selection(text: &str) {
     use arboard::{LinuxClipboardKind, SetExtLinux};
 
@@ -37,7 +38,17 @@ pub(super) fn set_primary_selection(text: &str) {
     }
 }
 
+/// Windows and macOS have no primary selection.
+#[cfg(not(target_os = "linux"))]
+pub(super) fn set_primary_selection(_text: &str) {}
+
+#[cfg(not(target_os = "linux"))]
+pub(super) fn primary_selection_text() -> Option<String> {
+    None
+}
+
 /// The primary selection's text, if there is any.
+#[cfg(target_os = "linux")]
 pub(super) fn primary_selection_text() -> Option<String> {
     use arboard::{GetExtLinux, LinuxClipboardKind};
 

@@ -1264,12 +1264,8 @@ impl UiPrefs {
     /// Where a saved terminal transcript goes: the configured folder, else the
     /// home directory (falling back to the process directory).
     pub fn transcript_dir(&self) -> Option<PathBuf> {
-        self.configured_output_dir().or_else(|| {
-            std::env::var_os("HOME")
-                .filter(|home| !home.is_empty())
-                .map(PathBuf::from)
-                .or_else(|| std::env::current_dir().ok())
-        })
+        self.configured_output_dir()
+            .or_else(|| crate::user_folders::home().or_else(|| std::env::current_dir().ok()))
     }
 
     /// The on-disk history retention to apply to newly opened sessions, or
@@ -1366,8 +1362,7 @@ pub fn expand_tilde_with(path: &str, home: Option<&std::path::Path>) -> PathBuf 
 
 /// [`expand_tilde_with`] against `$HOME`.
 pub fn expand_tilde(path: &str) -> PathBuf {
-    let home = std::env::var_os("HOME").filter(|home| !home.is_empty());
-    expand_tilde_with(path, home.as_ref().map(std::path::Path::new))
+    expand_tilde_with(path, crate::user_folders::home().as_deref())
 }
 
 /// Why a typed storage folder cannot be used, or `None` when it is fine (which
@@ -1398,8 +1393,7 @@ pub fn output_dir_problem_with(dir: &str, home: Option<&std::path::Path>) -> Opt
 
 /// [`output_dir_problem_with`] against `$HOME`.
 pub fn output_dir_problem(dir: &str) -> Option<String> {
-    let home = std::env::var_os("HOME").filter(|home| !home.is_empty());
-    output_dir_problem_with(dir, home.as_ref().map(std::path::Path::new))
+    output_dir_problem_with(dir, crate::user_folders::home().as_deref())
 }
 
 /// Resolve the preferences file path from the environment, mirroring the
@@ -1414,19 +1408,7 @@ pub fn config_file_path(file_name: &str) -> Option<PathBuf> {
     if let Some(dir) = std::env::var_os("OPENXTERM_CONFIG_DIR") {
         return Some(PathBuf::from(dir).join(file_name));
     }
-    if let Some(dir) = std::env::var_os("XDG_CONFIG_HOME") {
-        if !dir.is_empty() {
-            return Some(PathBuf::from(dir).join("openxterm").join(file_name));
-        }
-    }
-    std::env::var_os("HOME")
-        .filter(|home| !home.is_empty())
-        .map(|home| {
-            PathBuf::from(home)
-                .join(".config")
-                .join("openxterm")
-                .join(file_name)
-        })
+    crate::user_folders::config().map(|folder| folder.join(file_name))
 }
 
 impl UiPrefs {

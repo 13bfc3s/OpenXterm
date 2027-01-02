@@ -67,7 +67,7 @@ impl NativeWorkstationApp {
                         .on_hover_text(identity.commit.clone().unwrap_or_default());
                 }
                 ui.add_space(6.0);
-                ui.label(RichText::new(env!("CARGO_PKG_DESCRIPTION")).weak());
+                ui.label(RichText::new(crate::SUMMARY).weak());
                 ui.add_space(12.0);
                 ui.label(format!(
                     "Released under the {} license.",

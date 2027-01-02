@@ -42,11 +42,7 @@ impl NativeWorkstationApp {
                     .color(accent),
                 );
             }
-            ui.label(
-                RichText::new(env!("CARGO_PKG_DESCRIPTION"))
-                    .size(13.0)
-                    .color(muted),
-            );
+            ui.label(RichText::new(crate::SUMMARY).size(13.0).color(muted));
             ui.add_space(22.0);
 
             // The two launch actions, side by side and centered.
@@ -219,7 +215,7 @@ impl NativeWorkstationApp {
                     ui.spacing_mut().item_spacing.y = 2.0;
                     ui.add_space(2.0);
                     ui.label(RichText::new("OpenXterm").font(medium(20.0)));
-                    ui.label(RichText::new(env!("CARGO_PKG_DESCRIPTION")).color(skin.weak));
+                    ui.label(RichText::new(crate::SUMMARY).color(skin.weak));
                 });
             });
             ui.add_space(18.0);

@@ -148,6 +148,7 @@ fn appending_past_the_cap_trims_back_to_it() {
 
 /// Run `script` in a terminal logging to `history`, and return the log once
 /// the session's end marker is in it.
+#[cfg(unix)]
 fn log_of_session(history: &TempHistory, label: &str, script: &str) -> String {
     use openxterm::embedded_terminal::EmbeddedTerminal;
     use openxterm::terminal_history::HistoryTarget;
@@ -174,6 +175,7 @@ fn log_of_session(history: &TempHistory, label: &str, script: &str) -> String {
     }
 }
 
+#[cfg(unix)]
 #[test]
 fn a_session_log_keeps_the_output_that_never_scrolled_between_its_markers() {
     let history = TempHistory::new("framed");
@@ -185,6 +187,7 @@ fn a_session_log_keeps_the_output_that_never_scrolled_between_its_markers() {
     assert_eq!(lines.len(), 4, "{log:?}");
 }
 
+#[cfg(unix)]
 #[test]
 fn a_session_ending_in_a_full_screen_app_logs_the_shell_screen_beneath_it() {
     let history = TempHistory::new("alternate");
