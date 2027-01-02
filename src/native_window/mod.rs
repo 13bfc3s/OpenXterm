@@ -46,6 +46,7 @@ use crate::launchers::{
     rdp_client_argv, rlogin_argv, rlogin_available, serial_console_argv, split_command_line,
     telnet_argv, telnet_available, vnc_viewer_argv, xauth_list_argv, NetworkTool,
 };
+use crate::secret_entry::SecretEntry;
 use crate::session_store::SessionStore;
 use crate::sessions::{
     AuthMethod, CredentialRef, SessionField, SessionKind, SessionProfile, X11ForwardingMode,

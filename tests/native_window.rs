@@ -2149,7 +2149,7 @@ fn credential_draft_stores_password_in_keyring_store_for_saved_session_without_p
     let mut store = InMemoryCredentialStore::available();
     let mut draft = CredentialDraft {
         session_name: "password-prod".to_string(),
-        secret: "typed-password".to_string(),
+        secret: "typed-password".into(),
     };
 
     model

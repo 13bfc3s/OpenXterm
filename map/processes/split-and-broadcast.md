@@ -1,7 +1,7 @@
 ---
 type: process
 status: verified
-verified: 2026-12-17 @ 4879c74
+verified: 2026-12-17 @ fdd6d1e
 description: "A tab splits into panes; typed or pasted input can go to every pane"
 consumes: [../objects/terminal/terminal-workspace.md]
 produces: [../objects/terminal/terminal-workspace.md]

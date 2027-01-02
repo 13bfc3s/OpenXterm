@@ -681,13 +681,13 @@ impl NativeWorkstationModel {
         S: CredentialStore,
     {
         let name = draft.session_name.trim();
-        let secret = draft.secret.trim_end_matches(['\r', '\n']);
-        if secret.is_empty() {
+        let secret = draft.secret.secret();
+        if secret.expose().is_empty() {
             return Err("credential secret is required".to_string());
         }
         let reference = self.credential_reference_for_session(name)?;
         store
-            .store(&reference, CredentialSecret::new(secret.to_string()))
+            .store(&reference, secret)
             .map_err(crate::logging::flatten)?;
         draft.secret.clear();
         self.status = format!("Stored credential for '{name}'");

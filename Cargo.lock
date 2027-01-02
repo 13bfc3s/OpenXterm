@@ -2576,6 +2576,7 @@ dependencies = [
  "x11rb",
  "zbus",
  "zbus-secret-service-keyring-store",
+ "zeroize",
 ]
 
 [[package]]

@@ -854,7 +854,7 @@ pub(super) struct PendingDualPaneTransfer {
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct CredentialDraft {
     pub session_name: String,
-    pub secret: String,
+    pub secret: SecretEntry,
 }
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -1189,6 +1189,13 @@ impl SftpTransferJob {
     }
 }
 
+/// An FTP password held for a session.
+pub(super) struct FtpPassword {
+    pub(super) secret: CredentialSecret,
+    /// The desktop keyring has it too, so it can be read from there again.
+    pub(super) in_keyring: bool,
+}
+
 /// The FTP password dialog: asked when a session's files are first opened
 /// over FTP or FTPS and the keyring has nothing for it.
 pub(super) struct FtpPasswordPrompt {
@@ -1196,7 +1203,7 @@ pub(super) struct FtpPasswordPrompt {
     /// What the Remote files connect was for: the full workspace or the pane.
     pub(super) open_workspace: bool,
     /// Typed so far. Cleared when the dialog closes.
-    pub(super) password: String,
+    pub(super) password: SecretEntry,
     pub(super) remember: bool,
     /// Why it is being asked again ("login refused"), if it is.
     pub(super) reason: Option<String>,
@@ -1207,7 +1214,7 @@ impl FtpPasswordPrompt {
         Self {
             session: session.to_string(),
             open_workspace,
-            password: String::new(),
+            password: SecretEntry::default(),
             remember: true,
             reason,
         }

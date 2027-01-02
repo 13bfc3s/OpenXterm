@@ -201,7 +201,8 @@ fn askpass_answers_password_prompts_and_refuses_everything_else() {
             "keyring://openxterm/prod",
             &store
         )
-        .as_deref(),
+        .as_ref()
+        .map(CredentialSecret::expose),
         Ok("s3cret")
     );
     assert_eq!(
@@ -210,7 +211,8 @@ fn askpass_answers_password_prompts_and_refuses_everything_else() {
             "keyring://openxterm/prod",
             &store
         )
-        .as_deref(),
+        .as_ref()
+        .map(CredentialSecret::expose),
         Ok("s3cret")
     );
 
@@ -247,7 +249,10 @@ fn askpass_prefers_a_stored_secret_over_prompting() {
         &store,
         |_| panic!("must not prompt when the keyring can answer"),
     );
-    assert_eq!(resolved.as_deref(), Ok("s3cret"));
+    assert_eq!(
+        resolved.as_ref().map(CredentialSecret::expose),
+        Ok("s3cret")
+    );
 }
 
 /// The dead end this fixes: a password session whose secret is missing,
@@ -265,14 +270,19 @@ fn askpass_prompts_when_the_keyring_has_no_answer() {
         "password: ",
         "keyring://openxterm/never-written",
         &store,
-        |_| Some("typed-by-hand".to_string()),
+        |_| Some(CredentialSecret::new("typed-by-hand")),
     );
-    assert_eq!(resolved.as_deref(), Ok("typed-by-hand"));
+    assert_eq!(
+        resolved.as_ref().map(CredentialSecret::expose),
+        Ok("typed-by-hand")
+    );
 
     // And a session that deliberately stores nothing: an empty reference means
     // "ask me every time".
-    let resolved = askpass_resolve("password: ", "", &store, |_| Some("每次".to_string()));
-    assert_eq!(resolved.as_deref(), Ok("每次"));
+    let resolved = askpass_resolve("password: ", "", &store, |_| {
+        Some(CredentialSecret::new("每次"))
+    });
+    assert_eq!(resolved.as_ref().map(CredentialSecret::expose), Ok("每次"));
 }
 
 /// Cancelling must fail the authentication rather than send an empty password.

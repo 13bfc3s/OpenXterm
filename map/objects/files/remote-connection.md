@@ -3,7 +3,7 @@ type: object
 cluster: files
 universe: live
 status: verified
-verified: 2026-12-17 @ 4879c74
+verified: 2026-12-17 @ fdd6d1e
 entity: src/remote_files.rs
 description: "The remote files pane's connection, whichever protocol the session uses (`RemoteConnection`)"
 ---

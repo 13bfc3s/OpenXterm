@@ -28,6 +28,19 @@ OpenSSH. The design notes are in
 - Live state: running connections, tunnels and transfers are not restored
   from a file; a session is reconnected, never resumed.
 
+## Passwords in memory
+
+A password is in OpenXterm's memory only while it is needed, and is overwritten
+after that. So are the copies made on the way by the libraries OpenXterm uses:
+every block of memory up to 64 KiB is overwritten when it is freed.
+
+- A password field gives the toolkit that draws it the dots, never the text.
+- An FTP password is held while Remote files shows its session and while a
+  transfer runs. One you chose not to save in the keyring, or that could not be
+  saved, is held until OpenXterm closes.
+- A password you paste is also in the clipboard, where other programs can read
+  it. OpenXterm does not clear it from there.
+
 ## Connections
 
 - **OpenSSH does the SSH.** OpenXterm runs the system's `ssh` and `sftp`;

@@ -207,7 +207,7 @@ impl NativeWorkstationApp {
     /// asked for; "Remember" also writes it to the desktop keyring under the
     /// session's FTP reference, never the SSH one.
     pub(super) fn show_ftp_password_prompt(&mut self, ctx: &eframe::egui::Context) {
-        use eframe::egui::{Align2, RichText, TextEdit, Window};
+        use eframe::egui::{Align2, RichText, Window};
 
         let Some(prompt) = self.dialogs.ftp_password_prompt.as_mut() else {
             return;
@@ -244,11 +244,7 @@ impl NativeWorkstationApp {
                     ui.colored_label(eframe::egui::Color32::from_rgb(230, 160, 60), warning);
                 }
                 ui.add_space(4.0);
-                let field = ui.add(
-                    TextEdit::singleline(&mut prompt.password)
-                        .password(true)
-                        .hint_text("password"),
-                );
+                let field = ui.add(prompt.password.field().hint_text("password"));
                 dialog_take_keyboard(dialog_id, &field);
                 if field.lost_focus()
                     && ui.input(|input| input.key_pressed(eframe::egui::Key::Enter))
@@ -286,27 +282,28 @@ impl NativeWorkstationApp {
             return;
         };
         self.dialog_give_keyboard_back(ctx, dialog_id);
-        let password = CredentialSecret::new(std::mem::take(&mut prompt.password));
-        if !connect || password.expose().is_empty() {
+        let secret = prompt.password.take();
+        if !connect || secret.expose().is_empty() {
             return;
         }
+        let mut in_keyring = false;
         if prompt.remember {
             let reference = self
                 .model
                 .session(&prompt.session)
                 .and_then(|profile| profile.file_transfer.credential_ref.clone());
             if let Some(reference) = reference {
-                if let Err(error) =
-                    KeyringCredentialStore::new().store(&reference, password.clone())
-                {
-                    self.notices.error(format!(
+                match KeyringCredentialStore::new().store(&reference, secret.clone()) {
+                    Ok(()) => in_keyring = true,
+                    Err(error) => self.notices.error(format!(
                         "the password was not saved in the keyring ({error:?}); it is kept \
                          until OpenXterm closes"
-                    ));
+                    )),
                 }
             }
         }
-        self.ftp_passwords.insert(prompt.session.clone(), password);
+        self.ftp_passwords
+            .insert(prompt.session.clone(), FtpPassword { secret, in_keyring });
         self.connect_sftp_browser(&prompt.session, prompt.open_workspace);
     }
 
@@ -393,12 +390,26 @@ impl NativeWorkstationApp {
         }
     }
 
-    /// The FTP password for session `name`: remembered this run, or read
-    /// from the desktop keyring (and remembered). `None` when it has to be
-    /// asked for.
+    /// Drop the passwords nothing needs any more.
+    ///
+    /// An FTP password the keyring can give again goes once Remote files shows
+    /// another session or none. One that is only here stays until OpenXterm
+    /// closes, as its dialog said. A transfer has a copy of its own until it
+    /// ends. What was typed into Secure Credentials goes with its window.
+    pub(super) fn forget_unused_passwords(&mut self) {
+        if self.sessions_view.section_window != Some("Secure Credentials") {
+            self.connect.credential.secret.clear();
+        }
+        let shown = self.transfers.browser.browser_session();
+        self.ftp_passwords
+            .retain(|session, password| !password.in_keyring || shown == Some(session));
+    }
+
+    /// The FTP password for session `name`: the one in use, or read from the
+    /// desktop keyring. `None` when it has to be asked for.
     pub(super) fn ftp_password_for(&mut self, name: &str) -> Option<CredentialSecret> {
         if let Some(password) = self.ftp_passwords.get(name) {
-            return Some(password.clone());
+            return Some(password.secret.clone());
         }
         let reference = self
             .model
@@ -406,10 +417,13 @@ impl NativeWorkstationApp {
             .file_transfer
             .credential_ref
             .clone()?;
-        let password = KeyringCredentialStore::new().lookup(&reference).ok()??;
-        self.ftp_passwords
-            .insert(name.to_string(), password.clone());
-        Some(password)
+        let secret = KeyringCredentialStore::new().lookup(&reference).ok()??;
+        let password = FtpPassword {
+            secret: secret.clone(),
+            in_keyring: true,
+        };
+        self.ftp_passwords.insert(name.to_string(), password);
+        Some(secret)
     }
 
     /// The Remote files connection for `name`, with its FTP password when

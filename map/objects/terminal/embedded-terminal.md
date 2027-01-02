@@ -3,7 +3,7 @@ type: object
 cluster: terminal
 universe: live
 status: verified
-verified: 2026-12-17 @ 4879c74
+verified: 2026-12-17 @ fdd6d1e
 entity: src/embedded_terminal.rs
 description: "One child process on a PTY feeding one `TermScreen`; also maps egui keys to bytes"
 ---

@@ -92,8 +92,9 @@ pub(super) struct NativeWorkstationApp {
     /// A handle for waking the UI from a worker thread, captured each frame.
     /// `None` before the first frame, when nothing is on screen to wake.
     pub(super) repaint_ctx: Option<eframe::egui::Context>,
-    /// FTP passwords given this run, by session; kept only in memory.
-    pub(super) ftp_passwords: std::collections::HashMap<String, CredentialSecret>,
+    /// FTP passwords in use, by session; kept only in memory, and no longer
+    /// than [`NativeWorkstationApp::forget_unused_passwords`] says.
+    pub(super) ftp_passwords: std::collections::HashMap<String, FtpPassword>,
     /// Text buffers of the quick-connect forms (network, serial, telnet,
     /// insecure protocols, remote desktop) and the credential draft.
     pub(super) connect: ConnectForms,

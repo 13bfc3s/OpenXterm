@@ -1,7 +1,7 @@
 ---
 type: process
 status: verified
-verified: 2026-12-17 @ 4879c74
+verified: 2026-12-17 @ fdd6d1e
 description: "A drag, upload or download becomes a queued, progress-reported transfer"
 consumes: [../objects/files/sftp.md, ../objects/files/transfer-queue.md]
 produces: [../objects/files/transfer-queue.md]
@@ -22,7 +22,7 @@ Planning is separate from execution so conflicts are decided before anything is 
 ## Steps
 
 1. Plan the operation: `src/native_window/remote_ops.rs:957`
-2. Execute with totals: `src/native_window/app_remote_browser.rs:909`
+2. Execute with totals: `src/native_window/app_remote_browser.rs:923`
 3. Process events: `src/native_window/app_events.rs:119`
 
 ## If you change this
