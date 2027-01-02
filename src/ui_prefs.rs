@@ -705,7 +705,8 @@ pub struct UiPrefs {
     pub warn_before_following_links: bool,
     /// Whether terminal applications may write to the desktop clipboard via OSC 52.
     pub osc52_policy: Osc52Policy,
-    #[serde(default)]
+    /// Keep local shells running after the window closes.
+    #[serde(default = "default_true")]
     pub persistent_local_shells: bool,
     /// Scrollback lines retained per terminal pane, above the live screen
     /// (clamped to [`crate::term_screen::MIN_SCROLLBACK`]..=[`crate::term_screen::MAX_SCROLLBACK`]).
@@ -1180,7 +1181,7 @@ impl Default for UiPrefs {
             gradients: true,
             confirm_quit: true,
             osc52_policy: Osc52Policy::Disabled,
-            persistent_local_shells: false,
+            persistent_local_shells: true,
             scrollback_limit: crate::term_screen::DEFAULT_SCROLLBACK,
             terminal_bell: TerminalBell::default(),
             reduce_motion: ReduceMotion::System,

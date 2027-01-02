@@ -1,6 +1,14 @@
-//! One detached PTY owner per local shell. Only the owner writes checkpoints.
+//! One detached PTY owner per local shell. Only the owner writes checkpoints,
+//! encrypted; see [`crate::recovery`].
 //! The client receives VT output and sends length-prefixed input, resizes or close.
-use crate::{secure_storage, term_screen::TerminalBuffer};
+use crate::{
+    controllers::terminal_workspace::RunningShell,
+    credentials::CredentialStore,
+    diagnostics::{AppError, ErrorKind, ResultExt},
+    recovery::{is_sealed, RecoveryKey},
+    secure_storage,
+    term_screen::TerminalBuffer,
+};
 use portable_pty::{native_pty_system, CommandBuilder, PtySize};
 use std::{
     fs,
@@ -10,7 +18,7 @@ use std::{
         process::CommandExt,
     },
     path::{Path, PathBuf},
-    process::{Command, Stdio},
+    process::{Child, Command, Stdio},
     sync::mpsc,
     thread,
     time::{Duration, Instant},
@@ -34,6 +42,101 @@ fn checkpoint(folder: &Path, id: u64) -> PathBuf {
     folder.join(format!("{id:016x}"))
 }
 
+/// Hold the lock at `path` for as long as the file returned is open. Fails with
+/// [`io::ErrorKind::WouldBlock`] while another process holds it.
+fn hold(path: &Path) -> io::Result<fs::File> {
+    use rustix::{fs::FlockOperation, io::Errno};
+
+    let file = secure_storage::open_private_append(path)?;
+    // More than once, because [`is_held`] has the lock for a moment.
+    for _ in 0..10 {
+        match rustix::fs::flock(&file, FlockOperation::NonBlockingLockExclusive) {
+            Err(Errno::WOULDBLOCK) => thread::sleep(Duration::from_millis(5)),
+            held => return held.map(|()| file).map_err(Into::into),
+        }
+    }
+    Err(io::ErrorKind::WouldBlock.into())
+}
+
+fn is_held(path: &Path) -> bool {
+    fs::File::open(path).is_ok_and(|file| {
+        rustix::fs::flock(&file, rustix::fs::FlockOperation::NonBlockingLockShared)
+            == Err(rustix::io::Errno::WOULDBLOCK)
+    })
+}
+
+/// The shells `folder` has a file of with `extension`.
+fn shells_with(folder: &Path, extension: Option<&str>) -> Vec<u64> {
+    let mut ids: Vec<u64> = fs::read_dir(folder)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(|path| path.extension().and_then(|found| found.to_str()) == extension)
+        .filter_map(|path| u64::from_str_radix(path.file_stem()?.to_str()?, 16).ok())
+        .collect();
+    ids.sort_unstable();
+    ids
+}
+
+/// Every shell that has an owner now.
+pub fn running() -> Vec<RunningShell> {
+    let Ok(folder) = recovery_folder() else {
+        return Vec::new();
+    };
+    shells_with(&folder, Some("lock"))
+        .into_iter()
+        .filter(|id| is_held(&checkpoint(&folder, *id).with_extension("lock")))
+        .map(|id| RunningShell {
+            id,
+            in_use: is_held(&checkpoint(&folder, id).with_extension("client")),
+        })
+        .collect()
+}
+
+/// Whether shell `id` has an owner now.
+pub fn is_running(id: u64) -> bool {
+    recovery_folder().is_ok_and(|folder| is_held(&checkpoint(&folder, id).with_extension("lock")))
+}
+
+/// Encrypt the checkpoints OpenXterm 0.7.3 and older left unencrypted. Those of
+/// a shell that is still running are its owner's to write, and that owner is
+/// the older version: returns how many there are.
+pub fn seal_leftovers(key: &RecoveryKey) -> io::Result<usize> {
+    let folder = recovery_folder()?;
+    let mut still_written = 0;
+    for id in shells_with(&folder, None) {
+        let path = checkpoint(&folder, id);
+        let contents = fs::read(&path)?;
+        if is_sealed(&contents) {
+            continue;
+        }
+        if is_held(&path.with_extension("lock")) {
+            still_written += 1;
+        } else {
+            secure_storage::write_private_atomic(&path, &key.seal(id, &contents)?)?;
+        }
+    }
+    Ok(still_written)
+}
+
+/// The key in `store` for every shell's checkpoint, where the first window to
+/// ask makes it. One at a time: two that start together would make one each,
+/// and the first one's files could not be opened again.
+pub fn recovery_key(store: &mut impl CredentialStore) -> Result<RecoveryKey, AppError> {
+    let _one_at_a_time = recovery_folder()
+        .and_then(|folder| secure_storage::open_private_append(&folder.join("keyring.lock")))
+        .and_then(|file| {
+            rustix::fs::flock(&file, rustix::fs::FlockOperation::LockExclusive)?;
+            Ok(file)
+        })
+        .context(
+            ErrorKind::Storage,
+            "The folder for saved shells is unusable",
+        )?;
+    RecoveryKey::from_keyring(store)
+}
+
 /// The command that starts the owner of shell `id`, `binary` being OpenXterm.
 ///
 /// The folder is an argument because a profile can start the shell in another
@@ -48,12 +151,36 @@ pub fn daemon_command(binary: &Path, id: u64, shell: &str, folder: &Path) -> Com
     command
 }
 
+/// After the folder: the key is coming on standard input.
+pub const KEY_ON_STDIN: &str = "--key-on-stdin";
+
+/// Start the owner `command` describes. It saves the shell's output only when
+/// it gets a `key`, which goes through a pipe: arguments and the environment
+/// can be read by others, and the environment is the shell's too.
+pub fn spawn_owner(mut command: Command, key: Option<&RecoveryKey>) -> io::Result<Child> {
+    let Some(key) = key else {
+        return command.stdin(Stdio::null()).spawn();
+    };
+    let mut child = command.arg(KEY_ON_STDIN).stdin(Stdio::piped()).spawn()?;
+    if let Some(mut pipe) = child.stdin.take() {
+        pipe.write_all(key.bytes())?;
+    }
+    Ok(child)
+}
+
 pub(crate) struct Client {
     pub id: u64,
     pub socket: UnixStream,
+    /// Held while this window shows the shell, so that no other takes it.
+    _in_use: fs::File,
 }
 impl Client {
-    pub fn connect(saved: Option<u64>, shell: &str, cwd: Option<&Path>) -> io::Result<Self> {
+    pub fn connect(
+        saved: Option<u64>,
+        shell: &str,
+        cwd: Option<&Path>,
+        key: Option<&RecoveryKey>,
+    ) -> io::Result<Self> {
         let id = match saved {
             Some(id) => id,
             None => {
@@ -64,6 +191,12 @@ impl Client {
         };
         let folder = recovery_folder()?;
         let path = checkpoint(&folder, id).with_extension("sock");
+        let in_use = hold(&path.with_extension("client")).map_err(|error| match error.kind() {
+            io::ErrorKind::WouldBlock => {
+                io::Error::new(error.kind(), "it is open in another OpenXterm window")
+            }
+            _ => error,
+        })?;
         let socket = match UnixStream::connect(&path) {
             Ok(socket) => socket,
             Err(e)
@@ -73,9 +206,7 @@ impl Client {
                 ) =>
             {
                 let mut cmd = daemon_command(&std::env::current_exe()?, id, shell, &folder);
-                cmd.stdin(Stdio::null())
-                    .stdout(Stdio::null())
-                    .stderr(Stdio::null());
+                cmd.stdout(Stdio::null()).stderr(Stdio::null());
                 if let Some(dir) = cwd {
                     cmd.current_dir(dir);
                 }
@@ -83,23 +214,33 @@ impl Client {
                 unsafe {
                     cmd.pre_exec(|| rustix::process::setsid().map(|_| ()).map_err(Into::into));
                 }
-                let mut child = cmd.spawn()?;
+                let mut child = spawn_owner(cmd, key)?;
+                let deadline = Instant::now() + Duration::from_secs(2);
+                let socket = loop {
+                    match UnixStream::connect(&path) {
+                        Ok(socket) => break Ok(socket),
+                        Err(e) if Instant::now() >= deadline => break Err(e),
+                        Err(_) => {}
+                    }
+                    if let Ok(Some(status)) = child.try_wait() {
+                        let reason = format!("its process ended at once, {status}");
+                        break Err(io::Error::other(reason));
+                    }
+                    thread::sleep(Duration::from_millis(15));
+                };
                 thread::spawn(move || {
                     let _ = child.wait();
                 });
-                let deadline = Instant::now() + Duration::from_secs(2);
-                loop {
-                    match UnixStream::connect(&path) {
-                        Ok(socket) => break socket,
-                        Err(e) if Instant::now() >= deadline => return Err(e),
-                        Err(_) => thread::sleep(Duration::from_millis(15)),
-                    }
-                }
+                socket?
             }
             Err(e) => return Err(e),
         };
         socket.set_write_timeout(Some(Duration::from_secs(1)))?;
-        Ok(Self { id, socket })
+        Ok(Self {
+            id,
+            socket,
+            _in_use: in_use,
+        })
     }
     pub fn resize(&mut self, cols: u16, rows: u16) -> io::Result<()> {
         self.socket.write_all(&RESIZE.to_be_bytes())?;
@@ -134,6 +275,46 @@ impl Write for Client {
 struct Snapshot {
     cwd: Option<PathBuf>,
     text: String,
+}
+
+impl Snapshot {
+    /// What was saved of shell `id` in `file`, by this version or one that did
+    /// not encrypt.
+    fn read(file: &[u8], id: u64, key: Option<&RecoveryKey>) -> Option<Self> {
+        if is_sealed(file) {
+            serde_json::from_slice(&key?.open(id, file)?).ok()
+        } else {
+            serde_json::from_slice(file).ok()
+        }
+    }
+}
+
+/// Whether the shell with process id `pid`, which has ended, did so by itself:
+/// `exit`, or Ctrl+D. At a logout or a shutdown it is ended, by a signal or
+/// with the exit code that stands for one.
+fn ended_by_itself(pid: Option<u32>) -> bool {
+    use rustix::process::{waitid, Pid, WaitId, WaitIdOptions};
+
+    const HANGUP: i32 = 128 + 1;
+    const TERMINATE: i32 = 128 + 15;
+    let Some(pid) = pid.and_then(|pid| Pid::from_raw(pid as i32)) else {
+        return false;
+    };
+    // Its terminal closes a moment before it ends. One that closed it by itself
+    // may run on for long, and is not waited for.
+    let look = WaitIdOptions::EXITED | WaitIdOptions::NOWAIT | WaitIdOptions::NOHANG;
+    for _ in 0..50 {
+        match waitid(WaitId::Pid(pid), look) {
+            Ok(Some(status)) => {
+                return status
+                    .exit_status()
+                    .is_some_and(|code| code != HANGUP && code != TERMINATE)
+            }
+            Ok(None) => thread::sleep(Duration::from_millis(20)),
+            Err(_) => return false,
+        }
+    }
+    false
 }
 
 fn plain(buffer: &TerminalBuffer) -> String {
@@ -230,14 +411,25 @@ fn size(cols: u16, rows: u16) -> PtySize {
     }
 }
 
+/// Nothing is to be recovered of the shell with its checkpoint at `path`.
+fn forget(path: &Path) {
+    for file in [
+        path.to_path_buf(),
+        path.with_extension("client"),
+        path.with_extension("lock"),
+    ] {
+        let _ = fs::remove_file(file);
+    }
+}
+
 /// Internal --daemon entry point. The command comes from the local profile,
 /// never from a saved checkpoint or a socket request. `folder` is where the
-/// client looks for the socket; see [`daemon_command`].
-pub fn serve(id: u64, shell: String, folder: &Path) -> io::Result<()> {
+/// client looks for the socket; see [`daemon_command`]. Without a `key`
+/// nothing is saved.
+pub fn serve(id: u64, shell: String, folder: &Path, key: Option<RecoveryKey>) -> io::Result<()> {
     let path = checkpoint(folder, id);
     let socket = path.with_extension("sock");
-    let lock = secure_storage::open_private_append(&path.with_extension("lock"))?;
-    rustix::fs::flock(&lock, rustix::fs::FlockOperation::NonBlockingLockExclusive)?;
+    let _lock = hold(&path.with_extension("lock"))?;
     let _ = fs::remove_file(&socket);
     let listener = UnixListener::bind(&socket)?;
     // Before the shell starts, so that it and all it runs are in the group.
@@ -248,7 +440,7 @@ pub fn serve(id: u64, shell: String, folder: &Path) -> io::Result<()> {
     cmd.env("TERM", "xterm-256color");
     if let Some(saved) = fs::read(&path)
         .ok()
-        .and_then(|b| serde_json::from_slice::<Snapshot>(&b).ok())
+        .and_then(|file| Snapshot::read(&file, id, key.as_ref()))
     {
         if let Some(dir) = saved.cwd.filter(|d| d.is_absolute() && d.is_dir()) {
             cmd.cwd(dir);
@@ -349,10 +541,15 @@ pub fn serve(id: u64, shell: String, folder: &Path) -> io::Result<()> {
             }
             Ok(Event::Close(g)) if g == generation => {
                 let _ = child.kill();
-                let _ = fs::remove_file(&path);
+                forget(&path);
                 break;
             }
-            Ok(Event::End) => break,
+            Ok(Event::End) => {
+                if ended_by_itself(child.process_id()) {
+                    forget(&path);
+                }
+                break;
+            }
             _ => {}
         }
         if Instant::now() >= next {
@@ -360,15 +557,20 @@ pub fn serve(id: u64, shell: String, folder: &Path) -> io::Result<()> {
                 let _ = child.kill();
                 break;
             }
-            let cwd = child
-                .process_id()
-                .and_then(|pid| fs::read_link(format!("/proc/{pid}/cwd")).ok());
-            let snapshot = Snapshot {
-                cwd,
-                text: plain(&buffer),
-            };
-            if let Ok(bytes) = serde_json::to_vec(&snapshot) {
-                if bytes != previous && secure_storage::write_private_atomic(&path, &bytes).is_ok()
+            if let Some(key) = &key {
+                let cwd = child
+                    .process_id()
+                    .and_then(|pid| fs::read_link(format!("/proc/{pid}/cwd")).ok());
+                let snapshot = Snapshot {
+                    cwd,
+                    text: plain(&buffer),
+                };
+                let bytes = serde_json::to_vec(&snapshot)?;
+                if bytes != previous
+                    && key
+                        .seal(id, &bytes)
+                        .and_then(|file| secure_storage::write_private_atomic(&path, &file))
+                        .is_ok()
                 {
                     previous = bytes;
                 }

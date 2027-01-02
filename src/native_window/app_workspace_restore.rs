@@ -47,6 +47,11 @@ impl NativeWorkstationApp {
         };
         use crate::workspace_state::WorkspaceTab;
 
+        if self.restore_has_to_wait() {
+            self.notices
+                .info("Your saved shells come back once the desktop's keyring is unlocked.");
+            return;
+        }
         let plan = self.persistence.terminal_workspace.take_restore_plan();
         let total = plan.tab_count();
 

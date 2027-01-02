@@ -56,10 +56,7 @@ impl NativeWorkstationApp {
         }
 
         let snapshot = self.workspace_snapshot();
-        if !may_overwrite(
-            snapshot.is_empty(),
-            self.persistence.terminal_workspace.has_restore_offer(),
-        ) {
+        if !self.may_save_layout(&snapshot) {
             return;
         }
         if self

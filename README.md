@@ -28,32 +28,43 @@ See the [changelog](CHANGELOG.md) for detail. The roadmap below still describes 
 
 ## Persistent local shells
 
-In Settings, enable **Persistent local shells** before opening new local shell
-tabs. The same OpenXterm binary runs a small Rust process for each shell.
-There is no additional package or service to install.
+Local shells keep running after you quit, and are back the next time you start
+OpenXterm. Turn this off with **Persistent local shells** in Settings; it
+applies to shells you open from then on. The same OpenXterm binary runs a small
+process for each shell. There is no additional package or service to install.
 
 - Quit the application to leave shells running. Close an individual terminal
   to end its session. Moving a terminal between split panes keeps its identity.
 - A workspace containing only persistent local shells reopens automatically.
   For a mixed workspace, choose **Recover previous sessions** on Home before
   opening new tabs. Saved SSH and SFTP connections still require reconnection.
-- After a GUI crash, the next window can attach to the same running shell.
-  A new attachment replaces the previous client. A logout, reboot, power loss
-  or desktop session manager can stop the background process.
+- A running shell that no saved tab shows gets a tab of its own, so none is
+  left running unseen.
+- After a GUI crash, the next window can attach to the same running shell. A
+  shell is shown by one window at a time: a second window leaves the first its
+  shells. A logout, reboot, power loss or desktop session manager can stop the
+  background process.
 - When the process is gone, OpenXterm starts a fresh shell in the last saved
   directory if it exists. A marker separates recovered plain text from the new
   prompt. Running jobs, variables, input editing state, colours and interactive
   application state cannot be reconstructed from disk. No commands are replayed.
 
-**Privacy.** This feature is off by default. It saves recent output and the
-working directory unencrypted under `recovery/` in the OpenXterm config
-directory. Files are private to your user and may include sensitive output.
-Each session checks for changes every five seconds, even while detached, and
-on disconnect. It retains up to 1,000 history lines plus the screen, limited
-to approximately 256 KiB of text. Changes since the last successful checkpoint
-or layout autosave can be lost. Close persistent terminals before disabling
-the setting. Changing the setting alone leaves existing processes and files
-in place.
+**Privacy.** Recent output and the working directory are saved under `recovery/`
+in the OpenXterm config directory, encrypted (AES-256-GCM) with a key that is
+kept in the desktop's keyring. Without a keyring, or while it stays locked,
+nothing is saved: shells still keep running, but cannot be recovered after a
+restart of the computer. Settings says so when that is the case. What is saved
+is deleted when you close the terminal or leave the shell with `exit`.
+
+Each session checks for changes every five seconds, even while detached, and on
+disconnect. It retains up to 1,000 history lines plus the screen, limited to
+approximately 256 KiB of text. Changes since the last successful checkpoint or
+layout autosave can be lost.
+
+OpenXterm 0.7.3 and older saved this unencrypted. Such files are encrypted at
+the first start. A shell that an older version started and that is still running
+keeps saving unencrypted until you close it; OpenXterm tells you when there is
+one.
 
 ## Documentation
 

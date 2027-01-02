@@ -24,6 +24,7 @@ pub mod native_window;
 pub mod notices;
 pub mod persistent_shell;
 pub mod quit_signals;
+pub mod recovery;
 pub mod remote_files;
 pub mod secret_entry;
 pub mod secure_storage;

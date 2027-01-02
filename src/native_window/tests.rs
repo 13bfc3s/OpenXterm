@@ -67,7 +67,7 @@ fn a_saved_grid_with_a_blank_pane_comes_back_as_it_was() {
         ..WorkspaceState::default()
     };
 
-    let mut app = NativeWorkstationApp::default();
+    let mut app = app_with_plain_shells();
     app.persistence.terminal_workspace = TerminalWorkspaceController::new(saved);
     app.restore_workspace();
 
@@ -162,7 +162,7 @@ fn a_session_that_cannot_reopen_leaves_a_blank_where_it_was() {
         ..WorkspaceState::default()
     };
 
-    let mut app = NativeWorkstationApp::default();
+    let mut app = app_with_plain_shells();
     app.persistence.terminal_workspace = TerminalWorkspaceController::new(saved);
     app.restore_workspace();
 
@@ -664,7 +664,7 @@ fn ending_a_panes_session_blanks_the_pane_and_keeps_the_shape() {
 /// it had nothing to offer.
 #[test]
 fn a_blank_pane_can_start_a_shell_of_its_own() {
-    let mut app = NativeWorkstationApp::default();
+    let mut app = app_with_plain_shells();
     app.terminal_tabs
         .push(TerminalTab::new_split(SplitOrientation::Columns, 2));
 
@@ -966,6 +966,45 @@ fn terminal_view_drops_pane_state_only_for_the_removed_pane() {
     assert_eq!(view.forwarded_mouse_press, Some((1, 1)));
 }
 
+/// An app whose local shells are its own: a persistent one needs the real
+/// binary for its owner.
+fn app_with_plain_shells() -> NativeWorkstationApp {
+    let mut app = NativeWorkstationApp::default();
+    app.prefs.persistent_local_shells = false;
+    app
+}
+
+/// On by default, so a computer where they do not work must still give shells.
+#[test]
+fn a_shell_that_cannot_be_persistent_opens_as_an_ordinary_one() {
+    let mut app = NativeWorkstationApp::default();
+    app.prefs.persistent_local_shells = true;
+    // The test's own binary is started as the owner, and ends at once.
+    app.open_local_terminal();
+    let id = app.terminal_tabs[0].active_terminal().expect("a shell");
+    let (_, terminal) = app.terminals.iter_mut().find(|(at, _)| *at == id).unwrap();
+    assert_eq!(terminal.recovery_id(), None);
+    let notice = app.notices.current().expect("it says so").message();
+    assert!(notice.contains("ends when you quit"), "{notice}");
+}
+
+/// An empty window must not save its layout over one it did not open.
+#[test]
+fn an_empty_window_keeps_the_saved_layout() {
+    use crate::controllers::terminal_workspace::TerminalWorkspaceController;
+    use crate::workspace_state::WorkspaceState;
+
+    let mut app = app_with_plain_shells();
+    app.persistence.terminal_workspace =
+        TerminalWorkspaceController::new(WorkspaceState::default());
+    let empty = app.workspace_snapshot();
+    assert!(app.may_save_layout(&empty));
+    app.recovery.layout_is_shared = true;
+    assert!(!app.may_save_layout(&empty));
+    app.open_local_terminal();
+    assert!(app.may_save_layout(&app.workspace_snapshot()));
+}
+
 /// An app whose session store holds one saved local shell, `scratch`, so a
 /// session can be opened without ssh.
 fn app_with_local_session(test: &str) -> NativeWorkstationApp {
@@ -983,7 +1022,7 @@ fn app_with_local_session(test: &str) -> NativeWorkstationApp {
         .expect("add session");
     NativeWorkstationApp {
         model: NativeWorkstationModel::with_store(store),
-        ..NativeWorkstationApp::default()
+        ..app_with_plain_shells()
     }
 }
 
