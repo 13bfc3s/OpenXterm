@@ -106,7 +106,7 @@ pub(super) fn report_mouse_to_app(
     // remapping every pane-keyed field needs.
     let held = held_button(&buttons, *forwarded_press == Some(pane_id));
     let motion = crate::term_screen::mouse_motion_button(mouse_mode, held);
-    let motion_id = ui.id().with(("mouse-motion-cell", pane_id));
+    let motion_id = ui.scope_id().with(("mouse-motion-cell", pane_id));
     let last_cell = ui.data(|data| data.get_temp::<(usize, usize)>(motion_id));
     if let Some(button) = motion_report(motion, shift, last_cell, (col, row)) {
         send(button + crate::term_screen::MOTION_FLAG, true);

@@ -137,7 +137,7 @@ pub(super) fn theme_card_ui(
     };
     response.widget_info(|| {
         eframe::egui::WidgetInfo::selected(
-            eframe::egui::WidgetType::SelectableLabel,
+            eframe::egui::Role::Button,
             ui.is_enabled(),
             selected,
             accessible.clone(),

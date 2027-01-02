@@ -85,7 +85,7 @@ fn resolving_font(
         .iter()
         .find(|name| {
             let data = &definitions.font_data[*name];
-            ttf_parser::Face::parse(&data.font, data.index)
+            ttf_parser::Face::parse((*data.font).as_ref(), data.index)
                 .ok()
                 .and_then(|face| face.glyph_index(character))
                 .is_some()
@@ -471,7 +471,7 @@ fn the_terminal_never_joins_characters_into_one_picture() {
         &[("Joining".to_string(), joining.clone())],
     );
     let data = &profile.font_data[&system_font_key("Joining")].font;
-    assert_eq!(**data, without_ligatures(joining.clone())[..]);
+    assert_eq!((**data).as_ref(), &without_ligatures(joining.clone())[..]);
     // And the terminal's own font, for every pair of characters.
     let all: Vec<char> = ('!'..='~').collect();
     let pairs: String = all

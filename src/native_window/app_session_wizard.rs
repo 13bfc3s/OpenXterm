@@ -44,7 +44,7 @@ impl NativeWorkstationApp {
         let mut next_step = step;
         let mut close = false;
         let mut save = false;
-        let dialog_id = eframe::egui::Id::new("session-editor");
+        let dialog_id = eframe::egui::Id::unique("session-editor");
         // Where the keyboard goes when the editor opens or changes step; see
         // `dialog_focus::editor_focus`. Once per step, so Tab can move on.
         let focus = crate::controllers::dialog_focus::editor_focus(
@@ -589,5 +589,5 @@ impl NativeWorkstationApp {
 /// The session form's multi-line port-forward list, which keeps plain Enter
 /// for new lines rather than saving.
 fn port_forwards_field_id() -> eframe::egui::Id {
-    eframe::egui::Id::new("session-wizard-port-forwards")
+    eframe::egui::Id::unique("session-wizard-port-forwards")
 }

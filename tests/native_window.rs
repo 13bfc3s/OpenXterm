@@ -19,26 +19,26 @@ use openxterm::native_window::{
     accepts_remote_file_drop, adjust_terminal_font_size, apply_terminal_font_size_shortcut,
     apply_terminal_font_size_shortcut_for_profile, apply_terminal_font_wheel_zoom,
     apply_ui_scale_zoom, bell_flash_alpha, bind_browser_operation_session,
-    browser_operation_matches, chrome_palette_for, contextual_sidebar_visible_for_drop,
-    contrast_text_color, cwd_follow_target, directory_summary, drop_allowed, drop_zone,
-    effective_session_color, entry_kind_label, entry_prompt, events_request_scroll_to_bottom,
-    file_drop_action, file_entry_icon, font_size_after_wheel_zoom, gesture_prefs_save_deadline,
-    gradient_stops, link_dialog_outcome, max_scroll_offset, menu_bar_ui, modified_label,
-    new_folder_prompt, new_group_name, pane_size_for_split, pending_rename_due,
-    pinned_new_tab_launcher_ui, prefs_save_is_due, quick_connect_sidebar_layout, quick_connect_ui,
-    quick_launch_menu_sessions, raised_surface_shapes, remote_base_name, remote_child_path,
-    remote_renamed_path, rename_stem_chars, reserved_tab_strip_width, resolve_ui_scheme,
-    responsive_toolbar, responsive_toolbar_min_height, rounded_vertical_gradient,
-    scroll_offset_after_arrow, scroll_offset_from_handle_drag, scroll_pinned_to_bottom,
-    scrollbar_reveal, section_detail_text, section_window_size, select_sftp_browser_entry,
-    session_context_actions, session_field_label, session_form_blocking_fields, session_form_name,
-    session_kind_icon, session_row_click, session_wizard_heading, settings_page_icon,
-    sftp_delete_target, sftp_prompt_operation, sftp_prompt_operations,
-    sftp_tab_accessibility_label, sftp_tab_indicator, sftp_tab_title, should_apply_osc52_clipboard,
-    should_focus_terminal_search, sidebar_rail_click, sidebar_width_to_persist,
-    tab_accessibility_label, tab_indicator, tab_indicator_color, tab_indicator_label,
-    tab_kind_badge, tab_kind_for_session, tab_kind_from_origin, tab_kind_label,
-    tab_kind_session_kind, tab_label_text, tab_strip_label, tab_strip_reveal_due,
+    browser_operation_matches, chrome_palette_for, claim_clipboard_chords,
+    contextual_sidebar_visible_for_drop, contrast_text_color, cwd_follow_target, directory_summary,
+    drop_allowed, drop_zone, effective_session_color, entry_kind_label, entry_prompt,
+    events_request_scroll_to_bottom, file_drop_action, file_entry_icon, font_size_after_wheel_zoom,
+    gesture_prefs_save_deadline, gradient_stops, link_dialog_outcome, max_scroll_offset,
+    menu_bar_ui, modified_label, new_folder_prompt, new_group_name, pane_size_for_split,
+    pending_rename_due, pinned_new_tab_launcher_ui, prefs_save_is_due,
+    quick_connect_sidebar_layout, quick_connect_ui, quick_launch_menu_sessions,
+    raised_surface_shapes, remote_base_name, remote_child_path, remote_renamed_path,
+    rename_stem_chars, reserved_tab_strip_width, resolve_ui_scheme, responsive_toolbar,
+    responsive_toolbar_min_height, rounded_vertical_gradient, scroll_offset_after_arrow,
+    scroll_offset_from_handle_drag, scroll_pinned_to_bottom, scrollbar_reveal, section_detail_text,
+    section_window_size, select_sftp_browser_entry, session_context_actions, session_field_label,
+    session_form_blocking_fields, session_form_name, session_kind_icon, session_row_click,
+    session_wizard_heading, settings_page_icon, sftp_delete_target, sftp_prompt_operation,
+    sftp_prompt_operations, sftp_tab_accessibility_label, sftp_tab_indicator, sftp_tab_title,
+    should_apply_osc52_clipboard, should_focus_terminal_search, sidebar_rail_click,
+    sidebar_width_to_persist, tab_accessibility_label, tab_indicator, tab_indicator_color,
+    tab_indicator_label, tab_kind_badge, tab_kind_for_session, tab_kind_from_origin,
+    tab_kind_label, tab_kind_session_kind, tab_label_text, tab_strip_label, tab_strip_reveal_due,
     tab_strip_scroll_area, terminal_grid_cols, terminal_input_events, terminal_scheme_cards,
     terminal_scrollbar_layout, terminal_status_summary, terminal_text_filename,
     toolbar_button_text, toolbar_extra_width, toolbar_labels, ui_scale_percent_label,
@@ -400,6 +400,7 @@ fn ui_scale_wheel_needs_ctrl_shift_wheel_events() {
         unit: MouseWheelUnit::Line,
         delta: vec2(0.0, 1.0),
         phase: TouchPhase::Move,
+        source: eframe::egui::MouseWheelSource::Unknown,
         modifiers,
     };
 
@@ -419,6 +420,7 @@ fn ui_scale_wheel_needs_ctrl_shift_wheel_events() {
         unit: MouseWheelUnit::Line,
         delta: vec2(1.0, 0.0),
         phase: TouchPhase::Move,
+        source: eframe::egui::MouseWheelSource::Unknown,
         modifiers: ctrl_shift,
     };
     let combined = ui_scale_wheel_factor(&[wheel(ctrl_shift), horizontal]);
@@ -445,6 +447,7 @@ fn the_wheel_moves_a_terminal_by_what_was_turned() {
                 unit,
                 delta: vec2(x, y),
                 phase: TouchPhase::Move,
+                source: eframe::egui::MouseWheelSource::Unknown,
                 modifiers,
             });
         }
@@ -4369,6 +4372,7 @@ fn copying_and_paging_do_not_refocus_the_active_line() {
         unit: eframe::egui::MouseWheelUnit::Line,
         delta: eframe::egui::vec2(0.0, -3.0),
         phase: eframe::egui::TouchPhase::Move,
+        source: eframe::egui::MouseWheelSource::Unknown,
         modifiers: Modifiers::NONE,
     }]));
     // Keys that produce no terminal input at all (F13+, unmapped) stay put.
@@ -4886,6 +4890,80 @@ fn the_paste_chord_is_configurable_and_its_partner_sends_quoted_insert() {
     );
     assert!(matches!(
         terminal_input_events(&[text()], chord(true, true), plain).as_slice(),
+        [Event::Key { key: Key::V, .. }]
+    ));
+}
+
+/// A terminal program can take an image from the clipboard itself, and is told
+/// to by ^V. egui reads the image first, so the key must not end there.
+#[test]
+fn ctrl_v_reaches_the_shell_with_an_image_on_the_clipboard() {
+    use eframe::egui::{Color32, ColorImage, Event, Key};
+
+    let image = ColorImage::filled([1, 1], Color32::RED);
+    let paste = [Event::PasteImage(std::sync::Arc::new(image))];
+    match terminal_input_events(&paste, chord(true, false), defaults()).as_slice() {
+        [Event::Key {
+            key: Key::V,
+            modifiers,
+            ..
+        }] => assert_eq!(key_to_bytes(Key::V, *modifiers), Some(vec![0x16])),
+        other => panic!("Ctrl+V should send ^V, got {other:?}"),
+    }
+}
+
+/// egui-winit makes a clipboard event of the bare Ctrl+C, X and V only. With
+/// Shift they are the clipboard chords of a terminal, and came as plain keys.
+#[test]
+fn the_shifted_clipboard_chords_are_clipboard_events() {
+    use eframe::egui::{Event, Key, Modifiers};
+
+    let pressed = |key, modifiers| Event::Key {
+        key,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers,
+    };
+    let claimed = |event: Event, clipboard: Option<&str>| {
+        let mut events = vec![event];
+        claim_clipboard_chords(&mut events, || clipboard.map(str::to_string));
+        events
+    };
+    let shifted = chord(true, true);
+
+    assert_eq!(claimed(pressed(Key::C, shifted), None), [Event::Copy]);
+    assert_eq!(claimed(pressed(Key::X, shifted), None), [Event::Cut]);
+    assert_eq!(
+        claimed(pressed(Key::V, shifted), Some("one\r\ntwo")),
+        [Event::Paste("one\ntwo".to_string())]
+    );
+    // Nothing to paste: no ^V for the shell either.
+    assert_eq!(claimed(pressed(Key::V, shifted), None), []);
+
+    // Everything else is left alone, and the clipboard is not read for it.
+    for event in [
+        pressed(Key::T, shifted),
+        pressed(Key::V, Modifiers::SHIFT),
+        pressed(Key::V, Modifiers::NONE),
+        released(Key::V, shifted),
+        Event::Text("v".to_string()),
+    ] {
+        let mut events = vec![event.clone()];
+        claim_clipboard_chords(&mut events, || panic!("read for {event:?}"));
+        assert_eq!(events, [event]);
+    }
+
+    // And from there on as before: by default the shifted chord is the
+    // clipboard's, and bound the other way round it is the shell's.
+    let frame = claimed(pressed(Key::V, shifted), Some("payload"));
+    assert_eq!(terminal_input_events(&frame, shifted, defaults()), frame);
+    let plain = ClipboardBindings {
+        paste: ClipboardChord::Plain,
+        ..ClipboardBindings::default()
+    };
+    assert!(matches!(
+        terminal_input_events(&frame, shifted, plain).as_slice(),
         [Event::Key { key: Key::V, .. }]
     ));
 }
@@ -5843,7 +5921,7 @@ fn focus_claimed_on_a_registered_widget_stays_inside_the_accesskit_tree() {
             // response it handed back.
             let keyboard = ui.interact(
                 ui.available_rect_before_wrap(),
-                eframe::egui::Id::new("openxterm-terminal-keyboard"),
+                eframe::egui::Id::unique("openxterm-terminal-keyboard"),
                 eframe::egui::Sense::focusable_noninteractive(),
             );
             keyboard.request_focus();
@@ -5862,32 +5940,36 @@ fn focus_claimed_on_a_registered_widget_stays_inside_the_accesskit_tree() {
     );
 }
 
+/// The same state through an id no widget has. egui reported such an id as
+/// focused until 0.36, which is the tree that aborted the process; it now falls
+/// back to the window itself. The keyboard owners are registered all the same:
+/// egui takes focus away from an id that no widget has.
 #[test]
-fn focus_claimed_on_an_unregistered_id_escapes_the_accesskit_tree() {
-    // The shape of the bug, kept as a test so the reason for the fix cannot be
-    // refactored away by someone who thinks the `ui.interact` call above is
-    // ceremony. If egui ever starts emitting a consistent tree here on its own,
-    // this test fails and the workaround can go.
+fn focus_claimed_on_an_unregistered_id_stays_inside_the_accesskit_tree() {
     let ctx = eframe::egui::Context::default();
     ctx.enable_accesskit();
 
-    let mut output = ctx.run_ui(eframe::egui::RawInput::default(), |ui| {
-        eframe::egui::CentralPanel::default().show(ui, |ui| {
-            let _ = ui.label("something focusable is deliberately absent");
+    let absent = eframe::egui::Id::unique("not-a-widget");
+    let mut focused = None;
+    for _ in 0..3 {
+        let mut output = ctx.run_ui(eframe::egui::RawInput::default(), |ui| {
+            eframe::egui::CentralPanel::default().show(ui, |ui| {
+                let _ = ui.label("something focusable is deliberately absent");
+            });
+            focused = ui.memory(|memory| memory.focused());
+            if ui.ctx().cumulative_frame_nr() == 0 {
+                ui.memory_mut(|memory| memory.request_focus(absent));
+            }
         });
-        ui.memory_mut(|memory| memory.request_focus(eframe::egui::Id::new("not-a-widget")));
-    });
-    output.textures_delta.clear();
+        output.textures_delta.clear();
 
-    let update = output
-        .platform_output
-        .accesskit_update
-        .expect("accesskit is enabled, so a tree update must be produced");
-    assert!(
-        !update.nodes.iter().any(|(id, _)| *id == update.focus),
-        "a bare Id is reported as focused without a node — this is the state \
-         that aborted the process, and the terminal must never produce it"
-    );
+        let update = output
+            .platform_output
+            .accesskit_update
+            .expect("accesskit is enabled, so a tree update must be produced");
+        assert!(update.nodes.iter().any(|(id, _)| *id == update.focus));
+    }
+    assert_eq!(focused, None, "the focus was not taken away");
 }
 
 #[test]

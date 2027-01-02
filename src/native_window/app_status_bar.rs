@@ -13,7 +13,7 @@ impl NativeWorkstationApp {
         let mut open_update_window = false;
         let frame = bar_frame(ctx, egui::Margin::symmetric(10, 1));
         let line = skin(ctx).is_none() || !self.host_stats_shown();
-        let bar = egui::Panel::bottom("status_bar")
+        let bar = bottom_bar(ui, "status_bar")
             .show_separator_line(line)
             // As tall as the other bars, though its rows are lower.
             .min_size(ui.spacing().interact_size.y + frame.inner_margin.sum().y)

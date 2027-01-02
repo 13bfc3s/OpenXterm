@@ -237,7 +237,7 @@ impl NativeWorkstationApp {
         use crate::controllers::dialog_focus::Dialog;
         use eframe::egui::{Align2, RichText, Window};
 
-        let dialog_id = eframe::egui::Id::new("quit-confirmation");
+        let dialog_id = eframe::egui::Id::unique("quit-confirmation");
         let Some(pending) = self.dialogs.pending_quit.as_mut() else {
             return;
         };

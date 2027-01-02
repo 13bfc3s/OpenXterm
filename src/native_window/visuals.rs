@@ -32,6 +32,97 @@ pub(super) fn set_text_sizes(ctx: &eframe::egui::Context) {
     });
 }
 
+/// The sizes and gaps both looks start from, said outright for the three that
+/// egui has changed: its newer buttons are wider and everything is further
+/// apart.
+pub(super) fn base_spacing() -> eframe::egui::style::Spacing {
+    use eframe::egui::vec2;
+
+    eframe::egui::style::Spacing {
+        item_spacing: vec2(8.0, 3.0),
+        button_padding: vec2(4.0, 1.0),
+        interact_size: vec2(40.0, 18.0),
+        ..Default::default()
+    }
+}
+
+/// The room between a text field's edge and its text. egui takes a button's
+/// padding for it, which in most places here is wider and less high.
+const TEXT_FIELD_PADDING: eframe::egui::Margin = eframe::egui::Margin::symmetric(4, 2);
+
+/// How text fields and small buttons are drawn: as egui does, in the sizes they
+/// had when the two looks were laid out.
+pub(super) struct HouseStyle;
+
+impl eframe::egui::theme::StyleProvider<eframe::egui::widget_style::TextEditStyle> for HouseStyle {
+    fn style(
+        &mut self,
+        args: &eframe::egui::widget_style::StyleArgs<'_>,
+    ) -> eframe::egui::widget_style::TextEditStyle {
+        use eframe::egui::{theme::DefaultStyle, widget_style::TextEditStyle, Margin};
+
+        let mut style: TextEditStyle = DefaultStyle.style(args);
+        let margin = &mut style.atom_layout.frame.inner_margin;
+        *margin = *margin + TEXT_FIELD_PADDING - Margin::from(args.style.spacing.button_padding);
+        // As high as its text, not as a button.
+        style.atom_layout.min_size = eframe::egui::Vec2::ZERO;
+        style
+    }
+}
+
+impl eframe::egui::theme::StyleProvider<eframe::egui::widget_style::ButtonStyle> for HouseStyle {
+    fn style(
+        &mut self,
+        args: &eframe::egui::widget_style::StyleArgs<'_>,
+    ) -> eframe::egui::widget_style::ButtonStyle {
+        use eframe::egui::{
+            class::HasClasses, theme::DefaultStyle, widget_style::ButtonStyle, Button,
+        };
+
+        let mut style: ButtonStyle = DefaultStyle.style(args);
+        // A small button's outline is around its text, not over it.
+        if args.classes.has_class(&Button::CLASS_SMALL) {
+            let frame = &mut style.atom_layout.frame;
+            let outline = frame.stroke.width.round() as i8;
+            frame.inner_margin.top += outline;
+            frame.inner_margin.bottom += outline;
+        }
+        style
+    }
+}
+
+/// egui's own dark or light visuals, which the stock schemes are and every
+/// other scheme starts from, with the corners and grays they had when the
+/// Legacy Look was drawn: egui's newer ones are rounder, and its dark ones have
+/// more contrast.
+pub fn stock_visuals(dark: bool) -> eframe::egui::Visuals {
+    use eframe::egui::{Color32, CornerRadius, Visuals};
+
+    let mut v = if dark {
+        Visuals::dark()
+    } else {
+        Visuals::light()
+    };
+    let widgets = &mut v.widgets;
+    for (state, radius) in [
+        (&mut widgets.noninteractive, 2),
+        (&mut widgets.inactive, 2),
+        (&mut widgets.hovered, 3),
+        (&mut widgets.active, 2),
+        (&mut widgets.open, 2),
+    ] {
+        state.corner_radius = CornerRadius::same(radius);
+    }
+    if dark {
+        widgets.inactive.weak_bg_fill = Color32::from_gray(60);
+        widgets.inactive.fg_stroke.color = Color32::from_gray(180);
+        widgets.hovered.weak_bg_fill = Color32::from_gray(70);
+        widgets.hovered.fg_stroke.color = Color32::from_gray(240);
+        widgets.active.weak_bg_fill = Color32::from_gray(55);
+    }
+    v
+}
+
 use crate::controllers::theme_palette::ChromePalette;
 
 /// Expand a chrome palette into full egui [`eframe::egui::Visuals`], so a named
@@ -44,18 +135,14 @@ use crate::controllers::theme_palette::ChromePalette;
 /// What is left here is the only part that is genuinely about egui: the mapping
 /// onto its own style slots.
 pub(super) fn visuals_from_palette(palette: &ChromePalette) -> eframe::egui::Visuals {
-    use eframe::egui::{Color32, Stroke, Visuals};
+    use eframe::egui::{Color32, Stroke};
 
     let rgb = |[r, g, b]: [u8; 3]| Color32::from_rgb(r, g, b);
     let text = rgb(palette.text);
     let accent = rgb(palette.accent);
     let outline = rgb(palette.outline);
 
-    let mut v = if palette.dark {
-        Visuals::dark()
-    } else {
-        Visuals::light()
-    };
+    let mut v = stock_visuals(palette.dark);
     v.dark_mode = palette.dark;
     v.window_fill = rgb(palette.background);
     v.panel_fill = rgb(palette.panel);
@@ -125,11 +212,7 @@ pub fn chrome_palette_for(theme: crate::ui_prefs::UiTheme, system_dark: bool) ->
         // remaining theme has a palette of its own.
         _ => system_dark,
     };
-    palette_from_visuals(&if dark {
-        eframe::egui::Visuals::dark()
-    } else {
-        eframe::egui::Visuals::light()
-    })
+    palette_from_visuals(&stock_visuals(dark))
 }
 
 /// The palette a built-in theme has in `look`: the modern look's are its own,
@@ -421,9 +504,14 @@ pub(super) fn set_control_behavior(ctx: &eframe::egui::Context) {
     ctx.all_styles_mut(|style| {
         // No shade over the first and last rows of a list that scrolls.
         style.spacing.scroll.fade.strength = 0.0;
+        // A list stops at its ends. egui would pull it past them and let it
+        // spring back.
+        style.spacing.scroll.kinetic.rubber_band = false;
         // How near the pointer must be to take hold of a divider.
         style.interaction.resize_grab_radius_side = 5.0;
     });
+    ctx.replace_widget_theme::<eframe::egui::widget_style::TextEditStyle>(HouseStyle);
+    ctx.replace_widget_theme::<eframe::egui::widget_style::ButtonStyle>(HouseStyle);
 }
 
 pub fn visuals_for(theme: crate::ui_prefs::UiTheme, system_dark: bool) -> eframe::egui::Visuals {
@@ -443,10 +531,9 @@ pub(super) fn built_in_visuals(
         // round-tripping them through ten slots would quietly drop the shadows
         // and scrollbar colors a palette does not carry.
         None => match theme {
-            UiTheme::Light => eframe::egui::Visuals::light(),
-            UiTheme::Dark => eframe::egui::Visuals::dark(),
-            _ if system_dark => eframe::egui::Visuals::dark(),
-            _ => eframe::egui::Visuals::light(),
+            UiTheme::Light => stock_visuals(false),
+            UiTheme::Dark => stock_visuals(true),
+            _ => stock_visuals(system_dark),
         },
     }
 }

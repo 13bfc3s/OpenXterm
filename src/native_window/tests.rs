@@ -1088,7 +1088,7 @@ fn every_setting_the_search_offers_has_a_row_to_land_on() {
                 app.open_setting(&ctx, entry);
                 draw_settings(&mut app, &ctx, width);
                 let pending = ctx
-                    .data(|data| data.get_temp::<bool>(SETTINGS_JUMP_PENDING.into()))
+                    .data(|data| data.get_temp::<bool>(settings_jump_id()))
                     .unwrap_or(false);
                 assert!(
                     !pending,
@@ -1197,6 +1197,49 @@ fn the_bars_have_the_height_of_the_look_they_are_drawn_in() {
         let look = if then { Look::Legacy } else { Look::Modern };
         apply_look(&ctx, look, &resolve_ui_scheme(&app.prefs), true, None);
         assert_eq!(room(&mut app, &ctx), expected, "after a switch to {look:?}");
+    }
+}
+
+/// The frame that puts a look on is drawn in it from its start: the bars keep
+/// the height of their first frame, and both the app's first frame and the one
+/// after a switch began in another style.
+#[test]
+fn the_frame_that_changes_the_look_is_drawn_in_it() {
+    fn room(app: &mut NativeWorkstationApp, ctx: &eframe::egui::Context) -> eframe::egui::Rect {
+        let mut left = eframe::egui::Rect::NOTHING;
+        for _ in 0..3 {
+            let input = eframe::egui::RawInput {
+                screen_rect: Some(eframe::egui::Rect::from_min_size(
+                    eframe::egui::Pos2::ZERO,
+                    eframe::egui::vec2(1100.0, 720.0),
+                )),
+                ..Default::default()
+            };
+            ctx.run_ui(input, |ui| {
+                app.follow_look(ui);
+                app.draw_toolbar(ui, false, 24.0);
+                app.show_status_bar(ui, false);
+                left = ui.available_rect_before_wrap();
+            })
+            .textures_delta
+            .clear();
+        }
+        left
+    }
+
+    for legacy_look in [true, false] {
+        let (mut settled, settled_ctx) = app_in_look(legacy_look);
+        let expected = room(&mut settled, &settled_ctx);
+
+        let untouched = eframe::egui::Context::default();
+        let (mut app, _) = app_in_look(legacy_look);
+        app.render.applied_font_family = None;
+        assert_eq!(room(&mut app, &untouched), expected, "{legacy_look}");
+
+        let (mut app, ctx) = app_in_look(!legacy_look);
+        assert_ne!(room(&mut app, &ctx), expected);
+        app.prefs.legacy_look = legacy_look;
+        assert_eq!(room(&mut app, &ctx), expected, "{legacy_look}");
     }
 }
 
@@ -1384,9 +1427,105 @@ fn both_looks_keep_eguis_controls_as_they_were() {
         let style = ctx.global_style();
         assert_eq!(style.spacing.scroll.fade.strength, 0.0);
         assert_eq!(style.interaction.resize_grab_radius_side, 5.0);
+        assert!(!style.spacing.scroll.kinetic.rubber_band);
         let grows = if legacy_look { 1.0 } else { 0.0 };
         assert_eq!(style.visuals.widgets.hovered.expansion, grows);
     }
+}
+
+/// egui 0.37 made its buttons wider, put everything further apart, rounded the
+/// corners and darkened the buttons of its dark scheme.
+#[test]
+fn the_legacy_look_keeps_the_sizes_and_grays_it_was_drawn_with() {
+    use eframe::egui::{vec2, Color32, CornerRadius};
+
+    let (_, ctx) = app_in_look(true);
+    let spacing = &ctx.global_style().spacing;
+    assert_eq!(spacing.item_spacing, vec2(8.0, 3.0));
+    assert_eq!(spacing.button_padding, vec2(4.0, 1.0));
+    assert_eq!(spacing.interact_size, vec2(40.0, 18.0));
+
+    // What egui now takes from elsewhere, or measures in another way.
+    for legacy_look in [true, false] {
+        let (_, ctx) = app_in_look(legacy_look);
+        ctx.run_ui(eframe::egui::RawInput::default(), |ui| {
+            let line = ui.label("x").rect.height();
+            let edge = 2.0 * ui.visuals().widgets.inactive.bg_stroke.width;
+            let field = ui.text_edit_singleline(&mut String::new()).rect;
+            assert!((field.height() - line - 4.0).abs() < 1.0, "{field:?}");
+            assert_eq!(ui.small_button("x").rect.height(), line + edge);
+        })
+        .textures_delta
+        .clear();
+    }
+
+    for dark in [true, false] {
+        let widgets = visuals_for(crate::ui_prefs::UiTheme::System, dark).widgets;
+        for (state, radius) in [
+            (widgets.noninteractive, 2),
+            (widgets.inactive, 2),
+            (widgets.hovered, 3),
+            (widgets.active, 2),
+            (widgets.open, 2),
+        ] {
+            assert_eq!(state.corner_radius, CornerRadius::same(radius));
+        }
+        if dark {
+            assert_eq!(widgets.inactive.weak_bg_fill, Color32::from_gray(60));
+            assert_eq!(widgets.hovered.weak_bg_fill, Color32::from_gray(70));
+            assert_eq!(widgets.active.weak_bg_fill, Color32::from_gray(55));
+        }
+    }
+}
+
+/// The sidebar's width is saved when its edge is let go, and forgotten when a
+/// small window caps it. Both ask egui by an id that has to be egui's own.
+#[test]
+fn a_panel_is_found_by_the_id_egui_gives_it() {
+    use eframe::egui::{containers::panel::PanelState, Context, Panel, RawInput};
+
+    let ctx = Context::default();
+    let mut ids = None;
+    for _ in 0..2 {
+        ctx.run_ui(RawInput::default(), |ui| {
+            Panel::left("side").resizable(true).show(ui, |_| {});
+            ids = Some((panel_id(ui, "side"), panel_edge_id(ui, "side")));
+        })
+        .textures_delta
+        .clear();
+    }
+    let (panel, edge) = ids.expect("drawn");
+    assert!(PanelState::load(&ctx, panel).is_some());
+    assert!(ctx.read_response(edge).is_some());
+}
+
+/// Every window takes the shifted clipboard chords, so the hook is egui's and
+/// not the main window's own.
+#[test]
+fn the_shifted_copy_chord_reaches_what_is_drawn_as_a_copy() {
+    use eframe::egui::{Context, Event, Key, Modifiers, RawInput};
+
+    let ctx = Context::default();
+    set_egui_options(&ctx);
+    let modifiers = Modifiers {
+        command: true,
+        ..Modifiers::CTRL | Modifiers::SHIFT
+    };
+    let input = RawInput {
+        events: vec![Event::Key {
+            key: Key::C,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers,
+        }],
+        ..Default::default()
+    };
+    let mut seen = Vec::new();
+    ctx.run_ui(input, |ui| seen = ui.input(|input| input.events.clone()))
+        .textures_delta
+        .clear();
+    assert_eq!(seen, [Event::Copy]);
 }
 
 /// A panel's line is on the panel's last point and takes none of its own, so

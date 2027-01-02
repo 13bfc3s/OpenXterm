@@ -7,7 +7,7 @@ use super::*;
 fn group_header(
     ui: &eframe::egui::Ui,
     title: eframe::egui::RichText,
-) -> eframe::egui::CollapsingHeader {
+) -> eframe::egui::CollapsingHeader<'static> {
     let header = eframe::egui::CollapsingHeader::new(match skin(ui.ctx()) {
         Some(_) => title.font(medium(12.5)),
         None => title,

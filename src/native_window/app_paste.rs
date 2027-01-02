@@ -93,7 +93,7 @@ impl NativeWorkstationApp {
         use crate::controllers::paste_guard::{paste_preview, paste_warning};
         use eframe::egui::{Align2, RichText, ScrollArea, Window};
 
-        let dialog_id = eframe::egui::Id::new("paste-confirmation");
+        let dialog_id = eframe::egui::Id::unique("paste-confirmation");
         let Some(pending) = self.terminal_view.pending_paste.as_mut() else {
             return;
         };

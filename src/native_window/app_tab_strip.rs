@@ -98,7 +98,7 @@ impl NativeWorkstationApp {
             // The overflow list only takes room once the strip has
             // actually overflowed; the answer is a frame old, which is
             // when the tabs were last measured.
-            let overflow_id = egui::Id::new("terminal-tab-strip-overflowing");
+            let overflow_id = egui::Id::unique("terminal-tab-strip-overflowing");
             let strip_overflowed = ui
                 .data(|data| data.get_temp::<bool>(overflow_id))
                 .unwrap_or(false);
@@ -188,7 +188,7 @@ impl NativeWorkstationApp {
             .on_hover_text("Open a new terminal or session");
             launcher.widget_info(|| {
                 egui::WidgetInfo::labeled(
-                    egui::WidgetType::Button,
+                    egui::Role::Button,
                     ui.is_enabled(),
                     NEW_TAB_LAUNCHER_ACCESSIBLE_NAME,
                 )
@@ -234,7 +234,8 @@ impl NativeWorkstationApp {
                 let home = match skin(ui.ctx()) {
                     // Filled as the other tabs are.
                     Some(skin) => {
-                        ui.spacing_mut().button_padding.y = 2.0;
+                        // As high as the strip and no higher.
+                        ui.spacing_mut().button_padding.y = 1.0;
                         let button = eframe::egui::Button::new(house);
                         ui.add(if home_selected {
                             button.fill(tab_fill(&skin, None, true, false))
@@ -249,7 +250,7 @@ impl NativeWorkstationApp {
                 // otherwise assistive tech reads the private-use codepoint.
                 home.widget_info(|| {
                     egui::WidgetInfo::selected(
-                        egui::WidgetType::SelectableLabel,
+                        egui::Role::Button,
                         ui.is_enabled(),
                         home_selected,
                         HOME_TAB_ACCESSIBLE_NAME,
@@ -311,7 +312,7 @@ impl NativeWorkstationApp {
                         sftp_tab_accessibility_label(sftp_indicator, &sftp_title);
                     sftp.widget_info(|| {
                         egui::WidgetInfo::selected(
-                            egui::WidgetType::SelectableLabel,
+                            egui::Role::Button,
                             ui.is_enabled(),
                             sftp_selected,
                             &sftp_accessibility,
@@ -336,7 +337,7 @@ impl NativeWorkstationApp {
                         .on_hover_text(format!("Close {sftp_title}"));
                     close.widget_info(|| {
                         egui::WidgetInfo::labeled(
-                            egui::WidgetType::Button,
+                            egui::Role::Button,
                             ui.is_enabled(),
                             format!("Close {sftp_title}"),
                         )
@@ -405,7 +406,7 @@ impl NativeWorkstationApp {
                             &title,
                         );
                         let accessibility = tab_accessibility_label(kind, indicator, &title);
-                        let drag_id = egui::Id::new(("terminal-tab-drag", index));
+                        let drag_id = egui::Id::unique(("terminal-tab-drag", index));
                         let is_dragged = ui.ctx().is_being_dragged(drag_id);
                         // This tab's session accent color (its own, else its
                         // group's), matching the sidebar session button and the
@@ -520,7 +521,7 @@ impl NativeWorkstationApp {
                                 ));
                             response.widget_info(|| {
                                 egui::WidgetInfo::selected(
-                                    egui::WidgetType::SelectableLabel,
+                                    egui::Role::Button,
                                     ui.is_enabled(),
                                     selected,
                                     accessibility.clone(),

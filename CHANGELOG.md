@@ -11,7 +11,7 @@ for the GitHub release, and refuses to publish if the section is missing.
 ### Newer libraries
 
 - The libraries OpenXterm is built from are up to date: the one that draws the
-  window (egui 0.36), the one that reads terminal output (vte 0.15), character
+  window (egui 0.38), the one that reads terminal output (vte 0.15), character
   widths (unicode-width 0.2.3), FTP (suppaftp 13.1) and saved files (serde).
   The window and the terminal are meant to look and work as before.
 - Names and labels in the window are a little narrower: letters now have the
@@ -20,10 +20,16 @@ for the GitHub release, and refuses to publish if the section is missing.
   characters change; ☰ and the I Ching hexagrams are now two columns wide.
   Current systems agree. On a server with an older one, such as Ubuntu 24.04,
   a line with those characters can look shifted.
+- In a text field, a middle click pastes the text you last selected, as it
+  already did in the terminal. Text selected in a field can be pasted the same
+  way elsewhere; passwords are left out.
 - Building from source needs Rust 1.95 or newer (1.88 before).
 
 ### Fixed
 
+- Ctrl+V reaches the program in the terminal when the clipboard holds an image,
+  so a program that takes pasted images can read it. Nothing happened before.
+- The row of tabs keeps its height when you go to Home and back.
 - A `Ü` inside a hidden terminal message (an APC, PM or SOS string) no longer
   ends the message early and prints the rest of it.
 - Emoji, and symbols such as ⎇, no longer pull the rest of a terminal line to

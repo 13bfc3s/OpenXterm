@@ -144,7 +144,7 @@ impl NativeWorkstationApp {
         // Centred under its heading. A grid lays out from the left, so it is
         // indented by half the room it left over last frame; the first frame
         // draws it at the left and the next one moves it into place.
-        let width_id = ui.id().with("home-recents-width");
+        let width_id = ui.scope_id().with("home-recents-width");
         let last_width: Option<f32> = ui.data(|data| data.get_temp(width_id));
         let indent = last_width
             .map(|width| ((ui.available_width() - width) / 2.0).max(0.0))

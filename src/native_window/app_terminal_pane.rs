@@ -169,7 +169,7 @@ impl NativeWorkstationApp {
         // `stick_to_bottom(true)` unconditionally would snap the handle back to
         // the bottom the instant a drag moved it. `requested` is an offset the
         // bar's own controls asked for on the previous frame.
-        let scroll_id = ui.id().with(("scroll-state", pane_id));
+        let scroll_id = ui.scope_id().with(("scroll-state", pane_id));
         let (pinned, requested) = ui
             .data(|data| data.get_temp::<(bool, Option<f32>)>(scroll_id))
             .unwrap_or((true, None));
@@ -183,7 +183,7 @@ impl NativeWorkstationApp {
         let search = (!query.is_empty()).then(|| {
             use crate::controllers::terminal_search::{find_matches, initial, step, SearchMatch};
             type Cached = (String, u64, usize, usize, std::sync::Arc<Vec<SearchMatch>>);
-            let key = ui.id().with(("search-matches", pane_id));
+            let key = ui.scope_id().with(("search-matches", pane_id));
             let generation = terminal.output_generation();
             let cached = ui.data(|data| data.get_temp::<Cached>(key));
             let matches = match cached {
@@ -295,7 +295,7 @@ impl NativeWorkstationApp {
                     .request_repaint_after(std::time::Duration::from_secs_f64(to_flip));
             }
             scroll_view = Some((
-                output.state.offset.y,
+                output.state.clamped_offset().y,
                 output.content_size.y,
                 output.inner_rect,
             ));
@@ -310,7 +310,7 @@ impl NativeWorkstationApp {
         // scroll area as the gesture owner, so release-to-copy never fires.
         let pane_response = ui.interact(
             pane_rect,
-            ui.id().with(("pane-interaction", pane_id)),
+            ui.scope_id().with(("pane-interaction", pane_id)),
             terminal_selection_sense(),
         );
         // Clicking the terminal takes the keyboard back. A file pane claims
@@ -504,7 +504,8 @@ impl NativeWorkstationApp {
                                     inner_rect.bottom(),
                                     line_height,
                                 );
-                                let carry_id = ui.id().with(("selection-scroll-carry", pane_id));
+                                let carry_id =
+                                    ui.scope_id().with(("selection-scroll-carry", pane_id));
                                 let carry = ui
                                     .data(|data| data.get_temp::<f32>(carry_id))
                                     .unwrap_or(0.0);

@@ -318,13 +318,73 @@ pub fn terminal_input_events(
         .map(|(index, event)| match event {
             Event::Copy if control_byte(index, Key::C, bindings.copy) => as_ctrl_key(Key::C),
             Event::Cut if control_byte(index, Key::X, bindings.copy) => as_ctrl_key(Key::X),
-            Event::Paste(_) if control_byte(index, Key::V, bindings.paste) => as_ctrl_key(Key::V),
+            // An image cannot be typed into a shell, but the program in it may
+            // take one from the clipboard itself when it sees ^V.
+            Event::Paste(_) | Event::PasteImage(_)
+                if control_byte(index, Key::V, bindings.paste) =>
+            {
+                as_ctrl_key(Key::V)
+            }
             // The clipboard half stays as-is: `Event::Paste` is applied by
             // `forward_events`, and `Event::Copy` by the pane renderer once it
             // confirms it owns a selection.
             other => other.clone(),
         })
         .collect()
+}
+
+/// Give back the clipboard events of the chords egui-winit no longer claims:
+/// since 0.37 it turns only the bare Ctrl+C, X and V into them, and passes the
+/// chord on as a key when Shift or Alt is held too. Ctrl+Shift+C and
+/// Ctrl+Shift+V are the clipboard chords of a terminal
+/// ([`terminal_input_events`]), and they work in a text field as well.
+///
+/// `clipboard` is read for each paste. With nothing to paste the press is
+/// dropped, as egui-winit drops its own.
+pub fn claim_clipboard_chords(
+    events: &mut Vec<eframe::egui::Event>,
+    mut clipboard: impl FnMut() -> Option<String>,
+) {
+    use eframe::egui::{Event, Key};
+
+    events.retain_mut(|event| {
+        let Event::Key {
+            key,
+            pressed: true,
+            modifiers,
+            ..
+        } = event
+        else {
+            return true;
+        };
+        if !modifiers.command {
+            return true;
+        }
+        *event = match key {
+            Key::C => Event::Copy,
+            Key::X => Event::Cut,
+            Key::V => match clipboard() {
+                Some(text) => Event::Paste(text.replace("\r\n", "\n")),
+                None => return false,
+            },
+            _ => return true,
+        };
+        true
+    });
+}
+
+/// Runs [`claim_clipboard_chords`] on the input of every window, Settings and
+/// the other tool windows included.
+pub(super) struct ClipboardChords;
+
+impl eframe::egui::Plugin for ClipboardChords {
+    fn debug_name(&self) -> &'static str {
+        "openxterm-clipboard-chords"
+    }
+
+    fn input_hook(&mut self, _ctx: &eframe::egui::Context, input: &mut eframe::egui::RawInput) {
+        claim_clipboard_chords(&mut input.events, NativeWorkstationApp::clipboard_text);
+    }
 }
 
 /// Drop Escape from a terminal's input when it is dismissing something else:

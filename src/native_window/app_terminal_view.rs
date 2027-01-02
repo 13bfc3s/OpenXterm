@@ -174,7 +174,7 @@ impl NativeWorkstationApp {
                 // tab's own controls, from where the tab sat last frame, so
                 // the picker and the X, registered after, still win their
                 // clicks: egui gives an overlap to the last-registered widget.
-                let bar_id = ui.id().with(("pane-tab", pane_index));
+                let bar_id = ui.scope_id().with(("pane-tab", pane_index));
                 let last_bar = ui.data(|data| data.get_temp::<eframe::egui::Rect>(bar_id));
                 let click = ui.interact(
                     last_bar.unwrap_or(eframe::egui::Rect::NOTHING),
@@ -643,7 +643,7 @@ impl NativeWorkstationApp {
         );
         keyboard_widget.widget_info(|| {
             eframe::egui::WidgetInfo::labeled(
-                eframe::egui::WidgetType::Other,
+                eframe::egui::Role::Unknown,
                 ui.is_enabled(),
                 TERMINAL_KEYBOARD_ACCESSIBLE_NAME,
             )
@@ -938,8 +938,8 @@ impl NativeWorkstationApp {
             top: 2,
             bottom: 0,
         };
-        let bar = egui::Panel::bottom("host-stats-bar")
-            .frame(line_within(bar_frame(ctx, margin), LINE_ABOVE));
+        let bar =
+            bottom_bar(ui, "host-stats-bar").frame(line_within(bar_frame(ctx, margin), LINE_ABOVE));
         bar.show(ui, |ui| {
             if skin(ui.ctx()).is_some() {
                 ui.spacing_mut().interact_size.y = app_status_bar::STATUS_ROW;

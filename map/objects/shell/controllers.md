@@ -3,7 +3,7 @@ type: object
 cluster: shell
 universe: live
 status: verified
-verified: 2026-12-17 @ c0ef2e0
+verified: 2026-12-17 @ 4879c74
 entity: src/controllers/mod.rs
 description: "Decision modules, one file each, callable from a plain `#[test]`: no egui, no IO, one `tests/<name>.rs` each"
 ---
