@@ -8,6 +8,8 @@ for the GitHub release, and refuses to publish if the section is missing.
 
 ## Unreleased
 
+## 0.8.0
+
 ### Security
 
 - Passwords are wiped from memory after use. Before, copies of one you typed or
