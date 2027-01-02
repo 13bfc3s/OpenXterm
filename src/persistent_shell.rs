@@ -534,7 +534,9 @@ pub fn serve(id: u64, shell: String, folder: &Path, key: Option<RecoveryKey>) ->
                 }
                 generation += 1;
                 let current = generation;
-                stream.set_write_timeout(Some(Duration::from_secs(1)))?;
+                // macOS refuses this when the window is gone already, which is no
+                // reason to end the shell.
+                let limited = stream.set_write_timeout(Some(Duration::from_secs(1)));
                 let screen = buffer.screen();
                 let mut hello = b"OX01".to_vec();
                 hello.extend((screen.cols() as u16).to_be_bytes());
@@ -542,7 +544,7 @@ pub fn serve(id: u64, shell: String, folder: &Path, key: Option<RecoveryKey>) ->
                 let initial = replay(&buffer);
                 hello.extend((initial.len() as u32).to_be_bytes());
                 hello.extend(initial.as_bytes());
-                if stream.write_all(&hello).is_ok() {
+                if limited.and_then(|()| stream.write_all(&hello)).is_ok() {
                     attached = true;
                     let input = stream.try_clone()?;
                     let events = tx.clone();
