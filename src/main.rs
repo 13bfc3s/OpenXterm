@@ -68,8 +68,14 @@ fn main() {
 fn print_version() {
     // The first line stays exactly `OpenXterm <version>`: install.sh and the
     // install tests compare it.
-    println!("{APP_NAME} {}", env!("CARGO_PKG_VERSION"));
-    println!("{}", openxterm::build_identity().describe());
+    // In one write: whoever reads only the first line (`| head -1`) may be gone
+    // before a second one, and printing to a closed pipe is a panic.
+    let text = format!(
+        "{APP_NAME} {}\n{}\n",
+        env!("CARGO_PKG_VERSION"),
+        openxterm::build_identity().describe()
+    );
+    print!("{text}");
 }
 
 fn print_help() {

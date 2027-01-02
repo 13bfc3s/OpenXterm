@@ -66,6 +66,7 @@ for the GitHub release, and refuses to publish if the section is missing.
   ends the message early and prints the rest of it.
 - Emoji, and symbols such as ⎇, no longer pull the rest of a terminal line to
   the left.
+- `openxterm --version | head -1` no longer ends with an error now and then.
 
 ## 0.7.3
 
