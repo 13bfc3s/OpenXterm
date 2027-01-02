@@ -3,7 +3,7 @@ type: object
 cluster: files
 universe: live
 status: verified
-verified: 2026-12-17 @ 1c629e5
+verified: 2026-12-17 @ fe5a1de
 entity: src/sftp.rs
 description: "SFTP via the OpenSSH `sftp` binary in batch mode: plans, listing, remote path algebra"
 ---
@@ -20,7 +20,7 @@ Reusing OpenSSH keeps auth and ControlMaster identical to the terminal; listings
 
 - `SftpConnectionPlan`: `src/sftp.rs:11`
 - batch runner: `src/sftp.rs:168`
-- `RemotePath`: `src/sftp.rs:929`
+- `RemotePath`: `src/sftp.rs:916`
 - shell-side plans: `src/native_window/remote_ops.rs:6`
 
 ## Connected to

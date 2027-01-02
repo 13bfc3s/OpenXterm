@@ -3,7 +3,7 @@ type: object
 cluster: sessions
 universe: live
 status: verified
-verified: 2026-12-17 @ 1c629e5
+verified: 2026-12-17 @ fe5a1de
 entity: src/session_store.rs
 description: "Loads and atomically saves the session profiles file"
 ---
@@ -18,7 +18,7 @@ Writes go through `secure_storage` (owner-only, atomic replace) so a crash never
 
 ## Shape
 
-- `SessionStore`: `src/session_store.rs:79`
+- `SessionStore`: `src/session_store.rs:62`
 - `default_sessions_path`: `src/session_store.rs:55`
 
 ## Connected to

@@ -3,7 +3,7 @@ type: object
 cluster: terminal
 universe: live
 status: verified
-verified: 2026-12-17 @ 1c629e5
+verified: 2026-12-17 @ fe5a1de
 entity: src/term_render.rs
 description: "Turns styled cells into egui text layouts; owns terminal colour schemes (`TermTheme`)"
 ---

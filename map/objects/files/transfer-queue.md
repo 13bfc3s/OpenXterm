@@ -3,7 +3,7 @@ type: object
 cluster: files
 universe: live
 status: verified
-verified: 2026-12-17 @ 1c629e5
+verified: 2026-12-17 @ fe5a1de
 entity: src/transfer_queue.rs
 description: "Queued uploads/downloads with progress, conflicts and failures"
 ---

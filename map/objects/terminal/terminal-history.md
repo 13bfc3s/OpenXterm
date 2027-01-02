@@ -3,7 +3,7 @@ type: object
 cluster: terminal
 universe: live
 status: verified
-verified: 2026-12-17 @ 1c629e5
+verified: 2026-12-17 @ fe5a1de
 entity: src/terminal_history.rs
 description: "Optional on-disk terminal history, one file per remote host, with retention rules"
 ---
@@ -19,7 +19,7 @@ Off by default and per host, because a transcript can hold secrets typed at a pr
 ## Shape
 
 - `HistoryRetention`: `src/terminal_history.rs:22`
-- `history_path_for_host`: `src/terminal_history.rs:105`
+- `history_path_for_host`: `src/terminal_history.rs:95`
 
 ## Connected to
 
