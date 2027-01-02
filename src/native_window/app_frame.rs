@@ -514,6 +514,7 @@ impl eframe::App for NativeWorkstationApp {
         self.show_about_window(ctx);
         self.show_session_wizard(ctx);
         self.poll_launch_update_check();
+        self.forget_unused_passwords();
         // Its answer arrives on a channel, not as input: without a frame
         // scheduled, an idle window would not show the chip until something
         // else (a mouse move) happened to repaint it.

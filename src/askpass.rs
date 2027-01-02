@@ -38,15 +38,18 @@
 
 use std::sync::{Arc, Mutex};
 
+use crate::credentials::CredentialSecret;
+use crate::secret_entry::SecretEntry;
+
 /// Ask the user for a secret in a small window of our own.
 ///
 /// `None` means the user cancelled, which the caller turns into a failed
 /// authentication rather than an empty password.
-pub fn prompt_for_secret(prompt: &str) -> Option<String> {
+pub fn prompt_for_secret(prompt: &str) -> Option<CredentialSecret> {
     // Shared with the frame closure, which must be 'static and so cannot
     // borrow anything here.
-    let outcome: Arc<Mutex<Option<String>>> = Arc::new(Mutex::new(None));
-    let entry = Arc::new(Mutex::new(String::new()));
+    let outcome: Arc<Mutex<Option<CredentialSecret>>> = Arc::new(Mutex::new(None));
+    let entry = Arc::new(Mutex::new(SecretEntry::default()));
     let heading = prompt_heading(prompt);
 
     let options = eframe::NativeOptions {
@@ -78,8 +81,8 @@ pub fn prompt_for_secret(prompt: &str) -> Option<String> {
 
             let mut secret = frame_entry.lock().expect("entry is not poisoned");
             let field = ui.add(
-                egui::TextEdit::singleline(&mut *secret)
-                    .password(true)
+                secret
+                    .field()
                     .hint_text("Password")
                     .desired_width(f32::INFINITY),
             );
@@ -108,7 +111,7 @@ pub fn prompt_for_secret(prompt: &str) -> Option<String> {
             });
 
             if accept || submitted {
-                *frame_outcome.lock().expect("outcome is not poisoned") = Some(secret.clone());
+                *frame_outcome.lock().expect("outcome is not poisoned") = Some(secret.take());
                 ui.send_viewport_cmd(egui::ViewportCommand::Close);
             } else if reject || cancelled {
                 *frame_outcome.lock().expect("outcome is not poisoned") = None;
@@ -128,9 +131,9 @@ pub fn prompt_for_secret(prompt: &str) -> Option<String> {
         return None;
     }
 
-    let answer = outcome.lock().expect("outcome is not poisoned").clone();
+    let answer = outcome.lock().expect("outcome is not poisoned").take();
     // An empty box is a cancellation, not an empty password.
-    answer.filter(|secret| !secret.is_empty())
+    answer.filter(|secret| !secret.expose().is_empty())
 }
 
 /// Trim OpenSSH's prompt down to something that reads as a window heading.

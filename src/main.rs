@@ -1,6 +1,11 @@
 use openxterm::native_window::{describe_native_window_plan, run_native_workstation};
 use openxterm::{APP_NAME, SUMMARY};
 
+/// Passwords are copied by libraries that do not wipe them.
+#[global_allocator]
+static ALLOCATOR: openxterm::wiping_alloc::Wiping<std::alloc::System> =
+    openxterm::wiping_alloc::Wiping(std::alloc::System);
+
 fn main() {
     // A tab's program, started through this binary. First of all, because a
     // password session's tab has the SSH_ASKPASS environment below.
@@ -221,7 +226,7 @@ fn run_askpass(reference: &str) {
     );
     match resolved {
         // Only the secret reaches stdout: that pipe is read by OpenSSH.
-        Ok(secret) => println!("{secret}"),
+        Ok(secret) => println!("{}", secret.expose()),
         Err(error) => {
             eprintln!("openxterm askpass: {error}");
             std::process::exit(1);

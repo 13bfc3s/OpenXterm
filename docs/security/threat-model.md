@@ -114,6 +114,18 @@ Mitigations:
 - Avoid automatic cloud sync or telemetry of terminal/session data.
 - Warn when copying hidden or control-character-containing text.
 
+### Credential Recovery From Process Memory
+
+Risk: a password stays in freed memory after use, and ends up in a core dump, in swap, or with whoever can read the process.
+
+Mitigations:
+
+- Hold secrets in types that wipe themselves (`credentials::CredentialSecret`, `secret_entry::SecretEntry`).
+- Overwrite every small block when it is freed (`wiping_alloc`), which covers copies made by the toolkit, the clipboard, the keyring and FTP clients.
+- Never give the toolkit the text of a password field: it keeps earlier versions of a field for undo.
+
+Not covered: a password while it is in use, the clipboard itself, and `ssh`, which handles its own.
+
 ### Unsafe Plugins
 
 Risk: plugins access secrets, intercept terminal content, or execute arbitrary code.

@@ -86,6 +86,8 @@ suppaftp = { version = "13", default-features = false, features = ["rustls-ring"
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 rustls-native-certs = "0.8"
 sha2 = "0.10"
+# Already in the tree through rustls. Wipes passwords; see `wiping_alloc`.
+zeroize = "1"
 
 [dev-dependencies]
 ttf-parser = "0.25"

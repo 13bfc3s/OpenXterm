@@ -8,6 +8,14 @@ for the GitHub release, and refuses to publish if the section is missing.
 
 ## Unreleased
 
+### Security
+
+- Passwords are wiped from memory after use. Before, copies of one you typed or
+  pasted stayed in OpenXterm's memory until something else was written there.
+- An FTP password that is in the keyring is no longer held once Remote files
+  shows another session.
+- Closing the Secure Credentials window forgets what was typed in it.
+
 ### Newer libraries
 
 - The libraries OpenXterm is built from are up to date: the one that draws the

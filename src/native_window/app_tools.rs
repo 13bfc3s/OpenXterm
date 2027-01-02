@@ -701,7 +701,7 @@ impl NativeWorkstationApp {
     }
 
     pub(super) fn show_secure_credentials(&mut self, ui: &mut eframe::egui::Ui) {
-        use eframe::egui::{Grid, RichText, TextEdit};
+        use eframe::egui::{Grid, RichText};
 
         ui.heading("Desktop keyring credential manager");
         ui.label(concat!(
@@ -717,7 +717,7 @@ impl NativeWorkstationApp {
                 ui.text_edit_singleline(&mut self.connect.credential.session_name);
                 ui.end_row();
                 ui.label("Password / passphrase");
-                ui.add(TextEdit::singleline(&mut self.connect.credential.secret).password(true));
+                ui.add(self.connect.credential.secret.field());
                 ui.end_row();
             });
         ui.horizontal(|ui| {
@@ -730,7 +730,7 @@ impl NativeWorkstationApp {
         });
         if !self.connect.credential.secret.is_empty() {
             ui.label(
-                RichText::new("Secret is only held in this form until stored or cleared.")
+                RichText::new("Held only in this form, until it is stored or the window closes.")
                     .italics(),
             );
         }

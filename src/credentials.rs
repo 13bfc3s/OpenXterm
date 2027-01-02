@@ -5,16 +5,20 @@ use std::sync::Arc;
 use keyring_core::api::CredentialStoreApi;
 use keyring_core::Entry;
 use zbus_secret_service_keyring_store::Store;
+use zeroize::Zeroizing;
 
 use crate::diagnostics::{AppError, ErrorKind};
 use crate::sessions::{AuthMethod, CredentialRef, SessionProfile};
 
+/// A password or passphrase. Wiped from memory when it is dropped.
 #[derive(Clone, Eq, PartialEq)]
-pub struct CredentialSecret(String);
+pub struct CredentialSecret(Zeroizing<String>);
 
 impl CredentialSecret {
+    /// Takes a `String` over as it is. Of anything else it makes a copy, and
+    /// the original is the caller's to wipe.
     pub fn new(secret: impl Into<String>) -> Self {
-        Self(secret.into())
+        Self(Zeroizing::new(secret.into()))
     }
 
     pub fn expose(&self) -> &str {
@@ -356,7 +360,7 @@ pub fn askpass_response(
     prompt: &str,
     reference: &str,
     store: &impl CredentialStore,
-) -> Result<String, String> {
+) -> Result<CredentialSecret, String> {
     if !prompt_requests_a_secret(prompt) {
         return Err(format!("refusing to answer non-password prompt: {prompt}"));
     }
@@ -364,7 +368,6 @@ pub fn askpass_response(
     store
         .lookup(&reference)
         .map_err(|error| error.user_message().to_string())?
-        .map(|secret| secret.expose().to_string())
         .ok_or_else(|| format!("no stored secret for {}", reference.as_str()))
 }
 
@@ -395,8 +398,8 @@ pub fn askpass_resolve(
     prompt: &str,
     reference: &str,
     store: &impl CredentialStore,
-    ask: impl FnOnce(&str) -> Option<String>,
-) -> Result<String, String> {
+    ask: impl FnOnce(&str) -> Option<CredentialSecret>,
+) -> Result<CredentialSecret, String> {
     if !prompt_requests_a_secret(prompt) {
         return Err(format!("refusing to answer non-password prompt: {prompt}"));
     }
@@ -406,7 +409,7 @@ pub fn askpass_resolve(
             .lookup(&CredentialRef::new(reference))
             .map_err(|error| error.user_message().to_string())?;
         if let Some(secret) = stored {
-            return Ok(secret.expose().to_string());
+            return Ok(secret);
         }
     }
 
