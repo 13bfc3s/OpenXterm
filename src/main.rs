@@ -42,7 +42,13 @@ fn main() {
             let Some(folder) = std::env::args_os().nth(4) else {
                 std::process::exit(2)
             };
-            if let Err(e) = openxterm::persistent_shell::serve(id, shell, folder.as_ref()) {
+            let key = match std::env::args_os().nth(5) {
+                Some(next) if next == openxterm::persistent_shell::KEY_ON_STDIN => {
+                    openxterm::recovery::RecoveryKey::read(&mut std::io::stdin()).ok()
+                }
+                _ => None,
+            };
+            if let Err(e) = openxterm::persistent_shell::serve(id, shell, folder.as_ref(), key) {
                 eprintln!("{e}");
                 std::process::exit(1);
             }

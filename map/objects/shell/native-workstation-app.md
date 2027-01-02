@@ -3,7 +3,7 @@ type: object
 cluster: shell
 universe: live
 status: verified
-verified: 2026-12-17 @ fdd6d1e
+verified: 2026-12-17 @ 1c629e5
 entity: src/native_window/app_state.rs
 description: "The egui app: core state plus 16 per-concern groups (`state_<concern>.rs`); methods split by area into `src/native_window/app_<area>.rs`"
 ---
@@ -20,7 +20,7 @@ egui is immediate-mode, so every frame calls into this struct; decisions are kep
 
 - struct: `src/native_window/app_state.rs:78`
 - frame loop: `src/native_window/app_frame.rs:8`
-- module list: `src/native_window/mod.rs:88`
+- module list: `src/native_window/mod.rs:89`
 - index-holding state: `src/native_window/state_terminal.rs:67`
 - layout rule: `docs/architecture/module-boundaries.md:18`
 

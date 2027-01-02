@@ -1060,12 +1060,22 @@ impl NativeWorkstationApp {
         use crate::ui_prefs::{ReduceMotion, TerminalBell};
 
         let mut dirty = false;
-        dirty |= toggle_row(
+        let options = RowOptions {
+            detail: self.why_shells_are_not_saved().map(RowDetail::Problem),
+            ..RowOptions::default()
+        };
+        if toggle_row_with(
             ui,
             ctx,
             "Persistent local shells",
+            options,
             &mut self.prefs.persistent_local_shells,
-        );
+        ) {
+            dirty = true;
+            if self.prefs.persistent_local_shells {
+                self.ask_for_recovery_key();
+            }
+        }
         setting_row(ui, ctx, "Scrollback", |ui| {
             if stepper_ui(
                 ui,

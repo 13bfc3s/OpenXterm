@@ -458,8 +458,8 @@ pub const CATALOG: &[SettingEntry] = &[
         group: "Behavior",
         label: "Persistent local shells",
         blurb: "Keeps new local shells running after you quit, and brings them back next \
-                time. Their recent output and folders are saved unencrypted on this \
-                computer.",
+                time. Their recent output and folders are saved on this computer, \
+                encrypted with a key in the desktop's keyring.",
         keywords: &[
             "persist",
             "restore",

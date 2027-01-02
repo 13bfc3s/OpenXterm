@@ -3,7 +3,7 @@ type: object
 cluster: sessions
 universe: live
 status: verified
-verified: 2026-12-17 @ fdd6d1e
+verified: 2026-12-17 @ 1c629e5
 entity: src/mobaxterm_import.rs
 description: "Session import from MobaXterm and `~/.ssh/config`, and export back to MobaXterm format"
 ---

@@ -1,7 +1,7 @@
 ---
 type: process
 status: verified
-verified: 2026-12-17 @ fdd6d1e
+verified: 2026-12-17 @ 1c629e5
 description: "A drag, upload or download becomes a queued, progress-reported transfer"
 consumes: [../objects/files/sftp.md, ../objects/files/transfer-queue.md]
 produces: [../objects/files/transfer-queue.md]

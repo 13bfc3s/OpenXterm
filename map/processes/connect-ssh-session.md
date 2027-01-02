@@ -1,7 +1,7 @@
 ---
 type: process
 status: verified
-verified: 2026-12-17 @ fdd6d1e
+verified: 2026-12-17 @ 1c629e5
 description: "A saved session becomes a running terminal tab"
 consumes: [../objects/sessions/session-profile.md, ../objects/sessions/host-keys.md, ../objects/sessions/ssh-command.md]
 produces: [../objects/terminal/embedded-terminal.md]
@@ -24,7 +24,7 @@ Host-key gating before spawn: a changed key must stop the launch, not warn after
 1. Open the session: `src/native_window/app_session_launch.rs:12`
 2. Check the host key: `src/native_window/app_events.rs:63`
 3. Build the argv: `src/ssh.rs:511`
-4. Spawn on a PTY: `src/embedded_terminal.rs:163`
+4. Spawn on a PTY: `src/embedded_terminal.rs:164`
 
 ## If you change this
 

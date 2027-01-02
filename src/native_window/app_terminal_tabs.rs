@@ -85,13 +85,25 @@ impl NativeWorkstationApp {
             }
             _ => None,
         };
-        let persistent = self.prefs.persistent_local_shells
+        // One that is running is shown even with the setting off, which is
+        // about new ones: nothing else would show or end it.
+        let running = recovery_id.is_some_and(crate::persistent_shell::is_running);
+        let persistent = (self.prefs.persistent_local_shells || running)
             && matches!(
                 &origin,
                 Some(crate::workspace_state::TabOrigin::Local { .. })
             );
+        let mut ends_with_the_window = None;
         let result = if persistent {
-            EmbeddedTerminal::persistent(title, &argv[0], cwd_path, recovery_id)
+            let key = if running { None } else { self.recovery_key() };
+            match EmbeddedTerminal::persistent(title, &argv[0], cwd_path, recovery_id, key) {
+                // A new shell is better an ordinary one than none at all.
+                Err(error) if recovery_id.is_none() => {
+                    ends_with_the_window = Some(error);
+                    EmbeddedTerminal::spawn_in(title, &argv, &envs, 80, 24, history, cwd_path)
+                }
+                result => result,
+            }
         } else {
             EmbeddedTerminal::spawn_in(title, &argv, &envs, 80, 24, history, cwd_path)
         };
@@ -132,8 +144,13 @@ impl NativeWorkstationApp {
                 self.terminal_tabs.push(tab);
                 self.active_tab = TabView::Terminal(self.terminal_tabs.len() - 1);
                 self.notices.acknowledge_all();
+                if let Some(error) = ends_with_the_window {
+                    self.notices.warn(format!(
+                        "This shell ends when you quit. It could not be made persistent: {error}"
+                    ));
+                }
             }
-            Err(error) if persistent => self
+            Err(error) if persistent && recovery_id.is_some() => self
                 .notices
                 .error(format!("Could not open persistent shell: {error}")),
             Err(error) => {

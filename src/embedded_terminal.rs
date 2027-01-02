@@ -29,7 +29,7 @@ pub fn set_output_waker(waker: impl Fn() + Send + Sync + 'static) {
     let _ = OUTPUT_WAKER.set(Box::new(waker));
 }
 
-fn wake_output() {
+pub(crate) fn wake_output() {
     if let Some(waker) = OUTPUT_WAKER.get() {
         waker();
     }
@@ -86,8 +86,9 @@ impl EmbeddedTerminal {
         shell: &str,
         cwd: Option<&std::path::Path>,
         saved: Option<u64>,
+        key: Option<&crate::recovery::RecoveryKey>,
     ) -> io::Result<Self> {
-        let client = crate::persistent_shell::Client::connect(saved, shell, cwd)?;
+        let client = crate::persistent_shell::Client::connect(saved, shell, cwd, key)?;
         let mut reader = client.socket.try_clone()?;
         reader.set_read_timeout(Some(std::time::Duration::from_secs(2)))?;
         let mut hello = [0; 12];

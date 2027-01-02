@@ -88,6 +88,9 @@ rustls-native-certs = "0.8"
 sha2 = "0.10"
 # Already in the tree through rustls. Wipes passwords; see `wiping_alloc`.
 zeroize = "1"
+# Also rustls's. Encrypts what persistent shells are recovered from; see
+# `recovery`.
+ring = "0.17"
 
 [dev-dependencies]
 ttf-parser = "0.25"

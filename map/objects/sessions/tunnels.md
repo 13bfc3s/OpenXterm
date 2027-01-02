@@ -3,7 +3,7 @@ type: object
 cluster: sessions
 universe: live
 status: verified
-verified: 2026-12-17 @ fdd6d1e
+verified: 2026-12-17 @ 1c629e5
 entity: src/tunnels.rs
 description: "Port forwards (`PortForward`) and the supervisor that runs and restarts them"
 ---

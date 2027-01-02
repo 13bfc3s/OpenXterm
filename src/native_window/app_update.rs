@@ -253,7 +253,10 @@ impl NativeWorkstationApp {
         // the last autosave interval. A clean exit loses nothing; an unclean
         // one now loses at most a couple of seconds of arrangement instead of
         // the whole workspace.
-        let _ = self.workspace_snapshot().save();
+        let layout = self.workspace_snapshot();
+        if self.may_save_layout(&layout) {
+            let _ = layout.save();
+        }
         if self.persistence.prefs_save_deadline.is_some() {
             let _ = self.prefs.save();
             self.persistence.prefs_save_deadline = None;

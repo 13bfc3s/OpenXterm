@@ -3,7 +3,7 @@ type: object
 cluster: shell
 universe: live
 status: verified
-verified: 2026-12-17 @ fdd6d1e
+verified: 2026-12-17 @ 1c629e5
 entity: src/workspace_state.rs
 description: "Persisted workspace layout (`workspace.json`): tabs, splits, panes, origins"
 ---

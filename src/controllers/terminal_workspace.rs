@@ -1,7 +1,8 @@
 use crate::controllers::split_layout::SplitOrientation;
 use crate::controllers::workspace_migration::{restore_plan, RestorePlan};
 use crate::workspace_state::{
-    TabOrigin, WorkspaceSplitOrientation, WorkspaceState, WorkspaceTabLayout,
+    TabOrigin, WorkspaceSplitOrientation, WorkspaceState, WorkspaceTab, WorkspaceTabLayout,
+    WorkspaceTerminal,
 };
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -87,6 +88,14 @@ pub const fn split_direction_from_workspace(
     }
 }
 
+/// A persistent shell that is running, whether or not a window shows it.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct RunningShell {
+    pub id: u64,
+    /// Another window shows it.
+    pub in_use: bool,
+}
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct TerminalWorkspaceController {
     saved: WorkspaceState,
@@ -101,6 +110,78 @@ impl TerminalWorkspaceController {
     /// leaving nothing behind: a restore is offered once.
     pub fn take_restore_plan(&mut self) -> RestorePlan {
         restore_plan(&std::mem::take(&mut self.saved))
+    }
+
+    /// Fit the saved layout to the shells that are running as this window
+    /// starts.
+    ///
+    /// Those another window shows are taken out: it saved this layout, and
+    /// showing them here would take them from it. Those no tab names are added
+    /// as tabs, because nothing else would ever show or end them. They are left
+    /// behind when new tabs are opened in the place of the saved ones, and when
+    /// two windows save their layouts over each other.
+    ///
+    /// Returns whether another window has any of the saved ones.
+    pub fn fit_to_running(&mut self, running: &[RunningShell]) -> bool {
+        let saved = &mut self.saved;
+        let in_use = |terminal: &WorkspaceTerminal| {
+            running
+                .iter()
+                .any(|shell| shell.in_use && terminal.recovery_id == Some(shell.id))
+        };
+        let taken: Vec<u64> = saved
+            .terminals
+            .iter()
+            .filter(|terminal| in_use(terminal))
+            .map(|terminal| terminal.id)
+            .collect();
+        if !taken.is_empty() {
+            saved.terminals.retain(|terminal| !in_use(terminal));
+            saved.views.retain_mut(|view| match view {
+                WorkspaceTab::Terminal { terminal } => !taken.contains(terminal),
+                WorkspaceTab::Split { panes, .. } => {
+                    for pane in panes.iter_mut() {
+                        pane.terminal = pane.terminal.filter(|id| !taken.contains(id));
+                    }
+                    panes.iter().any(|pane| pane.terminal.is_some())
+                }
+            });
+            // The copies for older versions, which name no shells.
+            saved.tabs.clear();
+            saved.layouts.clear();
+        }
+        // A file from before persistent shells. Adding to it in the newer
+        // format would hide the tabs it has.
+        if !saved.views.is_empty() || saved.is_empty() {
+            let mut next = saved.terminals.iter().map(|t| t.id + 1).max().unwrap_or(0);
+            for shell in running.iter().filter(|shell| !shell.in_use) {
+                if saved
+                    .terminals
+                    .iter()
+                    .any(|terminal| terminal.recovery_id == Some(shell.id))
+                {
+                    continue;
+                }
+                saved.terminals.push(WorkspaceTerminal {
+                    recovery_id: Some(shell.id),
+                    id: next,
+                    origin: TabOrigin::Local { profile: None },
+                });
+                saved.views.push(WorkspaceTab::Terminal { terminal: next });
+                next += 1;
+            }
+        }
+        !taken.is_empty()
+    }
+
+    /// Whether a persistent shell of the saved layout is not running, so that it
+    /// has to be recovered from what was saved of it.
+    pub fn has_ended_shell(&self, running: &[RunningShell]) -> bool {
+        self.saved
+            .terminals
+            .iter()
+            .filter_map(|terminal| terminal.recovery_id)
+            .any(|id| !running.iter().any(|shell| shell.id == id))
     }
 
     /// Starting a remote connection always requires an explicit action.

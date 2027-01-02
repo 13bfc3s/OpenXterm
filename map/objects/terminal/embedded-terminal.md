@@ -3,7 +3,7 @@ type: object
 cluster: terminal
 universe: live
 status: verified
-verified: 2026-12-17 @ fdd6d1e
+verified: 2026-12-17 @ 1c629e5
 entity: src/embedded_terminal.rs
 description: "One child process on a PTY feeding one `TermScreen`; also maps egui keys to bytes"
 ---
@@ -19,8 +19,8 @@ Output wakes the UI through `set_output_waker` instead of polling, so idle tabs 
 ## Shape
 
 - `EmbeddedTerminal`: `src/embedded_terminal.rs:65`
-- `spawn`: `src/embedded_terminal.rs:163`
-- `key_to_bytes`: `src/embedded_terminal.rs:732`
+- `spawn`: `src/embedded_terminal.rs:164`
+- `key_to_bytes`: `src/embedded_terminal.rs:733`
 - output waker: `src/embedded_terminal.rs:28`
 - systemd group per terminal: `src/tab_group.rs:48`
 
