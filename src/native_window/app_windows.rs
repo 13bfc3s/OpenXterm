@@ -186,9 +186,9 @@ impl NativeWorkstationApp {
         let wanted = if self.reduce_motion() {
             0.0
         } else {
-            eframe::egui::Style::default().animation_time
+            ANIMATION_TIME
         };
-        if ctx.style().animation_time != wanted {
+        if ctx.global_style().animation_time != wanted {
             ctx.all_styles_mut(|style| style.animation_time = wanted);
         }
     }
@@ -314,7 +314,7 @@ impl NativeWorkstationApp {
         if section == "Settings" {
             // Its own pages list runs to the window's edges, and each page
             // scrolls beside it rather than the two scrolling as one.
-            let frame = eframe::egui::Frame::new().fill(ctx.style().visuals.panel_fill);
+            let frame = eframe::egui::Frame::new().fill(ctx.global_style().visuals.panel_fill);
             // Always above the main window, so it is not lost behind it. X11
             // is told so; Wayland gives an application no way to ask, and
             // there Settings is drawn inside the main window instead.

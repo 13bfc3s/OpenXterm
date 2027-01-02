@@ -7,13 +7,22 @@ pub(super) const STATUS_ROW: f32 = 19.0;
 
 impl NativeWorkstationApp {
     /// The status bar along the bottom of the window.
-    pub(super) fn show_status_bar(&mut self, ctx: &eframe::egui::Context, gradients: bool) {
+    pub(super) fn show_status_bar(&mut self, ui: &mut eframe::egui::Ui, gradients: bool) {
         use eframe::egui;
+        let ctx = &ui.ctx().clone();
         let mut open_update_window = false;
-        let bar = egui::TopBottomPanel::bottom("status_bar")
-            .show_separator_line(skin(ctx).is_none() || !self.host_stats_shown())
-            .frame(bar_frame(ctx, egui::Margin::symmetric(10, 1)));
-        bar.show(ctx, |ui| {
+        let frame = bar_frame(ctx, egui::Margin::symmetric(10, 1));
+        let line = skin(ctx).is_none() || !self.host_stats_shown();
+        let bar = egui::Panel::bottom("status_bar")
+            .show_separator_line(line)
+            // As tall as the other bars, though its rows are lower.
+            .min_size(ui.spacing().interact_size.y + frame.inner_margin.sum().y)
+            .frame(if line {
+                line_within(frame, LINE_ABOVE)
+            } else {
+                frame
+            });
+        bar.show(ui, |ui| {
             use egui_phosphor::regular as ph;
             if let Some(skin) = skin(ui.ctx()) {
                 // Facts to look up, not to read all day.

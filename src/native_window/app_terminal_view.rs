@@ -839,13 +839,14 @@ impl NativeWorkstationApp {
         self.prefs.host_stats.enabled && matches!(self.active_tab, TabView::Terminal(_))
     }
 
-    pub(super) fn show_host_stats_bar(&mut self, ctx: &eframe::egui::Context) {
+    pub(super) fn show_host_stats_bar(&mut self, ui: &mut eframe::egui::Ui) {
         use eframe::egui::{self, RichText};
         use egui_phosphor::regular as ph;
 
         if !self.prefs.host_stats.enabled {
             return;
         }
+        let ctx = &ui.ctx().clone();
         // Cloned out before the mutable borrows below: the plan names a
         // session by value, and the auth method has to be read while the
         // model is still borrowed immutably.
@@ -931,16 +932,15 @@ impl NativeWorkstationApp {
 
         // Edit a copy so the render closure doesn't borrow `self`.
         let mut config = self.prefs.host_stats;
-        let bar = egui::TopBottomPanel::bottom("host-stats-bar").frame(bar_frame(
-            ctx,
-            egui::Margin {
-                left: 10,
-                right: 10,
-                top: 2,
-                bottom: 0,
-            },
-        ));
-        bar.show(ctx, |ui| {
+        let margin = egui::Margin {
+            left: 10,
+            right: 10,
+            top: 2,
+            bottom: 0,
+        };
+        let bar = egui::Panel::bottom("host-stats-bar")
+            .frame(line_within(bar_frame(ctx, margin), LINE_ABOVE));
+        bar.show(ui, |ui| {
             if skin(ui.ctx()).is_some() {
                 ui.spacing_mut().interact_size.y = app_status_bar::STATUS_ROW;
             }

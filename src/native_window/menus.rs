@@ -301,7 +301,9 @@ pub fn menu_bar_ui(
         cursor = None;
     }
     ctx.data_mut(|data| match cursor {
-        Some(cursor) => data.insert_temp(menu_cursor_id(), cursor),
+        Some(cursor) => {
+            data.insert_temp(menu_cursor_id(), cursor);
+        }
         None => data.remove::<MenuCursor>(menu_cursor_id()),
     });
     chosen

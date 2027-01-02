@@ -379,7 +379,7 @@ pub(super) fn readable_visuals(mut visuals: eframe::egui::Visuals) -> eframe::eg
 /// `visuals` with the choices every scheme shares, the user's own included.
 /// They are said outright because egui's defaults for them are its to change.
 fn house_visuals(mut visuals: eframe::egui::Visuals) -> eframe::egui::Visuals {
-    use eframe::egui::{epaint::AlphaFromCoverage, style::HandleShape, Color32};
+    use eframe::egui::{style::HandleShape, Color32};
 
     let rgb = |color: Color32| [color.r(), color.g(), color.b()];
     // egui would draw weak text see-through, and its contrast would depend on
@@ -389,12 +389,41 @@ fn house_visuals(mut visuals: eframe::egui::Visuals) -> eframe::egui::Visuals {
         rgb(visuals.widgets.noninteractive.weak_bg_fill),
     );
     visuals.weak_text_color = Some(Color32::from_rgb(r, g, b));
-    // One text weight for light and dark. egui thins text in its light
-    // visuals, which would thin the text of a dark terminal in a light window
-    // too.
-    visuals.text_alpha_from_coverage = AlphaFromCoverage::Gamma(0.55);
+    visuals.text_options = text_options();
     visuals.handle_shape = HandleShape::Circle;
+    // The Legacy Look's controls grow a point under the pointer.
+    visuals.widgets.hovered.expansion = 1.0;
+    visuals.widgets.active.expansion = 1.0;
     visuals
+}
+
+/// How every scheme of both looks draws its letters.
+pub(super) fn text_options() -> eframe::egui::epaint::TextOptions {
+    use eframe::egui::epaint::{FontColorTransferFunction, TextOptions};
+
+    TextOptions {
+        // One text weight for light and dark. egui thins text in its light
+        // visuals, which would thin the text of a dark terminal in a light
+        // window too.
+        color_transfer_function: FontColorTransferFunction::Gamma(0.55),
+        // The fonts' own shapes, not fitted to the pixel grid.
+        font_hinting: false,
+        ..Default::default()
+    }
+}
+
+/// How long egui's own animations take, in seconds.
+pub(super) const ANIMATION_TIME: f32 = 0.1;
+
+/// What both looks keep of how egui's controls behave, said outright because
+/// egui's defaults for them are its to change. After a reset of the spacing.
+pub(super) fn set_control_behavior(ctx: &eframe::egui::Context) {
+    ctx.all_styles_mut(|style| {
+        // No shade over the first and last rows of a list that scrolls.
+        style.spacing.scroll.fade.strength = 0.0;
+        // How near the pointer must be to take hold of a divider.
+        style.interaction.resize_grab_radius_side = 5.0;
+    });
 }
 
 pub fn visuals_for(theme: crate::ui_prefs::UiTheme, system_dark: bool) -> eframe::egui::Visuals {

@@ -108,12 +108,13 @@ pub fn ui_scale_wheel_factor(events: &[eframe::egui::Event]) -> f32 {
             unit,
             delta,
             modifiers,
+            ..
         } = event
         {
             if modifiers.ctrl && modifiers.shift {
                 let points = match unit {
                     MouseWheelUnit::Point => delta.x + delta.y,
-                    MouseWheelUnit::Line => 40.0 * (delta.x + delta.y),
+                    MouseWheelUnit::Line => WHEEL_LINE_POINTS * (delta.x + delta.y),
                     MouseWheelUnit::Page => 200.0 * (delta.x + delta.y),
                 };
                 factor *= (points / 200.0).exp();
@@ -122,6 +123,43 @@ pub fn ui_scale_wheel_factor(events: &[eframe::egui::Event]) -> f32 {
     }
     factor
 }
+
+/// How far the wheel moved this frame, in points (positive is up). Not
+/// smoothed, as egui's own scrolling is: a terminal moves by whole lines. As
+/// in egui, Shift turns the wheel sideways, which does not count, and Alt
+/// makes all travel vertical.
+pub fn wheel_travel(input: &eframe::egui::InputState) -> f32 {
+    use eframe::egui::{Event, MouseWheelUnit};
+
+    input
+        .events
+        .iter()
+        .map(|event| match event {
+            Event::MouseWheel {
+                unit,
+                delta,
+                modifiers,
+                ..
+            } => {
+                let travel = match (modifiers.shift, modifiers.alt) {
+                    (true, false) => 0.0,
+                    (false, true) => delta.x + delta.y,
+                    _ => delta.y,
+                };
+                travel
+                    * match unit {
+                        MouseWheelUnit::Point => 1.0,
+                        MouseWheelUnit::Line => WHEEL_LINE_POINTS,
+                        MouseWheelUnit::Page => input.viewport_rect().height(),
+                    }
+            }
+            _ => 0.0,
+        })
+        .sum()
+}
+
+/// What one line of wheel travel is in points: egui's own measure.
+const WHEEL_LINE_POINTS: f32 = 40.0;
 
 /// The UI scale after a wheel gesture: multiplicative, clamped to the
 /// supported range, and snapped to whole percents so prefs.json stays

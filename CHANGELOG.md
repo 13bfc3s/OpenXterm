@@ -8,6 +8,27 @@ for the GitHub release, and refuses to publish if the section is missing.
 
 ## Unreleased
 
+### Newer libraries
+
+- The libraries OpenXterm is built from are up to date: the one that draws the
+  window (egui 0.36), the one that reads terminal output (vte 0.15), character
+  widths (unicode-width 0.2.3), FTP (suppaftp 13.1) and saved files (serde).
+  The window and the terminal are meant to look and work as before.
+- Names and labels in the window are a little narrower: letters now have the
+  exact spacing of the font, which was rounded to whole pixels.
+- The terminal uses the character widths of a newer Unicode version. 1,487 rare
+  characters change; ☰ and the I Ching hexagrams are now two columns wide.
+  Current systems agree. On a server with an older one, such as Ubuntu 24.04,
+  a line with those characters can look shifted.
+- Building from source needs Rust 1.95 or newer (1.88 before).
+
+### Fixed
+
+- A `Ü` inside a hidden terminal message (an APC, PM or SOS string) no longer
+  ends the message early and prints the rest of it.
+- Emoji, and symbols such as ⎇, no longer pull the rest of a terminal line to
+  the left.
+
 ## 0.7.3
 
 ### Color schemes

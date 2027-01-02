@@ -4,8 +4,8 @@ OpenXterm has started with a minimal Rust application skeleton. The broader UI, 
 
 ## Prerequisites
 
-- Rust toolchain with `cargo` and `rustc`, version 1.88 or newer (`rust-version`
-  in `Cargo.toml`; CI checks the build with exactly 1.88). `rustup` installs the
+- Rust toolchain with `cargo` and `rustc`, version 1.95 or newer (`rust-version`
+  in `Cargo.toml`; CI checks the build with exactly 1.95). `rustup` installs the
   pinned stable toolchain from `rust-toolchain.toml` automatically.
 - Git.
 - The GUI runtime libraries. Every backend is `dlopen`ed rather than linked, so

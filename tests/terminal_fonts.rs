@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use eframe::egui::{Context, FontFamily, FontId, RawInput};
+use eframe::egui::{Context, FontDefinitions, FontFamily, FontId, RawInput};
 use openxterm::terminal_fonts::{
     bundled_terminal_fallback, discover_with, system_font_key, terminal_font_definitions,
     terminal_font_definitions_with, with_interface_font, HERMES_BRAILLE_FIXTURE,
@@ -258,16 +258,19 @@ fn braille_fallback_matches_the_primary_terminal_cell_width() {
     let context = Context::default();
     context.set_fonts(terminal_font_definitions());
     let mut widths = None;
-    let _ = context.run(RawInput::default(), |context| {
-        widths = Some(context.fonts_mut(|fonts| {
-            let font = FontId::monospace(14.0);
-            (
-                fonts.glyph_width(&font, 'm'),
-                fonts.glyph_width(&font, '⣿'),
-                fonts.glyph_width(&font, '█'),
-            )
-        }));
-    });
+    context
+        .run_ui(RawInput::default(), |ui| {
+            widths = Some(ui.fonts_mut(|fonts| {
+                let font = FontId::monospace(14.0);
+                (
+                    fonts.glyph_width(&font, 'm'),
+                    fonts.glyph_width(&font, '⣿'),
+                    fonts.glyph_width(&font, '█'),
+                )
+            }));
+        })
+        .textures_delta
+        .clear();
     let (cell, braille, block) = widths.expect("font metrics");
 
     for (name, width) in [("Braille", braille), ("block", block)] {
@@ -407,5 +410,85 @@ fn the_interface_font_takes_no_icons_over() {
                 "{name}"
             );
         }
+    }
+}
+
+/// The size of the picture of each letter of `text`, drawn in the terminal's
+/// font. A joined pair is one picture and an empty one.
+fn pictures(definitions: FontDefinitions, text: &str) -> Vec<[u16; 2]> {
+    let context = Context::default();
+    context.set_fonts(definitions);
+    let mut sizes = Vec::new();
+    let draw = |ui: &mut eframe::egui::Ui| {
+        let drawn = ui.fonts_mut(|fonts| {
+            fonts.layout_no_wrap(
+                text.to_string(),
+                FontId::monospace(20.0),
+                eframe::egui::Color32::WHITE,
+            )
+        });
+        sizes = drawn.rows[0]
+            .glyphs
+            .iter()
+            .map(|glyph| {
+                let uv = glyph.uv_rect;
+                [uv.max[0] - uv.min[0], uv.max[1] - uv.min[1]]
+            })
+            .collect();
+    };
+    context
+        .run_ui(RawInput::default(), draw)
+        .textures_delta
+        .clear();
+    sizes
+}
+
+/// Programs line things up by character, so the terminal shows `->` as two.
+#[test]
+fn the_terminal_never_joins_characters_into_one_picture() {
+    use openxterm::terminal_fonts::{with_profile_fonts, without_ligatures};
+
+    // Any font that joins these will do; the interface's own does.
+    let joining = include_bytes!("../assets/fonts/Geist-Regular.ttf").to_vec();
+    let mut raw = terminal_font_definitions();
+    raw.font_data.insert(
+        "raw".to_string(),
+        eframe::egui::FontData::from_owned(joining.clone()).into(),
+    );
+    raw.families
+        .get_mut(&FontFamily::Monospace)
+        .expect("a monospace family")
+        .insert(0, "raw".to_string());
+    let text = "-> fi";
+    let empty = |sizes: &[[u16; 2]]| sizes.iter().filter(|size| size[0] == 0).count();
+    // The space has no picture either.
+    assert!(empty(&pictures(raw, text)) > 1, "the font joins nothing");
+
+    let chosen = terminal_font_definitions_with(Some(("Joining", joining.clone())));
+    assert_eq!(empty(&pictures(chosen, text)), 1);
+    let profile = with_profile_fonts(
+        terminal_font_definitions(),
+        &[("Joining".to_string(), joining.clone())],
+    );
+    let data = &profile.font_data[&system_font_key("Joining")].font;
+    assert_eq!(**data, without_ligatures(joining.clone())[..]);
+    // And the terminal's own font, for every pair of characters.
+    let all: Vec<char> = ('!'..='~').collect();
+    let pairs: String = all
+        .iter()
+        .flat_map(|a| all.iter().flat_map(move |b| [*a, *b]))
+        .collect();
+    assert_eq!(empty(&pictures(terminal_font_definitions(), &pairs)), 0);
+
+    // A collection, and files that are no fonts at all.
+    let mut collection = b"ttcf\0\x01\0\0\0\0\0\x01\0\0\0\x10".to_vec();
+    collection.extend(b"\0\x01\0\0\0\x01\0\0\0\0\0\0GSUB");
+    assert!(without_ligatures(collection).ends_with(b"GSU "));
+    for junk in [
+        &b""[..],
+        b"GSUB",
+        b"ttcf\xff\xff\xff\xff\xff\xff\xff\xff\xff",
+    ] {
+        assert_eq!(without_ligatures(junk.to_vec()), junk);
     }
 }

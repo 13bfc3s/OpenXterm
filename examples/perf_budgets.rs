@@ -143,7 +143,9 @@ fn main() {
     let model = openxterm::native_window::NativeWorkstationModel::default();
     let ctx = eframe::egui::Context::default();
     openxterm::terminal_fonts::install_terminal_fonts(&ctx);
-    let _ = ctx.run(eframe::egui::RawInput::default(), |_| {});
+    ctx.run_ui(eframe::egui::RawInput::default(), |_| {})
+        .textures_delta
+        .clear();
     let startup = start.elapsed();
     black_box((&prefs, &model));
     let _ = std::fs::remove_dir_all(&config);
@@ -180,6 +182,8 @@ fn main() {
             let advance = fonts.glyph_width(&font, 'm');
             let cell_width = openxterm::native_window::terminal_cell_width(advance, scale);
             let fonts = std::cell::RefCell::new(fonts);
+            let widths =
+                std::cell::RefCell::new(openxterm::term_render::DrawnWidths::new(font.clone()));
             for line in &lines {
                 let job = openxterm::term_render::line_layout_on_grid(
                     line,
@@ -187,7 +191,7 @@ fn main() {
                     theme,
                     Some(&openxterm::term_render::CellGrid {
                         cell_width,
-                        advance: &|ch| fonts.borrow_mut().glyph_width(&font, ch),
+                        advance: &|text| widths.borrow_mut().of(&mut fonts.borrow_mut(), text),
                     }),
                 );
                 black_box(fonts.borrow_mut().layout_job(job));

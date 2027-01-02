@@ -27,7 +27,7 @@ pub(super) fn overlay_scrollbar(
         if input.modifiers.ctrl {
             0.0
         } else {
-            input.raw_scroll_delta.y
+            wheel_travel(input)
         }
     });
     if wheel != 0.0 && pointer_pos.is_some_and(|pos| pane_rect.contains(pos)) {

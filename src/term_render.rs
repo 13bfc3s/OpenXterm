@@ -116,10 +116,44 @@ pub fn line_layout(cells: &[Cell], font: FontId, theme: &TermTheme) -> LayoutJob
 }
 
 /// The character grid a row is drawn on: the width of one cell, and how wide
-/// the font actually draws a given character.
+/// the font actually draws what is in a given cell.
 pub struct CellGrid<'a> {
     pub cell_width: f32,
-    pub advance: &'a dyn Fn(char) -> f32,
+    pub advance: &'a dyn Fn(&str) -> f32,
+}
+
+/// How wide a font draws the text of a cell, each measured once.
+///
+/// Measured by drawing it: egui's own `glyph_width` is 0 for a character no
+/// font has, which shows as a box, and ignores that emoji are drawn smaller.
+/// Good for one frame, because the fonts may change for the next.
+pub struct DrawnWidths {
+    font: FontId,
+    seen: std::collections::HashMap<String, f32>,
+}
+
+impl DrawnWidths {
+    pub fn new(font: FontId) -> Self {
+        Self {
+            font,
+            seen: std::collections::HashMap::new(),
+        }
+    }
+
+    pub fn of(&mut self, fonts: &mut eframe::epaint::FontsView<'_>, text: &str) -> f32 {
+        if let Some(width) = self.seen.get(text) {
+            return *width;
+        }
+        let drawn = fonts.layout_no_wrap(text.to_string(), self.font.clone(), Color32::WHITE);
+        let width = drawn
+            .rows
+            .iter()
+            .flat_map(|row| &row.glyphs)
+            .map(|glyph| glyph.advance_width)
+            .sum();
+        self.seen.insert(text.to_string(), width);
+        width
+    }
 }
 
 /// [`line_layout`], keeping every glyph on the character grid.
@@ -133,9 +167,10 @@ pub struct CellGrid<'a> {
 ///
 /// So each run is letter-spaced by what its glyphs are short of (or over)
 /// their cells - two for a wide character - and only glyphs that are short by
-/// the same share a run. egui spaces between the glyphs of a section, never
-/// after the last, so what the last is short of is added before whatever
-/// follows, as that section's leading space.
+/// the same share a run. egui puts a section's spacing before each of its
+/// glyphs (but the row's first), never after the last. So what the last is
+/// short of is added before whatever follows, as that section's leading space,
+/// less the spacing egui will put there by itself.
 pub fn line_layout_on_grid(
     cells: &[Cell],
     font: FontId,
@@ -149,7 +184,7 @@ pub fn line_layout_on_grid(
     }
 
     // What an ordinary character is short of its cell.
-    let ascii_short = grid.map_or(0.0, |grid| grid.cell_width - (grid.advance)('m'));
+    let ascii_short = grid.map_or(0.0, |grid| grid.cell_width - (grid.advance)("m"));
     let mut run = Run::new(cells[0].style, ascii_short);
     // How far the last section left the pen from its cell boundary.
     let mut owed = 0.0_f32;
@@ -182,16 +217,24 @@ pub fn line_layout_on_grid(
                     } else {
                         1.0
                     };
-                    let drawn: f32 = glyphs.iter().map(|ch| (grid.advance)(*ch)).sum();
-                    span * grid.cell_width - drawn
+                    let text: String = glyphs.iter().collect();
+                    span * grid.cell_width - (grid.advance)(&text)
                 }
             }
         };
         // A mark takes no room of its own, so no spacing may be put before
-        // it: on the grid, a cell with one is a section by itself.
-        let marked = grid.is_some() && glyphs.len() > 1;
+        // it: on the grid, a cell with one is a section by itself. So is one
+        // that would be drawn together with its neighbors.
+        // And a letter as wide as no other in the terminal's font comes from a
+        // font that is not for terminals, which may move a pair together.
+        let other_font = |ch: char| ch < '\u{2190}' && (short - ascii_short).abs() > 0.001;
+        let alone = grid.is_some()
+            && (glyphs.len() > 1
+                || glyphs
+                    .first()
+                    .is_some_and(|ch| shaped_with_neighbors(*ch) || other_font(*ch)));
         let joins =
-            !marked && !run.marked && cell.style == run.style && (short - run.short).abs() < 0.001;
+            !alone && !run.alone && cell.style == run.style && (short - run.short).abs() < 0.001;
         if !joins && !run.text.is_empty() {
             append_run(&mut job, &run, &font, theme, owed);
             owed = run.short;
@@ -200,7 +243,7 @@ pub fn line_layout_on_grid(
         if run.text.is_empty() {
             run.style = cell.style;
             run.short = short;
-            run.marked = marked;
+            run.alone = alone;
         }
         run.text.extend(glyphs);
     }
@@ -216,8 +259,8 @@ struct Run {
     style: CellStyle,
     /// What each glyph is short of its cell; negative when it is wider.
     short: f32,
-    /// One cell, with combining marks.
-    marked: bool,
+    /// One cell that no other may share a section with.
+    alone: bool,
 }
 
 impl Run {
@@ -226,17 +269,49 @@ impl Run {
             text: String::new(),
             style,
             short,
-            marked: false,
+            alone: false,
         }
     }
+}
+
+/// Whether the text engine would draw `ch` joined to the characters beside it,
+/// or swap it with them, when they are in one section.
+///
+/// It draws a section as a piece of text: Hebrew and Arabic from right to left,
+/// Arabic and Indic letters joined, two regional indicators as one flag. In a
+/// terminal the program has already decided which cell each character is in,
+/// and the cursor and the mouse go by the cells.
+fn shaped_with_neighbors(ch: char) -> bool {
+    matches!(
+        ch as u32,
+        // Hebrew, Arabic and their neighbors, the Indic scripts, Thai, Lao,
+        // Tibetan, Myanmar
+        0x0590..=0x109F
+            // Hangul jamo not composed into a syllable
+            | 0x1100..=0x11FF | 0xA960..=0xA97F | 0xD7B0..=0xD7FF
+            // The Tifinagh consonant joiner
+            | 0x2D7F
+            // Philippine scripts, Khmer, Mongolian, Balinese, Vedic signs
+            | 0x1700..=0x18AF | 0x1900..=0x1CFF
+            // Syloti Nagri to Meetei Mayek
+            | 0xA800..=0xA95F | 0xA980..=0xABFF
+            // Presentation forms of Hebrew and Arabic
+            | 0xFB1D..=0xFDFF | 0xFE70..=0xFEFF
+            // Halfwidth voiced sound marks
+            | 0xFF9E..=0xFF9F
+            // Right-to-left and Indic scripts past the first plane
+            | 0x1_0800..=0x1_1FFF | 0x1_6100..=0x1_613F | 0x1_E800..=0x1_EFFF
+            // Regional indicators and skin tones
+            | 0x1_F1E6..=0x1_F1FF | 0x1_F3FB..=0x1_F3FF
+    )
 }
 
 /// The characters to draw for a cell's glyph (`chars`: its base and marks,
 /// invisible ones already dropped), with conjoining Hangul jamo composed.
 ///
-/// Text is drawn without shaping, so a syllable sent as its jamo (ᄒ + ᅡ +
-/// ᆫ, as macOS file names and some input methods produce) was drawn as three
-/// glyphs side by side: wider than its two columns, it covered the next
+/// Few fonts join the jamo themselves, so a syllable sent as its jamo (ᄒ +
+/// ᅡ + ᆫ, as macOS file names and some input methods produce) was drawn as
+/// three glyphs side by side: wider than its two columns, it covered the next
 /// cell. Unicode defines that composition arithmetically, so the cell is
 /// drawn as the one precomposed syllable (한) it stands for. Only drawing
 /// changes: the cell keeps its jamo, so copy and search return what was sent.
@@ -297,10 +372,16 @@ fn append_run(
     leading_space: f32,
 ) {
     let style = &run.style;
+    let spacing = if run.alone { 0.0 } else { run.short };
+    let leading_space = if job.sections.is_empty() {
+        leading_space
+    } else {
+        leading_space - spacing
+    };
     let (fg, bg) = effective_colors(style, theme);
     let format = TextFormat {
         font_id: font.clone(),
-        extra_letter_spacing: if run.marked { 0.0 } else { run.short },
+        extra_letter_spacing: spacing,
         color: fg,
         background: if bg == theme.background {
             Color32::TRANSPARENT

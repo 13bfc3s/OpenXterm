@@ -74,22 +74,23 @@ impl NativeWorkstationApp {
     /// Draw the toolbar, then apply what was clicked.
     pub(super) fn show_toolbar(
         &mut self,
-        ctx: &eframe::egui::Context,
+        ui: &mut eframe::egui::Ui,
         gradients: bool,
         toolbar_height: f32,
     ) {
-        let actions = self.draw_toolbar(ctx, gradients, toolbar_height);
-        self.apply_toolbar(ctx, actions);
+        let actions = self.draw_toolbar(ui, gradients, toolbar_height);
+        self.apply_toolbar(ui.ctx(), actions);
     }
 
     /// Draw the toolbar and record what its controls asked for.
     pub(super) fn draw_toolbar(
         &mut self,
-        ctx: &eframe::egui::Context,
+        ui: &mut eframe::egui::Ui,
         gradients: bool,
         toolbar_height: f32,
     ) -> ToolbarActions {
         use eframe::egui::{self, RichText};
+        let ctx = &ui.ctx().clone();
         // The terminal's own controls live in this toolbar rather than in a
         // strip above the panes, so the terminal reaches the tab strip with
         // nothing between them. Clicks are recorded here and applied once the
@@ -121,10 +122,13 @@ impl NativeWorkstationApp {
         let mut clear_scrollback_clicked = false;
         let mut prefs_dirty = false;
         let mut send_snippet: Option<String> = None;
-        egui::TopBottomPanel::top("toolbar")
-            .min_height(toolbar_height)
-            .frame(bar_frame(ctx, egui::Margin::symmetric(6, 1)))
-            .show(ctx, |ui| {
+        egui::Panel::top("toolbar")
+            .min_size(toolbar_height)
+            .frame(line_within(
+                bar_frame(ctx, egui::Margin::symmetric(6, 1)),
+                LINE_BELOW,
+            ))
+            .show(ui, |ui| {
                 Self::paint_surface(ui, gradients);
                 quiet_controls(ui);
                 if skin(ctx).is_some() {

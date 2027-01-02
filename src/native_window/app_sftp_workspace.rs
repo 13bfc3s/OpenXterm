@@ -90,22 +90,24 @@ impl NativeWorkstationApp {
     /// Nested inside a scrolling parent they are handed unbounded height and
     /// grow without limit.
     pub(super) fn show_sftp_workspace(&mut self, ui: &mut eframe::egui::Ui) {
-        use eframe::egui::{ScrollArea, TopBottomPanel};
+        use eframe::egui::{Frame, Panel, ScrollArea};
 
         let available = ui.available_height();
-        TopBottomPanel::top("sftp-sessions")
+        Panel::top("sftp-sessions")
             .resizable(true)
-            .default_height((available * 0.22).clamp(90.0, 200.0))
-            .show_inside(ui, |ui| {
+            .default_size((available * 0.22).clamp(90.0, 200.0))
+            .frame(line_within(Frame::side_top_panel(ui.style()), LINE_BELOW))
+            .show(ui, |ui| {
                 ScrollArea::vertical()
                     .auto_shrink([false; 2])
                     .id_salt("sftp-sessions-scroll")
                     .show(ui, |ui| self.show_sftp_browser(ui));
             });
-        TopBottomPanel::bottom("sftp-transfers")
+        Panel::bottom("sftp-transfers")
             .resizable(true)
-            .default_height((available * 0.22).clamp(90.0, 220.0))
-            .show_inside(ui, |ui| {
+            .default_size((available * 0.22).clamp(90.0, 220.0))
+            .frame(line_within(Frame::side_top_panel(ui.style()), LINE_ABOVE))
+            .show(ui, |ui| {
                 ScrollArea::vertical()
                     .auto_shrink([false; 2])
                     .id_salt("sftp-transfers-scroll")
@@ -116,7 +118,7 @@ impl NativeWorkstationApp {
             });
         eframe::egui::CentralPanel::default()
             .frame(eframe::egui::Frame::NONE)
-            .show_inside(ui, |ui| self.show_sftp_dual_pane(ui));
+            .show(ui, |ui| self.show_sftp_dual_pane(ui));
         self.handle_sftp_delete_key(ui);
     }
 

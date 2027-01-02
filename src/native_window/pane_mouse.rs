@@ -53,7 +53,7 @@ pub(super) fn report_mouse_to_app(
             if input.modifiers.ctrl {
                 0.0
             } else {
-                input.raw_scroll_delta.y
+                wheel_travel(input)
             },
         )
     });

@@ -3,7 +3,7 @@ type: object
 cluster: shell
 universe: live
 status: verified
-verified: 2026-12-17 @ db09260
+verified: 2026-12-17 @ c0ef2e0
 entity: src/native_window/model.rs
 description: "The workstation's non-egui state: section, status, session store, transfer queue"
 ---

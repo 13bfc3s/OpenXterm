@@ -1934,7 +1934,13 @@ pub struct TerminalBuffer {
     screen: TermScreen,
     osc_guard: OscGuard,
     utf8: Utf8Repair,
+    /// What the parser is handed next; kept to reuse its memory.
+    ready: Vec<u8>,
 }
+
+/// The most input repaired before the parser gets it. The repaired bytes are
+/// held in memory, so a large paste or a restored session goes in pieces.
+const FEED_PIECE: usize = 4 * 1024;
 
 /// U+FFFD, the replacement character, in UTF-8.
 const REPLACEMENT: [u8; 3] = [0xEF, 0xBF, 0xBD];
@@ -2089,22 +2095,32 @@ impl TerminalBuffer {
             screen: TermScreen::new(cols, rows),
             osc_guard: OscGuard::default(),
             utf8: Utf8Repair::default(),
+            ready: Vec::new(),
         }
     }
 
+    /// The parser gets whole pieces, never single bytes: `vte` 0.15 drops the
+    /// character after one that is split between two `advance` calls
+    /// (alacritty/vte#159). [`Utf8Repair`] holds an unfinished character back
+    /// until the rest arrives, so a piece never ends inside one.
     pub fn feed(&mut self, bytes: &[u8]) {
         let Self {
             parser,
             screen,
             osc_guard,
             utf8,
+            ready,
         } = self;
-        for &byte in bytes {
-            utf8.push(byte, |byte| {
-                if osc_guard.admit(byte) {
-                    parser.advance(screen, byte);
-                }
-            });
+        for piece in bytes.chunks(FEED_PIECE) {
+            ready.clear();
+            for &byte in piece {
+                utf8.push(byte, |byte| {
+                    if osc_guard.admit(byte) {
+                        ready.push(byte);
+                    }
+                });
+            }
+            parser.advance(screen, ready);
         }
     }
 
