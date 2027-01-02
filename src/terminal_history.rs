@@ -40,34 +40,24 @@ pub struct HistoryTarget {
 
 /// The current local time, broken down for a log marker.
 ///
-/// `localtime_r` rather than a calendar crate: it already knows the system
-/// zone, daylight saving included, and the offset it reports is what makes
-/// the marker unambiguous.
+/// From the C library rather than a calendar crate: it already knows the system
+/// zone, daylight saving included, and the offset is what makes the marker
+/// unambiguous.
 pub fn local_now() -> crate::controllers::session_log::Stamp {
     local_stamp(std::time::SystemTime::now())
 }
 
 /// `at` in local time, broken down; see [`local_now`].
 pub fn local_stamp(at: std::time::SystemTime) -> crate::controllers::session_log::Stamp {
-    let now = at
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|elapsed| elapsed.as_secs() as libc::time_t)
-        .unwrap_or(0);
-    // SAFETY: `tm` is plain data that `localtime_r`/`gmtime_r` fill in; both
-    // pointers are valid for the call and neither function keeps them. When
-    // the zone cannot be read, UTC (`tm_gmtoff` 0) is still a true stamp.
-    let mut tm: libc::tm = unsafe { std::mem::zeroed() };
-    if unsafe { libc::localtime_r(&now, &mut tm).is_null() } {
-        unsafe { libc::gmtime_r(&now, &mut tm) };
-    }
+    let clock = crate::local_time::at(at);
     crate::controllers::session_log::Stamp {
-        year: tm.tm_year + 1900,
-        month: (tm.tm_mon + 1) as u8,
-        day: tm.tm_mday as u8,
-        hour: tm.tm_hour as u8,
-        minute: tm.tm_min as u8,
-        second: tm.tm_sec as u8,
-        utc_offset_minutes: (tm.tm_gmtoff / 60) as i32,
+        year: clock.year,
+        month: clock.month,
+        day: clock.day,
+        hour: clock.hour,
+        minute: clock.minute,
+        second: clock.second,
+        utc_offset_minutes: clock.utc_offset_minutes,
     }
 }
 

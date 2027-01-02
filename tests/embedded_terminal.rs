@@ -13,13 +13,36 @@ fn wait_for(terminal: &EmbeddedTerminal, needle: &str, timeout: Duration) -> boo
     false
 }
 
+/// The system's own shell, running `script` when there is one.
+fn shell(script: Option<&str>) -> Vec<String> {
+    let (shell, flag) = if cfg!(windows) {
+        ("cmd.exe", "/c")
+    } else {
+        ("/bin/sh", "-c")
+    };
+    let mut argv = vec![shell.to_string()];
+    if let Some(script) = script {
+        argv.extend([flag.to_string(), script.to_string()]);
+    }
+    argv
+}
+
+/// What the shell prints for `echo {before}%OS%`, or `printf` with a word put
+/// in: text that is not in what was typed.
+fn computed(before: &str) -> (String, String) {
+    if cfg!(windows) {
+        (format!("echo {before}%OS%"), format!("{before}Windows_NT"))
+    } else {
+        (
+            format!("printf '{before}%s\\n' works"),
+            format!("{before}works"),
+        )
+    }
+}
+
 #[test]
 fn spawned_process_output_appears_in_terminal_lines() {
-    let argv = vec![
-        "/bin/sh".to_string(),
-        "-c".to_string(),
-        "printf 'embedded-ok\\n'".to_string(),
-    ];
+    let argv = shell(Some("echo embedded-ok"));
     let terminal =
         EmbeddedTerminal::spawn("test", &argv, 80, 24).expect("pty spawn should succeed");
 
@@ -32,11 +55,7 @@ fn spawned_process_output_appears_in_terminal_lines() {
 
 #[test]
 fn output_generation_advances_with_child_output() {
-    let argv = vec![
-        "/bin/sh".to_string(),
-        "-c".to_string(),
-        "printf 'activity-marker\\n'".to_string(),
-    ];
+    let argv = shell(Some("echo activity-marker"));
     let terminal =
         EmbeddedTerminal::spawn("activity", &argv, 80, 24).expect("pty spawn should succeed");
     assert!(
@@ -53,7 +72,7 @@ fn output_generation_advances_with_child_output() {
 
 #[test]
 fn terminal_reports_child_exit() {
-    let argv = vec!["/bin/true".to_string()];
+    let argv = shell(Some("exit 0"));
     let mut terminal =
         EmbeddedTerminal::spawn("exit-test", &argv, 80, 24).expect("pty spawn should succeed");
 
@@ -69,14 +88,15 @@ fn terminal_reports_child_exit() {
 
 #[test]
 fn interactive_input_reaches_the_shell() {
-    let argv = vec!["/bin/sh".to_string()];
+    let argv = shell(None);
     let mut terminal =
         EmbeddedTerminal::spawn("input-test", &argv, 80, 24).expect("pty spawn should succeed");
 
-    terminal.write_input(b"printf 'typed-%s\\n' works\r");
+    let (typed, printed) = computed("typed-");
+    terminal.write_input(format!("{typed}\r").as_bytes());
 
     assert!(
-        wait_for(&terminal, "typed-works", Duration::from_secs(5)),
+        wait_for(&terminal, &printed, Duration::from_secs(5)),
         "expected echoed command output, got: {:?}",
         terminal.lines()
     );
@@ -86,12 +106,13 @@ fn interactive_input_reaches_the_shell() {
 fn snippet_paste_plus_enter_executes_in_the_shell() {
     use openxterm::ui_prefs::SnippetConfig;
 
+    let (typed, printed) = computed("snippet-");
     let snippet = SnippetConfig {
         name: "greet".to_string(),
-        command: "printf 'snippet-%s\\n' ran\n".to_string(),
+        command: format!("{typed}\n"),
         auto_run: true,
     };
-    let argv = vec!["/bin/sh".to_string()];
+    let argv = shell(None);
     let mut terminal =
         EmbeddedTerminal::spawn("snippet-test", &argv, 80, 24).expect("pty spawn should succeed");
 
@@ -101,7 +122,7 @@ fn snippet_paste_plus_enter_executes_in_the_shell() {
     terminal.write_input(b"\r");
 
     assert!(
-        wait_for(&terminal, "snippet-ran", Duration::from_secs(5)),
+        wait_for(&terminal, &printed, Duration::from_secs(5)),
         "expected snippet output, got: {:?}",
         terminal.lines()
     );

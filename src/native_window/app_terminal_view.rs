@@ -863,7 +863,13 @@ impl NativeWorkstationApp {
         let session_live = self
             .active_pane_terminal()
             .is_some_and(|terminal| !terminal.has_ended());
-        let Some(plan) = crate::host_stats::stats_plan(origin.as_ref(), auth, session_live) else {
+        let plan = crate::host_stats::stats_plan(origin.as_ref(), auth, session_live)
+            // This machine's numbers come from `/proc`. A server's are asked
+            // for on the server, so they are there on every system.
+            .filter(|plan| {
+                cfg!(target_os = "linux") || plan.target != crate::host_stats::StatsTarget::Local
+            });
+        let Some(plan) = plan else {
             // Not a terminal tab: Home and the SFTP workspace have their own
             // status line and no host to report on.
             self.host_stats_poller = None;

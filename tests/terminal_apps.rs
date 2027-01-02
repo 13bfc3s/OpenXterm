@@ -124,7 +124,14 @@ struct Scratch(PathBuf);
 
 impl Scratch {
     fn new(label: &str, contents: &str) -> Self {
-        let path = std::env::temp_dir().join(format!(
+        // Short: vim stops to ask for a key when its line about the file does
+        // not fit, and macOS gives every user a long folder of their own.
+        let temp = if cfg!(target_os = "macos") {
+            PathBuf::from("/private/tmp")
+        } else {
+            std::env::temp_dir()
+        };
+        let path = temp.join(format!(
             "openxterm-compat-{}-{label}.txt",
             std::process::id()
         ));

@@ -1,6 +1,7 @@
 //! `tools/sign-release.sh`, run on local release files with a throwaway key
 //! (`--from-dir`, so nothing is downloaded or uploaded). What it produces must
 //! be exactly what `packaging/install.sh` accepts.
+#![cfg(target_os = "linux")]
 
 use std::fs;
 use std::os::unix::fs::PermissionsExt;

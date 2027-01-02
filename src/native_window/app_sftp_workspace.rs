@@ -169,7 +169,7 @@ impl NativeWorkstationApp {
                     .map(|local| {
                         local.entries().iter().any(|entry| {
                             entry.kind == crate::file_browser::EntryKind::Directory
-                                && local.path().join(&entry.name) == path
+                                && local.child(&entry.name) == path
                         })
                     })
                     .unwrap_or(false);
@@ -199,7 +199,7 @@ impl NativeWorkstationApp {
                     .map(|remote| {
                         remote.entries().iter().any(|entry| {
                             entry.kind == crate::file_browser::EntryKind::Directory
-                                && remote.path().join(&entry.name) == path
+                                && remote.child(&entry.name) == path
                         })
                     })
                     .unwrap_or(false);
@@ -458,7 +458,7 @@ impl NativeWorkstationApp {
                 let selected = browser.selected_path().and_then(|path| {
                     entries
                         .iter()
-                        .position(|entry| browser.path().join(&entry.name) == path)
+                        .position(|entry| browser.child(&entry.name) == path)
                 });
                 (names, kinds, selected)
             };
@@ -511,7 +511,7 @@ impl NativeWorkstationApp {
                                 .sftp
                                 .file_browser
                                 .as_ref()
-                                .map(|browser| browser.path().join(&name));
+                                .map(|browser| browser.child(&name));
                             if let (Some(session), Some(path)) = (&remote_session, path) {
                                 self.edit_remote_file(&ctx, session, &path.display().to_string());
                             }
@@ -556,7 +556,7 @@ impl NativeWorkstationApp {
                             .sftp
                             .file_browser
                             .as_ref()
-                            .map(|browser| browser.path().join(&names[index]))
+                            .map(|browser| browser.child(&names[index]))
                         {
                             self.sftp.entry_prompt = Some(entry_prompt(
                                 session,
@@ -911,7 +911,7 @@ impl NativeWorkstationApp {
                                 go_up = true;
                             }
                             for entry in local.entries() {
-                                let path = local.path().join(&entry.name);
+                                let path = local.child(&entry.name);
                                 let selected = local.selected_path() == Some(path.as_path());
                                 let is_dir =
                                     entry.kind == crate::file_browser::EntryKind::Directory;
@@ -1064,7 +1064,7 @@ impl NativeWorkstationApp {
                             .map(|remote| {
                                 remote.entries().iter().any(|entry| {
                                     entry.kind == crate::file_browser::EntryKind::Directory
-                                        && remote.path().join(&entry.name) == *remote_path
+                                        && remote.child(&entry.name) == *remote_path
                                 })
                             })
                             .unwrap_or(false);

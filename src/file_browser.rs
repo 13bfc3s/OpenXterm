@@ -6,11 +6,24 @@
 
 use std::fs;
 use std::io;
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 use crate::sftp::{RemoteEntry, RemoteEntryKind, RemotePath};
+
+/// The mode as `chmod` takes it. Windows has none.
+fn permission_bits(metadata: &fs::Metadata) -> Option<String> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        Some(format!("{:o}", metadata.permissions().mode() & 0o7777))
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = metadata;
+        None
+    }
+}
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum EntryKind {
@@ -95,6 +108,20 @@ impl FileSystem for SftpFileSystem {
     }
 }
 
+/// `name` inside `folder`, which is this computer's or a server's.
+///
+/// Windows joins with `\`, which no server takes for a separator. Its own
+/// folders start with a drive or a share, so one that starts with `/` is a
+/// server's.
+pub fn child_of(folder: &Path, name: &str) -> PathBuf {
+    match folder.to_str() {
+        Some(server) if cfg!(windows) && server.starts_with('/') => {
+            PathBuf::from(format!("{}/{name}", server.trim_end_matches('/')))
+        }
+        _ => folder.join(name),
+    }
+}
+
 /// Reduce a remote listing entry to the browser's generic shape.
 pub fn remote_entry_to_dir_entry(entry: RemoteEntry) -> DirEntryInfo {
     let kind = match entry.kind {
@@ -142,7 +169,7 @@ impl FileSystem for LocalFileSystem {
             // carried by `kind`.
             let permissions = metadata
                 .as_ref()
-                .map(|m| format!("{:o}", m.permissions().mode() & 0o7777));
+                .and_then(|metadata| permission_bits(metadata));
             // Only a symlink has one, and only then is the extra syscall paid.
             let symlink_target = (kind == EntryKind::Symlink)
                 .then(|| fs::read_link(entry.path()).ok())
@@ -161,9 +188,7 @@ impl FileSystem for LocalFileSystem {
     }
 
     fn home_dir(&self) -> PathBuf {
-        std::env::var_os("HOME")
-            .map(PathBuf::from)
-            .unwrap_or_else(|| PathBuf::from("/"))
+        crate::user_folders::home().unwrap_or_else(|| PathBuf::from("/"))
     }
 }
 
@@ -260,7 +285,7 @@ impl FileBrowser {
             Nav::Refresh => Some(self.path.clone()),
             Nav::Up => self.path.parent().map(Path::to_path_buf),
             Nav::Home => Some(self.home()),
-            Nav::Enter(name) => Some(self.path.join(name)),
+            Nav::Enter(name) => Some(self.child(name)),
             Nav::To(path) => Some(path.to_path_buf()),
         }
     }
@@ -312,7 +337,7 @@ impl FileBrowser {
             return;
         }
         self.entries.retain(|entry| entry.name != name);
-        if self.selected_path.as_deref() == Some(parent.join(name).as_path()) {
+        if self.selected_path.as_deref() == Some(child_of(parent, name).as_path()) {
             self.selected_path = None;
         }
     }
@@ -336,6 +361,11 @@ impl FileBrowser {
 
     pub fn path(&self) -> &Path {
         &self.path
+    }
+
+    /// The path of the entry `name` in the folder on screen.
+    pub fn child(&self, name: &str) -> PathBuf {
+        child_of(&self.path, name)
     }
 
     pub fn error(&self) -> Option<&str> {
@@ -374,13 +404,13 @@ impl FileBrowser {
 
     pub fn select_entry(&mut self, name: &str) -> io::Result<()> {
         if self.entries.iter().any(|entry| entry.name == name) {
-            self.selected_path = Some(self.path.join(name));
+            self.selected_path = Some(self.child(name));
             self.error = None;
             Ok(())
         } else {
             let message = format!(
                 "cannot select {}: no such entry",
-                self.path.join(name).display()
+                self.child(name).display()
             );
             self.error = Some(message.clone());
             Err(io::Error::new(io::ErrorKind::NotFound, message))
@@ -406,7 +436,7 @@ impl FileBrowser {
     /// Descend into a child directory of the current path.
     pub fn enter(&mut self, name: &str) {
         let Some(fs) = self.fs.as_ref() else { return };
-        let target = self.path.join(name);
+        let target = self.child(name);
         match fs.list_dir(&target) {
             Ok(entries) => {
                 self.path = target;

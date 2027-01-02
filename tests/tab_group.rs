@@ -1,4 +1,6 @@
 //! Every terminal in a systemd group of its own, through the real binary.
+#![cfg(target_os = "linux")]
+
 use std::ffi::OsString;
 use std::os::unix::net::UnixListener;
 use std::path::{Path, PathBuf};

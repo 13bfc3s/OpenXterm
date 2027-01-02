@@ -299,7 +299,7 @@ impl NativeWorkstationApp {
                             parent_clicked = true;
                         }
                         for entry in local.entries() {
-                            let path = local.path().join(&entry.name);
+                            let path = local.child(&entry.name);
                             let selected = local.selected_path() == Some(path.as_path());
                             let label =
                                 format!("{} {}", file_entry_icon(entry.kind), entry.display_name());
@@ -631,7 +631,7 @@ impl NativeWorkstationApp {
                         }
                         for entry in &entries {
                             let directory = entry.kind == EntryKind::Directory;
-                            let path = base.join(&entry.name);
+                            let path = crate::file_browser::child_of(&base, &entry.name);
                             // Renamed in place: the name becomes a text field
                             // until Enter, Escape, or a click elsewhere.
                             if let Some(editing) = rename.as_mut().filter(|edit| edit.path == path)
@@ -701,7 +701,7 @@ impl NativeWorkstationApp {
                                         .dragged_from(&entry.name)
                                         .into_iter()
                                         .filter(|name| *name != entry.name)
-                                        .map(|name| base.join(name))
+                                        .map(|name| crate::file_browser::child_of(&base, &name))
                                         .collect();
                                     FileDragPayload {
                                         from_remote: true,
@@ -721,7 +721,7 @@ impl NativeWorkstationApp {
                                         download = selection
                                             .names()
                                             .iter()
-                                            .map(|name| base.join(name))
+                                            .map(|name| crate::file_browser::child_of(&base, name))
                                             .collect();
                                         ui.close();
                                     }
@@ -893,7 +893,10 @@ impl NativeWorkstationApp {
                     if pending_rename_due(at, time) {
                         pending_rename = None;
                         if selection.single() == Some(name.as_str()) {
-                            rename = Some(InlineRename::of(&base.join(&name), &name));
+                            rename = Some(InlineRename::of(
+                                &crate::file_browser::child_of(&base, &name),
+                                &name,
+                            ));
                         }
                     } else {
                         ui.ctx()
@@ -965,7 +968,12 @@ impl NativeWorkstationApp {
                                                 crate::file_browser::Nav::Enter(&entry.name),
                                             );
                                         }
-                                        RowOpen::Edit => edit = Some(base.join(&entry.name)),
+                                        RowOpen::Edit => {
+                                            edit = Some(crate::file_browser::child_of(
+                                                &base,
+                                                &entry.name,
+                                            ))
+                                        }
                                         RowOpen::Nothing => {}
                                     }
                                 }
@@ -1183,7 +1191,9 @@ impl NativeWorkstationApp {
             let entries: Vec<remote_clipboard::ClipEntry> = names
                 .iter()
                 .map(|name| remote_clipboard::ClipEntry {
-                    path: base.join(name).display().to_string(),
+                    path: crate::file_browser::child_of(&base, name)
+                        .display()
+                        .to_string(),
                     directory: is_directory(self.sftp.file_browser.as_ref(), name),
                 })
                 .collect();
@@ -1218,7 +1228,7 @@ impl NativeWorkstationApp {
             download = selection
                 .names()
                 .iter()
-                .map(|name| base.join(name))
+                .map(|name| crate::file_browser::child_of(&base, name))
                 .collect();
         }
         if bar_new_folder {
@@ -1236,7 +1246,7 @@ impl NativeWorkstationApp {
         if delete_selected {
             let mut targets = selection.names().iter().map(|name| {
                 (
-                    base.join(name),
+                    crate::file_browser::child_of(&base, name),
                     is_directory(self.sftp.file_browser.as_ref(), name),
                 )
             });
@@ -1251,7 +1261,10 @@ impl NativeWorkstationApp {
         }
         if rename_selected {
             if let Some(name) = selection.single() {
-                rename = Some(InlineRename::of(&base.join(name), name));
+                rename = Some(InlineRename::of(
+                    &crate::file_browser::child_of(&base, name),
+                    name,
+                ));
             }
         }
         if let Some(answered) = renamed {

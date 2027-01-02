@@ -23,6 +23,7 @@
 //! 127.0.0.1 only.
 //!
 //! See `docs/development/live-ssh-tests.md`.
+#![cfg(target_os = "linux")]
 
 use std::io::Read;
 use std::net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream};

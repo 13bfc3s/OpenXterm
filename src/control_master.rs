@@ -305,7 +305,20 @@ pub fn legacy_sockets<'a>(names: impl IntoIterator<Item = &'a str>) -> Vec<&'a s
 /// Whether process `pid` exists. A reused id reads as alive, which only
 /// leaves a leftover for a later start: never stops a live instance's.
 pub fn process_alive(pid: u32) -> bool {
-    std::path::Path::new(&format!("/proc/{pid}")).exists()
+    #[cfg(unix)]
+    {
+        use rustix::process::{test_kill_process, Pid};
+        // One that is not ours to signal is alive as well.
+        i32::try_from(pid)
+            .ok()
+            .and_then(Pid::from_raw)
+            .is_some_and(|pid| test_kill_process(pid) != Err(rustix::io::Errno::SRCH))
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = pid;
+        true
+    }
 }
 
 /// Create the socket directory with owner-only permissions and return its

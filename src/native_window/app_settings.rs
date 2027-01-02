@@ -1062,7 +1062,7 @@ impl NativeWorkstationApp {
         let mut dirty = false;
         let options = RowOptions {
             detail: self.why_shells_are_not_saved().map(RowDetail::Problem),
-            ..RowOptions::default()
+            disabled: !crate::persistent_shell::SUPPORTED,
         };
         if toggle_row_with(
             ui,

@@ -544,7 +544,9 @@ impl NativeWorkstationApp {
             edit.remove_files();
             return;
         }
-        let home = std::env::var("HOME").unwrap_or_default();
+        let home = crate::user_folders::home()
+            .map(|home| home.to_string_lossy().into_owned())
+            .unwrap_or_default();
         let config = std::env::var("XDG_CONFIG_HOME")
             .ok()
             .filter(|dir| !dir.is_empty())
@@ -1367,7 +1369,7 @@ impl NativeWorkstationApp {
             remote
                 .entries()
                 .iter()
-                .find(|entry| remote.path().join(&entry.name) == *remote_path)
+                .find(|entry| remote.child(&entry.name) == *remote_path)
                 .map(|entry| (entry.kind, entry.size))
         });
         let is_dir = entry

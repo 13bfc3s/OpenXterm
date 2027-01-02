@@ -24,6 +24,9 @@ use std::{
     time::{Duration, Instant},
 };
 
+/// Whether this system has them.
+pub const SUPPORTED: bool = true;
+
 const CLEAR: u32 = u32::MAX - 2;
 const CLOSE: u32 = u32::MAX;
 const RESIZE: u32 = CLOSE - 1;
@@ -317,6 +320,44 @@ fn ended_by_itself(pid: Option<u32>) -> bool {
     false
 }
 
+/// The folder process `pid` is in.
+#[cfg(not(target_os = "macos"))]
+fn folder_of(pid: u32) -> Option<PathBuf> {
+    fs::read_link(format!("/proc/{pid}/cwd")).ok()
+}
+
+/// The folder process `pid` is in. macOS has no `/proc`.
+#[cfg(target_os = "macos")]
+fn folder_of(pid: u32) -> Option<PathBuf> {
+    use std::os::unix::ffi::OsStrExt;
+
+    // SAFETY: plain numbers and characters, for which zero is a value.
+    let mut found: libc::proc_vnodepathinfo = unsafe { std::mem::zeroed() };
+    let size = std::mem::size_of_val(&found) as libc::c_int;
+    // SAFETY: the buffer is `size` bytes, and the system writes no more.
+    let written = unsafe {
+        libc::proc_pidinfo(
+            libc::c_int::try_from(pid).ok()?,
+            libc::PROC_PIDVNODEPATHINFO,
+            0,
+            (&raw mut found).cast(),
+            size,
+        )
+    };
+    if written != size {
+        return None;
+    }
+    let path: Vec<u8> = found
+        .pvi_cdir
+        .vip_path
+        .as_flattened()
+        .iter()
+        .map(|byte| *byte as u8)
+        .collect();
+    let path = std::ffi::CStr::from_bytes_until_nul(&path).ok()?.to_bytes();
+    (!path.is_empty()).then(|| std::ffi::OsStr::from_bytes(path).into())
+}
+
 fn plain(buffer: &TerminalBuffer) -> String {
     let text: String = buffer
         .screen()
@@ -558,9 +599,7 @@ pub fn serve(id: u64, shell: String, folder: &Path, key: Option<RecoveryKey>) ->
                 break;
             }
             if let Some(key) = &key {
-                let cwd = child
-                    .process_id()
-                    .and_then(|pid| fs::read_link(format!("/proc/{pid}/cwd")).ok());
+                let cwd = child.process_id().and_then(folder_of);
                 let snapshot = Snapshot {
                     cwd,
                     text: plain(&buffer),

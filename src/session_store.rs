@@ -50,28 +50,11 @@ impl From<io::Error> for SessionStoreError {
 
 /// Resolve the default sessions file path from the environment.
 ///
-/// Order: `$OPENXTERM_CONFIG_DIR`, then `$XDG_CONFIG_HOME/openxterm`,
-/// then `$HOME/.config/openxterm`.
+/// Order: `$OPENXTERM_CONFIG_DIR`, then the system's folder for settings: on
+/// Linux `$XDG_CONFIG_HOME/openxterm` or `$HOME/.config/openxterm`.
 pub fn default_sessions_path() -> Result<PathBuf, SessionStoreError> {
-    if let Some(dir) = std::env::var_os("OPENXTERM_CONFIG_DIR") {
-        return Ok(PathBuf::from(dir).join(SESSIONS_FILE_NAME));
-    }
-    if let Some(dir) = std::env::var_os("XDG_CONFIG_HOME") {
-        if !dir.is_empty() {
-            return Ok(PathBuf::from(dir)
-                .join("openxterm")
-                .join(SESSIONS_FILE_NAME));
-        }
-    }
-    if let Some(home) = std::env::var_os("HOME") {
-        if !home.is_empty() {
-            return Ok(PathBuf::from(home)
-                .join(".config")
-                .join("openxterm")
-                .join(SESSIONS_FILE_NAME));
-        }
-    }
-    Err(SessionStoreError::ConfigDirUnavailable)
+    crate::ui_prefs::config_file_path(SESSIONS_FILE_NAME)
+        .ok_or(SessionStoreError::ConfigDirUnavailable)
 }
 
 /// A collection of saved session profiles backed by a JSON file.

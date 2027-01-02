@@ -1,0 +1,88 @@
+name: Windows and macOS
+
+# OpenXterm is released for Linux only. These jobs keep the source building,
+# and the tests that are not about Linux passing, on the two systems it is
+# being brought to (docs/architecture/adr/0005-windows-and-macos.md).
+on:
+  pull_request:
+  push:
+    branches: [main, claude/windows-macos-groundwork]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Build and test (${{ matrix.system }})
+    strategy:
+      fail-fast: false
+      matrix:
+        system: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.system }}
+    timeout-minutes: 60
+    env:
+      CARGO_INCREMENTAL: 0
+      CARGO_PROFILE_DEV_DEBUG: line-tables-only
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@4360b52568e2003a75bf9bc1d59f33a8e3fc893c # stable branch
+        with:
+          toolchain: stable
+      - name: Cache cargo registry and build output
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            target
+          key: ${{ runner.os }}-other-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-other-
+      - name: Build
+        run: cargo build --locked
+      # TEMPORARY-BEGIN
+      - name: Pictures on Windows
+        if: runner.os == 'Windows'
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          mkdir pics
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          function Shot($n) { $b=[System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $i=New-Object System.Drawing.Bitmap $b.Width,$b.Height; $g=[System.Drawing.Graphics]::FromImage($i); $g.CopyFromScreen(0,0,0,0,$i.Size); $i.Save("$pwd\pics\win$n.png") }
+          $env:RUST_BACKTRACE="1"
+          $p=Start-Process target\debug\openxterm.exe -PassThru -RedirectStandardError pics\win-err.txt -RedirectStandardOutput pics\win-out.txt
+          Start-Sleep 10; Shot 1
+          "exited: $($p.HasExited) $($p.ExitCode)" | Out-File pics\win-state.txt
+          [System.Windows.Forms.SendKeys]::SendWait("^+t"); Start-Sleep 8; Shot 2
+          [System.Windows.Forms.SendKeys]::SendWait("dir C:\{ENTER}"); Start-Sleep 4; Shot 3
+          Get-Content "$env:LOCALAPPDATA\OpenXterm\openxterm.log" -ErrorAction SilentlyContinue | Out-File pics\win-log.txt
+          if (!$p.HasExited) { Stop-Process $p }
+      - name: Pictures on macOS
+        if: runner.os == 'macOS'
+        continue-on-error: true
+        run: |
+          mkdir pics
+          RUST_BACKTRACE=1 target/debug/openxterm > pics/mac-out.txt 2>&1 & P=$!
+          sleep 10; screencapture -x pics/mac1.png
+          key() { osascript -e "tell application \"System Events\" to $1" >> pics/mac-keys.txt 2>&1; }
+          key 'keystroke "t" using {control down, shift down}'; sleep 6; screencapture -x pics/mac2.png
+          key 'keystroke "ls -la /"'; key 'key code 36'; sleep 3; screencapture -x pics/mac3.png
+          kill -0 $P && echo running > pics/mac-state.txt; kill $P; sleep 2; ps aux | grep -i openxterm | grep -v grep > pics/mac-left.txt
+          cat ~/Library/Logs/OpenXterm/openxterm.log > pics/mac-log.txt
+          ls -la ~/Library/Application\ Support/OpenXterm/recovery >> pics/mac-left.txt
+          pkill openxterm || true
+      - name: Keep the pictures
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pics-${{ runner.os }}
+          path: pics
+      # TEMPORARY-END
+      - name: Test
+        run: cargo test --locked --no-fail-fast
+      # Writes one password to the computer's real store, and removes it.
+      - name: Test the system's password store
+        run: cargo test --locked --test credentials -- --ignored

@@ -4,8 +4,14 @@ use std::sync::Arc;
 
 use keyring_core::api::CredentialStoreApi;
 use keyring_core::Entry;
-use zbus_secret_service_keyring_store::Store;
 use zeroize::Zeroizing;
+
+#[cfg(target_os = "macos")]
+use apple_native_keyring_store::keychain::Store;
+#[cfg(windows)]
+use windows_native_keyring_store::Store;
+#[cfg(target_os = "linux")]
+use zbus_secret_service_keyring_store::Store;
 
 use crate::diagnostics::{AppError, ErrorKind};
 use crate::sessions::{AuthMethod, CredentialRef, SessionProfile};
@@ -133,10 +139,22 @@ pub trait KeyringBackend {
 #[derive(Clone, Copy, Debug, Default)]
 pub struct DesktopKeyringBackend;
 
+/// What else an item is saved with. Only the Secret Service has such marks.
+#[cfg(target_os = "linux")]
+fn marks<'a>(label: &'a str) -> Option<HashMap<&'a str, &'a str>> {
+    Some(HashMap::from([("target", COLLECTION), ("label", label)]))
+}
+
+#[cfg(not(target_os = "linux"))]
+fn marks<'a>(_label: &'a str) -> Option<HashMap<&'a str, &'a str>> {
+    None
+}
+
 /// The collection a secret is kept in, which is also written on the item.
 ///
 /// OpenXterm 0.5.0 and older look for this mark first, and cannot read an item
 /// without it while the keyring is locked, so new items keep it.
+#[cfg(target_os = "linux")]
 const COLLECTION: &str = "default";
 
 /// The desktop's keyring, connected to for one operation.
@@ -160,9 +178,8 @@ impl<'a> Keyring<'a> {
     /// The entry as OpenXterm writes it, whether or not it exists yet.
     fn ours(&self) -> keyring_core::Result<Entry> {
         let label = format!("{}@{}", self.account, self.service);
-        let modifiers = HashMap::from([("target", COLLECTION), ("label", label.as_str())]);
         self.store
-            .build(self.service, self.account, Some(&modifiers))
+            .build(self.service, self.account, marks(&label).as_ref())
     }
 
     /// The saved entry: ours, or else one another program made without the

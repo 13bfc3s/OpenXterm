@@ -1,5 +1,6 @@
 //! The local release gate's own command line. Running the gate itself means
 //! building and testing the whole project, so that is left to the script.
+#![cfg(unix)]
 
 use std::path::PathBuf;
 use std::process::Command;

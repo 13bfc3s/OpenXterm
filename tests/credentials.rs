@@ -367,6 +367,7 @@ fn key_sessions_get_no_askpass_environment() {
 /// every Linux desktop, because the keyring crate had fallen back to it without
 /// a word. With no session bus there is no keyring, so anything but an error
 /// here means that something else is answering.
+#[cfg(target_os = "linux")]
 #[test]
 fn a_keyring_out_of_reach_is_an_error_and_not_a_pretend_save() {
     const INSIDE: &str = "OPENXTERM_TEST_WITHOUT_A_BUS";
@@ -395,4 +396,25 @@ fn a_keyring_out_of_reach_is_an_error_and_not_a_pretend_save() {
         .expect_err("nothing was saved");
     store.lookup(&reference).expect_err("nothing was looked up");
     store.delete(&reference).expect_err("nothing was deleted");
+}
+
+/// Through the system's real store: Windows' Credential Manager, the macOS
+/// Keychain or the desktop's keyring. Run on its own, since it writes there:
+/// `cargo test --test credentials -- --ignored`.
+#[test]
+#[ignore = "writes to this computer's real password store"]
+fn a_password_goes_to_the_systems_store_and_comes_back() {
+    let reference = CredentialRef::new(format!("keyring://openxterm/test-{}", std::process::id()));
+    let mut store = KeyringCredentialStore::new();
+    assert!(store.is_available());
+    for secret in ["first", "s3cret \u{e9}\u{4e2d}"] {
+        store
+            .store(&reference, CredentialSecret::new(secret))
+            .expect("saved");
+        // Another one, so nothing can come from a copy kept in memory.
+        let found = KeyringCredentialStore::new().lookup(&reference);
+        assert_eq!(found.expect("read").expect("there").expose(), secret);
+    }
+    store.delete(&reference).expect("deleted");
+    assert!(store.lookup(&reference).expect("read").is_none());
 }

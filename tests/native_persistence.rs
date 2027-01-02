@@ -1,4 +1,6 @@
 //! Exercise the actual daemon binary, PTY and socket without a display server.
+#![cfg(unix)]
+
 use openxterm::{
     controllers::terminal_workspace::RunningShell,
     embedded_terminal::EmbeddedTerminal,
@@ -122,7 +124,9 @@ fn native_reattach_then_recover_after_daemon_loss() {
     // Output arriving after disconnect must still reach the next checkpoint.
     term.write_input(b"sleep 0.5; echo detached-$x\r");
     term.write_input(b"echo recovered-$PWD-${x:-empty}\r");
-    wait(&mut term, "recovered-/tmp-empty");
+    // On macOS `/tmp` is a link, and the folder is saved as what it leads to.
+    let folder = fs::canonicalize("/tmp").unwrap();
+    wait(&mut term, &format!("recovered-{}-empty", folder.display()));
     term.end_persistent_session();
     for _ in 0..150 {
         if next.try_wait().unwrap().is_some() {

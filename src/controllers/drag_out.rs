@@ -20,8 +20,6 @@ pub fn left_window(position: (f32, f32), size: (f32, f32)) -> bool {
 /// absolute. Percent escapes are decoded byte by byte, so a name that is not
 /// UTF-8 survives.
 pub fn path_from_file_uri(uri: &str) -> Option<PathBuf> {
-    use std::os::unix::ffi::OsStringExt;
-
     let rest = uri.strip_prefix("file://")?;
     let path = match rest.find('/') {
         Some(0) => rest,
@@ -42,5 +40,11 @@ pub fn path_from_file_uri(uri: &str) -> Option<PathBuf> {
     if bytes.contains(&0) {
         return None;
     }
-    Some(PathBuf::from(std::ffi::OsString::from_vec(bytes)))
+    #[cfg(unix)]
+    {
+        use std::os::unix::ffi::OsStringExt;
+        Some(PathBuf::from(std::ffi::OsString::from_vec(bytes)))
+    }
+    #[cfg(not(unix))]
+    String::from_utf8(bytes).ok().map(PathBuf::from)
 }

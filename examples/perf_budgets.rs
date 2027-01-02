@@ -113,6 +113,18 @@ fn ls_listing(entries: usize) -> String {
     listing
 }
 
+#[cfg(unix)]
+fn page_size() -> i64 {
+    // SAFETY: a question to the C library, with no memory involved.
+    unsafe { libc::sysconf(libc::_SC_PAGESIZE) as i64 }
+}
+
+/// The budgets are read from `/proc`, so this runs on Linux only.
+#[cfg(not(unix))]
+fn page_size() -> i64 {
+    4096
+}
+
 /// This process's resident memory, from /proc/self/statm.
 fn resident_mib() -> f64 {
     let statm = std::fs::read_to_string("/proc/self/statm").unwrap_or_default();
@@ -121,8 +133,7 @@ fn resident_mib() -> f64 {
         .nth(1)
         .and_then(|pages| pages.parse().ok())
         .unwrap_or(0.0);
-    // SAFETY: sysconf has no preconditions.
-    let page = unsafe { libc::sysconf(libc::_SC_PAGESIZE) } as f64;
+    let page = page_size() as f64;
     pages * page / (1024.0 * 1024.0)
 }
 
