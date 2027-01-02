@@ -225,7 +225,7 @@ impl NativeWorkstationApp {
             .and_then(|endpoint| {
                 crate::controllers::remote_transfer::insecurity_warning(endpoint.protocol)
             });
-        let dialog_id = eframe::egui::Id::new("ftp-password-prompt");
+        let dialog_id = eframe::egui::Id::unique("ftp-password-prompt");
         let mut decision: Option<bool> = None;
         let mut open = true;
         paint_modal_scrim(ctx, dialog_id);
@@ -318,7 +318,7 @@ impl NativeWorkstationApp {
         let Some(prompt) = self.dialogs.certificate_prompt.as_ref() else {
             return;
         };
-        let dialog_id = eframe::egui::Id::new("ftps-certificate-prompt");
+        let dialog_id = eframe::egui::Id::unique("ftps-certificate-prompt");
         let mut decision: Option<bool> = None;
         let mut open = true;
         let can_trust = prompt.problem.fault.can_be_trusted();

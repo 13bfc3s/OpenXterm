@@ -218,7 +218,7 @@ pub(super) fn show_inside_main_window(
 /// cannot open a second window, egui draws it inside the main one instead.
 pub(super) fn show_os_window(
     ctx: &eframe::egui::Context,
-    id: impl eframe::egui::AsId,
+    id: impl eframe::egui::AsIdSalt,
     title: &str,
     size: [f32; 2],
     add_contents: impl FnMut(&mut eframe::egui::Ui),
@@ -233,7 +233,7 @@ pub(super) fn show_os_window(
 /// button.
 pub(super) fn show_os_window_framed(
     ctx: &eframe::egui::Context,
-    id: impl eframe::egui::AsId,
+    id: impl eframe::egui::AsIdSalt,
     title: &str,
     size: [f32; 2],
     frame: eframe::egui::Frame,

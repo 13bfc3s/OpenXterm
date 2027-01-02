@@ -288,7 +288,7 @@ impl NativeWorkstationApp {
         use crate::controllers::remote_edit::{compact_stamp, side_copy_path, WriteBack};
         use eframe::egui::{Align2, RichText, Window};
 
-        let dialog_id = eframe::egui::Id::new("edit-conflict");
+        let dialog_id = eframe::egui::Id::unique("edit-conflict");
         let Some(conflict) = self.dialogs.edit_conflict.as_ref() else {
             return;
         };

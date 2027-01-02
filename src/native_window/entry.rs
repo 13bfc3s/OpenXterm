@@ -49,6 +49,7 @@ pub(super) fn set_egui_options(ctx: &eframe::egui::Context) {
         // it back as the desktop's, which "System default" follows.
         options.sync_window_theme = false;
     });
+    ctx.add_plugin(ClipboardChords);
 }
 
 pub fn run_native_workstation() -> Result<(), eframe::Error> {

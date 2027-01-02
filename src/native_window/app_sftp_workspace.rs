@@ -227,7 +227,7 @@ impl NativeWorkstationApp {
         let Some(name) = self.sessions_view.pending_delete.clone() else {
             return;
         };
-        let dialog_id = eframe::egui::Id::new("session-delete-confirmation");
+        let dialog_id = eframe::egui::Id::unique("session-delete-confirmation");
         let mut decision: Option<bool> = None;
         let mut open = true;
         paint_modal_scrim(ctx, dialog_id);
@@ -285,7 +285,7 @@ impl NativeWorkstationApp {
     pub(super) fn show_local_delete_prompt(&mut self, ctx: &eframe::egui::Context) {
         use eframe::egui::{Align2, Color32, RichText, Window};
 
-        let dialog_id = eframe::egui::Id::new("local-delete-prompt-keyboard");
+        let dialog_id = eframe::egui::Id::unique("local-delete-prompt-keyboard");
         let Some(mut prompt) = self.sftp.local_delete_prompt.clone() else {
             return;
         };
@@ -293,7 +293,7 @@ impl NativeWorkstationApp {
         let mut commit = false;
         let mut cancel = false;
 
-        paint_modal_scrim(ctx, eframe::egui::Id::new("local-delete-prompt"));
+        paint_modal_scrim(ctx, eframe::egui::Id::unique("local-delete-prompt"));
         let dialog = Window::new("Delete local file")
             .collapsible(false)
             .resizable(false)
@@ -980,7 +980,7 @@ impl NativeWorkstationApp {
             let dropped_from_remote = file_drop_zone(
                 ui,
                 local_pane.inner_rect,
-                eframe::egui::Id::new("local-pane-drop"),
+                eframe::egui::Id::unique("local-pane-drop"),
                 false,
             );
 
@@ -1221,11 +1221,11 @@ impl NativeWorkstationApp {
         let mut open = true;
         let mut commit = false;
         let mut cancel = false;
-        let dialog_id = eframe::egui::Id::new("sftp-entry-prompt-keyboard");
+        let dialog_id = eframe::egui::Id::unique("sftp-entry-prompt-keyboard");
 
         // Modal: this dialog is the confirmation for an irreversible action, so
         // the rest of the window must not accept a stray click behind it.
-        paint_modal_scrim(ctx, eframe::egui::Id::new("sftp-entry-prompt"));
+        paint_modal_scrim(ctx, eframe::egui::Id::unique("sftp-entry-prompt"));
         let dialog = Window::new(prompt.action.prompt_title())
             .collapsible(false)
             .resizable(false)

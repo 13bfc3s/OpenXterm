@@ -31,7 +31,7 @@ pub(super) fn overlay_scrollbar(
         }
     });
     if wheel != 0.0 && pointer_pos.is_some_and(|pos| pane_rect.contains(pos)) {
-        let carry_id = ui.id().with(("scroll-carry", pane_id));
+        let carry_id = ui.scope_id().with(("scroll-carry", pane_id));
         let carry = ui
             .data(|data| data.get_temp::<f32>(carry_id))
             .unwrap_or(0.0);
@@ -64,7 +64,7 @@ pub(super) fn overlay_scrollbar(
     // Purely geometric hover: the pane-wide interact owns the pointer,
     // so a Response-based `hovered()` would never fire for the bar.
     let hover_t = ui.ctx().animate_bool_responsive(
-        ui.id().with(("scrollbar-hover", pane_id)),
+        ui.scope_id().with(("scrollbar-hover", pane_id)),
         ui.rect_contains_pointer(pane_rect),
     );
     let (bar_width, alpha, show_arrows) = scrollbar_reveal(hover_t);
@@ -93,10 +93,10 @@ pub(super) fn overlay_scrollbar(
 
         // Handle: drag to scroll. The grab offset is remembered so the
         // handle tracks the pointer instead of jumping to center.
-        let grab_id = ui.id().with(("scroll-grab", pane_id));
+        let grab_id = ui.scope_id().with(("scroll-grab", pane_id));
         let handle = ui.interact(
             layout.handle,
-            ui.id().with(("scroll-handle", pane_id)),
+            ui.scope_id().with(("scroll-handle", pane_id)),
             eframe::egui::Sense::click_and_drag(),
         );
         if handle.drag_started() {
@@ -131,7 +131,7 @@ pub(super) fn overlay_scrollbar(
             ] {
                 let response = ui.interact(
                     rect,
-                    ui.id().with((key, pane_id)),
+                    ui.scope_id().with((key, pane_id)),
                     eframe::egui::Sense::click(),
                 );
                 if response.clicked() {

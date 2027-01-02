@@ -209,7 +209,7 @@ impl NativeWorkstationApp {
         listing: impl FnOnce(&mut eframe::egui::Ui),
         footer: impl FnOnce(&mut eframe::egui::Ui),
     ) {
-        use eframe::egui::{CentralPanel, Frame, Panel};
+        use eframe::egui::{CentralPanel, Frame};
 
         header(ui);
         ui.separator();
@@ -217,7 +217,7 @@ impl NativeWorkstationApp {
         // Claimed before the central region, so the listing is handed what is
         // left rather than taking everything and pushing this off the bottom.
         let footer_height = ui.spacing().interact_size.y + ui.spacing().item_spacing.y * 2.0;
-        Panel::bottom(format!("{id}-actions"))
+        bottom_bar(ui, &format!("{id}-actions"))
             .frame(line_within(Frame::NONE, LINE_ABOVE))
             .default_size(footer_height)
             .show(ui, |ui| {
@@ -864,7 +864,7 @@ impl NativeWorkstationApp {
                 if blank.height() > 0.0 {
                     let space = ui.interact(
                         blank,
-                        ui.id().with("remote-files-sidebar-blank"),
+                        ui.scope_id().with("remote-files-sidebar-blank"),
                         eframe::egui::Sense::click(),
                     );
                     if space.clicked() || space.secondary_clicked() {

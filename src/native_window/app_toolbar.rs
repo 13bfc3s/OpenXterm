@@ -122,7 +122,7 @@ impl NativeWorkstationApp {
         let mut clear_scrollback_clicked = false;
         let mut prefs_dirty = false;
         let mut send_snippet: Option<String> = None;
-        egui::Panel::top("toolbar")
+        top_bar(ui, "toolbar")
             .min_size(toolbar_height)
             .frame(line_within(
                 bar_frame(ctx, egui::Margin::symmetric(6, 1)),
@@ -297,7 +297,7 @@ impl NativeWorkstationApp {
                         .on_hover_text("Send typed input to every bound pane of this split");
                         broadcast.widget_info(|| {
                             egui::WidgetInfo::selected(
-                                egui::WidgetType::Checkbox,
+                                egui::Role::CheckBox,
                                 true,
                                 broadcast_on,
                                 "Enable Broadcast",
@@ -512,7 +512,7 @@ impl NativeWorkstationApp {
                         // toolbar's widget count changes as Broadcast turns its
                         // extra controls on and off, and a derived id would move
                         // with it and drop the focus Ctrl+Shift+F just asked for.
-                        let search_id = egui::Id::new("terminal-scrollback-search");
+                        let search_id = egui::Id::unique("terminal-scrollback-search");
                         let search_focused = ui.memory(|mem| mem.has_focus(search_id));
                         let hint = if search_focused { "" } else { "Search..." };
                         let search = ui.add(

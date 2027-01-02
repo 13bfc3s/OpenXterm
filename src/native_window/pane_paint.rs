@@ -18,7 +18,7 @@ pub(super) fn visual_bell(
 ) -> crate::controllers::motion::BellCue {
     let now = ui.input(|input| input.time);
     let bell_gen = terminal.bell_generation();
-    let flash_id = ui.id().with(("bell", pane_id));
+    let flash_id = ui.scope_id().with(("bell", pane_id));
     let (mut seen, mut rang_at) = ui
         .data(|data| data.get_temp::<(u64, f64)>(flash_id))
         .unwrap_or((bell_gen, f64::NEG_INFINITY));

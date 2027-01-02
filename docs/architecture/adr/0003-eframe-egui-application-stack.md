@@ -89,7 +89,7 @@ next reader would have no way to tell one from the other.
 OpenXterm's implementation stack is:
 
 1. **Core language:** Rust, edition 2021. Unchanged from ADR 0001.
-2. **Desktop UI:** `eframe`/`egui` (0.28 when this was decided, 0.36 since
+2. **Desktop UI:** `eframe`/`egui` (0.28 when this was decided, 0.38 since
    2027-01-01) — an immediate-mode GUI drawn through the
    glow (OpenGL) renderer on `glutin` and `winit`, with the X11 and Wayland
    backends `dlopen`ed at runtime. Icons from `egui-phosphor`; clipboard from

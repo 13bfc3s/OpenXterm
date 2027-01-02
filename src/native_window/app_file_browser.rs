@@ -183,7 +183,7 @@ impl NativeWorkstationApp {
             file_drop_zone(
                 ui,
                 listing_rect,
-                eframe::egui::Id::new("remote-pane-drop"),
+                eframe::egui::Id::unique("remote-pane-drop"),
                 true,
             )
         });

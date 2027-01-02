@@ -169,7 +169,7 @@ pub(super) fn show_members(
         if modern.is_some() {
             // The Legacy Look's row holds a label, which names itself. This
             // one is painted, its star too.
-            let (kind, enabled) = (egui::WidgetType::Button, ui.is_enabled());
+            let (kind, enabled) = (egui::Role::Button, ui.is_enabled());
             response.widget_info(|| {
                 let favorite = if *favorite { ", favorite" } else { "" };
                 egui::WidgetInfo::selected(kind, enabled, is_selected, format!("{name}{favorite}"))

@@ -4,7 +4,9 @@ use super::*;
 
 /// Set when the Settings search jumps to a group: [`settings_group`] scrolls
 /// that group into view on the next frame, once.
-pub(super) const SETTINGS_JUMP_PENDING: &str = "openxterm-settings-jump-pending";
+pub(super) fn settings_jump_id() -> eframe::egui::Id {
+    eframe::egui::Id::unique("openxterm-settings-jump-pending")
+}
 
 /// How long a click on an already-selected session row is held before it is
 /// treated as a rename request.
@@ -149,7 +151,7 @@ pub(super) struct MenuCursor {
 }
 
 pub(super) fn menu_cursor_id() -> eframe::egui::Id {
-    eframe::egui::Id::new("openxterm-menu-keyboard-cursor")
+    eframe::egui::Id::unique("openxterm-menu-keyboard-cursor")
 }
 
 pub fn menu_bar_ui(
@@ -310,7 +312,7 @@ pub fn menu_bar_ui(
 }
 
 pub(super) fn menu_open_pending_id() -> eframe::egui::Id {
-    eframe::egui::Id::new("openxterm-menu-open-pending")
+    eframe::egui::Id::unique("openxterm-menu-open-pending")
 }
 
 /// The Space that opens the menu bar's focused first menu, added to the

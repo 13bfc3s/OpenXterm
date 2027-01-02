@@ -234,7 +234,7 @@ impl NativeWorkstationApp {
         // The search has done its job, so it gets out of the way.
         self.settings_view.query.clear();
         self.settings_view.result = None;
-        ctx.data_mut(|data| data.insert_temp(SETTINGS_JUMP_PENDING.into(), true));
+        ctx.data_mut(|data| data.insert_temp(settings_jump_id(), true));
         ctx.request_repaint();
     }
 

@@ -111,28 +111,7 @@ impl eframe::App for NativeWorkstationApp {
         if ctx.zoom_factor() != ui_scale && !ctx.input(|input| input.pointer.any_down()) {
             ctx.set_zoom_factor(ui_scale);
         }
-        // Apply the selected UI color scheme, rebuilding only when the
-        // choice or (for System) the desktop mode changes. Switching back
-        // to System is immediate and later desktop theme changes propagate.
-        self.render.system_dark =
-            ui_theme_dark_mode(crate::ui_prefs::UiTheme::System, ctx.system_theme());
-        let effective_dark = ui_theme_dark_mode(self.prefs.ui_theme, ctx.system_theme());
-        let ui_scheme_key = (
-            self.prefs.look(),
-            resolve_ui_scheme(&self.prefs),
-            effective_dark,
-            self.prefs.ui_accent,
-        );
-        if self.render.applied_ui_theme.as_ref() != Some(&ui_scheme_key) {
-            let (look, scheme, dark, accent) = &ui_scheme_key;
-            apply_look(ctx, *look, scheme, *dark, *accent);
-            self.render.applied_ui_theme = Some(ui_scheme_key);
-        }
-        // Reinstall the terminal fonts when the global family, or the set
-        // of families profiles name, changes.
-        if self.render.applied_font_family.as_ref() != Some(&self.terminal_font_key()) {
-            self.apply_terminal_font(ctx);
-        }
+        self.follow_look(ui);
 
         let focus_quick_connect = ctx
             .input_mut(|input| input.consume_key(egui::Modifiers::CTRL, egui::Key::K))
@@ -297,7 +276,7 @@ impl eframe::App for NativeWorkstationApp {
         // palette never diverge. Runnable items feed pending_palette_command
         // (dispatched next frame); OpenPalette reveals the palette overlay.
         let modern = skin(ctx);
-        let menu_bar = egui::Panel::top("menu_bar")
+        let menu_bar = top_bar(ui, "menu_bar")
             // One surface with the toolbar under it.
             .show_separator_line(modern.is_none())
             .frame(match &modern {
@@ -393,7 +372,8 @@ impl eframe::App for NativeWorkstationApp {
                 crate::controllers::narrow_layout::sidebar_width_range(window_width);
             if self.sidebar.cap.is_some_and(|cap| cap != max_width) {
                 ctx.data_mut(|data| {
-                    data.remove::<egui::containers::panel::PanelState>(egui::Id::new(
+                    data.remove::<egui::containers::panel::PanelState>(panel_id(
+                        ui,
                         "contextual_sidebar",
                     ))
                 });
@@ -453,7 +433,7 @@ impl eframe::App for NativeWorkstationApp {
                     }
                 });
             let is_resizing = ctx
-                .read_response(egui::Id::new("contextual_sidebar").with("__resize"))
+                .read_response(panel_edge_id(ui, "contextual_sidebar"))
                 .is_some_and(|response| response.dragged());
             if let Some(width) = sidebar_width_to_persist(
                 self.prefs.sidebar_width,

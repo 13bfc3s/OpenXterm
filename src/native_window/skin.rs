@@ -60,7 +60,7 @@ const SKIN: &str = "openxterm-skin";
 
 /// The modern look's colors, or `None` while the Legacy Look is on.
 pub(super) fn skin(ctx: &Context) -> Option<Skin> {
-    ctx.data(|data| data.get_temp::<Skin>(egui::Id::new(SKIN)))
+    ctx.data(|data| data.get_temp::<Skin>(egui::Id::unique(SKIN)))
 }
 
 /// The modern look's surfaces for a resolved scheme.
@@ -92,11 +92,7 @@ pub(super) fn modern_visuals(surfaces: &Surfaces) -> Visuals {
     use eframe::egui::style::HandleShape;
 
     let skin = Skin::from(surfaces);
-    let mut v = if surfaces.dark {
-        Visuals::dark()
-    } else {
-        Visuals::light()
-    };
+    let mut v = stock_visuals(surfaces.dark);
     // Not an override: that would also paint a field's hint, and every
     // selected label, in the color of ordinary text.
     v.override_text_color = None;
@@ -108,7 +104,7 @@ pub(super) fn modern_visuals(surfaces: &Surfaces) -> Visuals {
     v.window_fill = skin.raised;
     v.extreme_bg_color = color(surfaces.field);
     v.faint_bg_color = color(surfaces.stripe);
-    v.code_bg_color = skin.control;
+    v.code.bg_color = skin.control;
     v.window_stroke = Stroke::new(1.0_f32, skin.hairline);
     v.window_corner_radius = CornerRadius::same(look::CARD_RADIUS);
     v.menu_corner_radius = CornerRadius::same(look::MENU_RADIUS);
@@ -175,17 +171,43 @@ pub(super) fn medium(size: f32) -> FontId {
     )
 }
 
-/// The bars across the window, by their ids. egui remembers how high each was
-/// and never lets one shrink by itself, so [`apply_look`] forgets them: the two
-/// looks' bars differ by a point or two.
-const BARS: [&str; 6] = [
-    "menu_bar",
-    "toolbar",
-    "host-stats-bar",
-    "status_bar",
-    "local-files-sidebar-actions",
-    "remote-files-sidebar-actions",
-];
+/// The id egui keeps the size of the panel `name` under, when the panel is
+/// shown in `ui`.
+pub(super) fn panel_id(ui: &egui::Ui, name: &str) -> egui::Id {
+    ui.scope_id().with(name)
+}
+
+/// The id of the edge that resizes the panel `name` shown in `ui`.
+pub(super) fn panel_edge_id(ui: &egui::Ui, name: &str) -> egui::Id {
+    panel_id(ui, name).with("__resize")
+}
+
+/// Where the ids of the bars that were shown are kept.
+const BARS: &str = "openxterm-bars";
+
+/// A bar along the top of `ui`, as high as what is in it.
+pub(super) fn top_bar(ui: &egui::Ui, name: &str) -> egui::Panel {
+    remember_bar(ui, name);
+    egui::Panel::top(name)
+}
+
+/// A bar along the bottom of `ui`, as high as what is in it.
+pub(super) fn bottom_bar(ui: &egui::Ui, name: &str) -> egui::Panel {
+    remember_bar(ui, name);
+    egui::Panel::bottom(name)
+}
+
+/// egui remembers how high a bar was and never lets one shrink by itself, so
+/// [`apply_look`] forgets them: the two looks' bars differ by a point or two.
+fn remember_bar(ui: &egui::Ui, name: &str) {
+    let bar = panel_id(ui, name);
+    ui.data_mut(|data| {
+        let bars = data.get_temp_mut_or_default::<Vec<egui::Id>>(egui::Id::unique(BARS));
+        if !bars.contains(&bar) {
+            bars.push(bar);
+        }
+    });
+}
 
 /// Dress `ctx` in `look`, for `scheme` as the desktop's mode resolves it.
 ///
@@ -208,14 +230,15 @@ pub(super) fn apply_look(
     } else {
         egui::Theme::Light
     });
-    let id = egui::Id::new(SKIN);
+    let id = egui::Id::unique(SKIN);
     ctx.data_mut(|data| {
-        for bar in BARS {
-            data.remove::<egui::containers::panel::PanelState>(egui::Id::new(bar));
+        let bars = data.remove_temp::<Vec<egui::Id>>(egui::Id::unique(BARS));
+        for bar in bars.unwrap_or_default() {
+            data.remove::<egui::containers::panel::PanelState>(bar);
         }
     });
     ctx.all_styles_mut(|style| {
-        style.spacing = egui::style::Spacing::default();
+        style.spacing = base_spacing();
         style.text_styles = egui::style::default_text_styles();
     });
     set_text_sizes(ctx);
@@ -251,6 +274,35 @@ pub(super) fn apply_look(
         spacing.icon_width_inner = 9.0;
         spacing.slider_rail_height = 4.0;
     });
+}
+
+impl NativeWorkstationApp {
+    /// Put on the look, the color scheme and the fonts the preferences ask for,
+    /// when they or (for System) the desktop's mode have changed. Before
+    /// anything is drawn: egui takes new fonts at once only until then, and the
+    /// bars keep the height they have in this frame.
+    pub(super) fn follow_look(&mut self, ui: &mut egui::Ui) {
+        // The global family, the families profiles name, or the look's own.
+        if self.render.applied_font_family.as_ref() != Some(&self.terminal_font_key()) {
+            self.apply_terminal_font(ui.ctx());
+        }
+        let desktop = ui.ctx().system_theme();
+        self.render.system_dark = ui_theme_dark_mode(crate::ui_prefs::UiTheme::System, desktop);
+        let wanted = (
+            self.prefs.look(),
+            resolve_ui_scheme(&self.prefs),
+            ui_theme_dark_mode(self.prefs.ui_theme, desktop),
+            self.prefs.ui_accent,
+        );
+        if self.render.applied_ui_theme.as_ref() == Some(&wanted) {
+            return;
+        }
+        let (look, scheme, dark, accent) = &wanted;
+        apply_look(ui.ctx(), *look, scheme, *dark, *accent);
+        // `ui` was made in the style before.
+        ui.reset_style();
+        self.render.applied_ui_theme = Some(wanted);
+    }
 }
 
 /// The frame of a bar or side panel: the toolbar, the sidebar, the status bar.
@@ -386,9 +438,8 @@ pub(super) fn row_button(ui: &mut egui::Ui, skin: &Skin, row: &Row) -> egui::Res
     paint_row(ui, rect, skin, row, response.hovered());
     focus_ring(ui, &response, skin);
     let (name, selected, enabled) = (row.text, row.selected, ui.is_enabled());
-    response.widget_info(|| {
-        egui::WidgetInfo::selected(egui::WidgetType::Button, enabled, selected, name)
-    });
+    response
+        .widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, enabled, selected, name));
     response
 }
 
@@ -406,7 +457,7 @@ pub(super) fn focus_ring(ui: &egui::Ui, response: &egui::Response, skin: &Skin) 
 
 /// `combo` with the caret every other button here opens with. egui's own is a
 /// solid triangle, which the Legacy Look keeps.
-pub(super) fn with_caret(ctx: &Context, combo: egui::ComboBox) -> egui::ComboBox {
+pub(super) fn with_caret<'a>(ctx: &Context, combo: egui::ComboBox<'a>) -> egui::ComboBox<'a> {
     if skin(ctx).is_none() {
         return combo;
     }

@@ -20,7 +20,7 @@ pub(super) fn listing_keyboard_owner(
 ) -> bool {
     let keyboard = ui.interact(area, id, eframe::egui::Sense::focusable_noninteractive());
     keyboard.widget_info(|| {
-        eframe::egui::WidgetInfo::labeled(eframe::egui::WidgetType::Other, ui.is_enabled(), name)
+        eframe::egui::WidgetInfo::labeled(eframe::egui::Role::Unknown, ui.is_enabled(), name)
     });
     if take {
         keyboard.request_focus();
@@ -145,7 +145,7 @@ pub(super) struct DialogRing {
 }
 
 pub(super) fn dialog_ring_id() -> eframe::egui::Id {
-    eframe::egui::Id::new("openxterm-dialog-focus-ring")
+    eframe::egui::Id::unique("openxterm-dialog-focus-ring")
 }
 
 pub(super) fn dialog_focus_ring(first: &eframe::egui::Response, last: &eframe::egui::Response) {

@@ -213,11 +213,7 @@ pub fn tab_indicator_label(indicator: TabIndicator) -> &'static str {
 /// which is nothing. The tooltip is for sighted users; this is for the rest.
 pub fn accessible_name(response: &eframe::egui::Response, name: &str) {
     response.widget_info(|| {
-        eframe::egui::WidgetInfo::labeled(
-            eframe::egui::WidgetType::Button,
-            response.enabled(),
-            name,
-        )
+        eframe::egui::WidgetInfo::labeled(eframe::egui::Role::Button, response.enabled(), name)
     });
 }
 
@@ -694,7 +690,7 @@ pub fn tab_strip_reveal_due(ui: &eframe::egui::Ui, key: impl std::hash::Hash) ->
     use std::hash::{BuildHasher, BuildHasherDefault, DefaultHasher};
 
     let hash = BuildHasherDefault::<DefaultHasher>::default().hash_one(key);
-    let id = eframe::egui::Id::new("terminal-tab-strip-reveal");
+    let id = eframe::egui::Id::unique("terminal-tab-strip-reveal");
     ui.data_mut(|data| {
         let changed = data.get_temp::<u64>(id) != Some(hash);
         data.insert_temp(id, hash);

@@ -10,8 +10,8 @@ use super::*;
 use crate::controllers::look;
 use crate::controllers::settings_layout::{row_shape, RowShape};
 use eframe::egui::{
-    self, pos2, vec2, Align, Color32, CornerRadius, Id, Layout, Rect, Response, RichText, Sense,
-    Shape, Stroke, StrokeKind, Ui, Vec2, WidgetInfo, WidgetType,
+    self, pos2, vec2, Align, Color32, CornerRadius, Id, Layout, Rect, Response, RichText, Role,
+    Sense, Shape, Stroke, StrokeKind, Ui, Vec2, WidgetInfo,
 };
 
 /// Space between a card's edge and what is in it.
@@ -251,7 +251,7 @@ fn row<R>(
         ctx.page
     );
     row_divider(ui);
-    let id = Id::new(("setting-row", ctx.page, label));
+    let id = Id::unique(("setting-row", ctx.page, label));
     // Marked by the search, and taken once per jump: only that frame scrolls
     // to the row and gives it the keyboard, so the page can still be scrolled
     // away from it while the mark stays.
@@ -259,7 +259,7 @@ fn row<R>(
     let jumped = found
         && ui
             .ctx()
-            .data_mut(|data| data.remove_temp::<bool>(SETTINGS_JUMP_PENDING.into()))
+            .data_mut(|data| data.remove_temp::<bool>(settings_jump_id()))
             == Some(true);
     let mark = ui.painter().add(Shape::Noop);
 
@@ -308,7 +308,7 @@ fn row<R>(
                 Sense::hover()
             },
         );
-        heading.widget_info(|| WidgetInfo::labeled(WidgetType::Label, true, label));
+        heading.widget_info(|| WidgetInfo::labeled(Role::Label, true, label));
         if jumped {
             heading.request_focus();
         }
@@ -511,14 +511,7 @@ pub(super) fn nav_item(
     let size = vec2(ui.available_width(), 32.0);
     let (rect, response) = ui.allocate_exact_size(size, Sense::click());
     // The glyph is decorative; the name is the accessible label.
-    response.widget_info(|| {
-        WidgetInfo::selected(
-            WidgetType::SelectableLabel,
-            ui.is_enabled(),
-            selected,
-            label,
-        )
-    });
+    response.widget_info(|| WidgetInfo::selected(Role::Button, ui.is_enabled(), selected, label));
     if ui.is_rect_visible(rect) {
         let visuals = ui.visuals();
         let painter = ui.painter();
@@ -603,8 +596,7 @@ pub(super) fn toggle_ui(ui: &mut Ui, on: &mut bool, label: &str) -> Response {
         *on = !*on;
         response.mark_changed();
     }
-    response
-        .widget_info(|| WidgetInfo::selected(WidgetType::Checkbox, ui.is_enabled(), *on, label));
+    response.widget_info(|| WidgetInfo::selected(Role::CheckBox, ui.is_enabled(), *on, label));
     if ui.is_rect_visible(rect) {
         let slide = ui.ctx().animate_bool(response.id, *on);
         let visuals = ui.visuals();
@@ -700,7 +692,7 @@ pub(super) fn pick_ui(
         });
     // The setting's name first: "Bell, Visual flash" rather than a bare value.
     combo.response.widget_info(|| {
-        let mut info = WidgetInfo::labeled(WidgetType::ComboBox, true, label);
+        let mut info = WidgetInfo::labeled(Role::ComboBox, true, label);
         info.current_text_value = Some(shown.to_string());
         info
     });
@@ -728,7 +720,7 @@ pub(super) fn stepper_ui<N: egui::emath::Numeric>(
             let response =
                 ui.add_enabled(usable, egui::Button::new(sign).min_size(vec2(26.0, 26.0)));
             response.widget_info(|| {
-                WidgetInfo::labeled(WidgetType::Button, usable, format!("{label}: {name}"))
+                WidgetInfo::labeled(Role::Button, usable, format!("{label}: {name}"))
             });
             if response.clicked() {
                 after = to;
@@ -781,9 +773,7 @@ pub(super) fn settings_result_ui(
             ui.label(RichText::new(entry.blurb).small().weak());
         });
     let response = shown.response.interact(Sense::click());
-    response.widget_info(|| {
-        WidgetInfo::selected(WidgetType::SelectableLabel, true, reached, entry.label)
-    });
+    response.widget_info(|| WidgetInfo::selected(Role::Button, true, reached, entry.label));
     if response.hovered() {
         ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
     }

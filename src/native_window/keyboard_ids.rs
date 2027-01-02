@@ -7,7 +7,7 @@
 /// can own the keyboard at a time, and a stable id means the view that gives
 /// focus up and the view that takes it are talking about the same thing.
 pub(super) fn terminal_keyboard_id() -> eframe::egui::Id {
-    eframe::egui::Id::new("openxterm-terminal-keyboard")
+    eframe::egui::Id::unique("openxterm-terminal-keyboard")
 }
 
 /// The id the files sidebar holds egui focus with, so Delete and the arrows
@@ -18,7 +18,7 @@ pub(super) fn terminal_keyboard_id() -> eframe::egui::Id {
 /// AccessKit a tree whose focus was not in it and aborted the process; that is
 /// not a mistake worth making twice.
 pub(super) fn remote_files_keyboard_id() -> eframe::egui::Id {
-    eframe::egui::Id::new("openxterm-remote-files-keyboard")
+    eframe::egui::Id::unique("openxterm-remote-files-keyboard")
 }
 
 /// The id the saved-sessions list holds egui focus with, so its arrows,
@@ -26,13 +26,13 @@ pub(super) fn remote_files_keyboard_id() -> eframe::egui::Id {
 /// on a row or Down from quick connect, through its response, as for
 /// [`remote_files_keyboard_id`].
 pub(super) fn sessions_keyboard_id() -> eframe::egui::Id {
-    eframe::egui::Id::new("openxterm-sessions-keyboard")
+    eframe::egui::Id::unique("openxterm-sessions-keyboard")
 }
 
 /// The id the SFTP workspace's two panes hold egui focus with; the keys act
 /// on whichever pane was last touched (`sftp.focus_pane`).
 pub(super) fn workspace_keyboard_id() -> eframe::egui::Id {
-    eframe::egui::Id::new("openxterm-sftp-workspace-keyboard")
+    eframe::egui::Id::unique("openxterm-sftp-workspace-keyboard")
 }
 
 /// The accessible name of the SFTP workspace's keyboard owner.
