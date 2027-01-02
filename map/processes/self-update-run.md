@@ -1,7 +1,7 @@
 ---
 type: process
 status: verified
-verified: 2026-12-17 @ 4879c74
+verified: 2026-12-17 @ fdd6d1e
 description: "The app checks for a newer build and reinstalls and restarts into it"
 consumes: [../objects/release/self-update.md]
 produces: []

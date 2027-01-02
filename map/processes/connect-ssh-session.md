@@ -1,7 +1,7 @@
 ---
 type: process
 status: verified
-verified: 2026-12-17 @ 4879c74
+verified: 2026-12-17 @ fdd6d1e
 description: "A saved session becomes a running terminal tab"
 consumes: [../objects/sessions/session-profile.md, ../objects/sessions/host-keys.md, ../objects/sessions/ssh-command.md]
 produces: [../objects/terminal/embedded-terminal.md]

@@ -3,7 +3,7 @@ type: object
 cluster: sessions
 universe: live
 status: verified
-verified: 2026-12-17 @ 4879c74
+verified: 2026-12-17 @ fdd6d1e
 entity: src/control_master.rs
 description: "OpenSSH connection sharing: one authenticated master per destination, reused by terminals, SFTP and stats"
 ---

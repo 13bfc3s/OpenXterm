@@ -3,7 +3,7 @@ type: object
 cluster: files
 universe: live
 status: verified
-verified: 2026-12-17 @ 4879c74
+verified: 2026-12-17 @ fdd6d1e
 entity: src/ftp.rs
 description: "FTP and FTPS for the remote files pane, with certificate checks"
 ---
