@@ -4,7 +4,8 @@ What this release does not do, so nobody finds out the hard way.
 
 ## Platform and packaging
 
-- 64-bit x86 Linux only. No ARM, no 32-bit, no macOS or Windows.
+- 64-bit x86 Linux only. No ARM, no 32-bit. Windows and macOS are being worked
+  on ([what is missing](../architecture/adr/0005-windows-and-macos.md)).
 - Packages: a tarball and a Debian `.deb`. No AppImage, Flatpak or RPM yet.
 - No APT repository: a `.deb` install is updated by installing the newer
   package. Installs made with `install.sh` or from source update themselves,

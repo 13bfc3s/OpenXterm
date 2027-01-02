@@ -7,6 +7,14 @@
 architecture and verify the binary's ELF header. 32-bit and other CPU
 architectures are not built.
 
+## Windows and macOS
+
+Not released and not supported yet. The source builds on both, and its tests
+run there for every change, but nobody uses it there. What is missing is listed
+in [ADR 0005](../architecture/adr/0005-windows-and-macos.md). To try it, build it
+with `cargo build --release` (Rust 1.95 or newer, and on Windows the Visual
+Studio C++ build tools).
+
 ## Distributions
 
 OpenXterm is a glibc program, and a binary runs on any x86_64 distribution

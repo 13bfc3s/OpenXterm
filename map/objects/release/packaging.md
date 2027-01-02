@@ -3,7 +3,7 @@ type: object
 cluster: release
 universe: live
 status: verified
-verified: 2026-12-17 @ 1c629e5
+verified: 2026-12-17 @ 5b55411
 entity: packaging/README.md
 description: "Release artifacts (deb, rpm, tarball, AppImage, flatpak), install script, signing, and the scripts that build and check them"
 ---

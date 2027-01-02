@@ -27,20 +27,10 @@ eframe = { version = "0.38", default-features = false, features = [
 ] }
 portable-pty = "0.8"
 serde = { version = "1", features = ["derive"] }
-# The freedesktop Secret Service (GNOME Keyring, KWallet) over D-Bus, in pure
-# Rust: zbus rather than libdbus, so the binary still links only libc, libgcc_s
-# and libm and the Debian package's derived `Depends` is unchanged. The feature
-# keeps the session encryption pure Rust too (the alternative links OpenSSL)
-# and gives zbus an executor without dragging in tokio.
-#
-# These are what the `keyring` crate is made of since version 4. That crate
-# connects once, on first use, and keeps the result until the process ends: a
-# keyring that was not ready yet, or that restarted, would stay out of reach
-# until OpenXterm was restarted. `credentials` connects for each operation.
-keyring-core = "1"
-zbus-secret-service-keyring-store = { version = "1", features = ["rt-async-io-crypto-rust"] }
 serde_json = "1"
-rustix = { version = "1", features = ["fs", "process"] }
+# What the keyrings of all systems have in common. Each system's own is below.
+keyring-core = "1"
+raw-window-handle = "0.6"
 unicode-width = "0.2"
 vte = "0.15"
 egui-phosphor = "0.15"
@@ -51,22 +41,6 @@ arboard = "3"
 # X11 on a Wayland desktop is what makes file drag-and-drop work (winit 0.30
 # delivers dropped files on X11 only); see `controllers::display_backend`.
 winit = "0.30"
-# Both already in the tree through winit/eframe, at these versions. While
-# files are dragged over the window winit reports no pointer position, so the
-# file panes ask the X server where the pointer is, to tell a drop onto a
-# folder from a drop onto the listing; see `x11_pointer`.
-x11rb = { version = "0.13", default-features = false }
-raw-window-handle = "0.6"
-# Already in the tree through the Secret Service store, at this version and
-# with its blocking API. Remote files dragged out of the window are saved where the desktop's
-# own folder picker says, which is asked over D-Bus through the XDG desktop
-# portal; see `folder_portal`.
-zbus = "5"
-# Also already in the tree through winit. When the drag comes from a Wayland
-# app through XWayland the X pointer stands still, so the position is read from
-# the drag's own XdndPosition messages, which only winit's Xlib connection
-# receives; `x11_pointer` hooks their decoding there.
-x11-dl = "2.21"
 # Already in the tree through portable-pty and rustix's dependents, at this
 # version. Session log markers carry the local time, and `localtime_r` is
 # what knows the system zone; see `terminal_history::local_now`.
@@ -91,6 +65,45 @@ zeroize = "1"
 # Also rustls's. Encrypts what persistent shells are recovered from; see
 # `recovery`.
 ring = "0.17"
+
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1", features = ["fs", "process"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# The freedesktop Secret Service (GNOME Keyring, KWallet) over D-Bus, in pure
+# Rust: zbus rather than libdbus, so the binary still links only libc, libgcc_s
+# and libm and the Debian package's derived `Depends` is unchanged. The feature
+# keeps the session encryption pure Rust too (the alternative links OpenSSL)
+# and gives zbus an executor without dragging in tokio.
+#
+# These are what the `keyring` crate is made of since version 4. That crate
+# connects once, on first use, and keeps the result until the process ends: a
+# keyring that was not ready yet, or that restarted, would stay out of reach
+# until OpenXterm was restarted. `credentials` connects for each operation.
+zbus-secret-service-keyring-store = { version = "1", features = ["rt-async-io-crypto-rust"] }
+# Already in the tree through winit/eframe, at this version. While
+# files are dragged over the window winit reports no pointer position, so the
+# file panes ask the X server where the pointer is, to tell a drop onto a
+# folder from a drop onto the listing; see `x11_pointer`.
+x11rb = { version = "0.13", default-features = false }
+# Already in the tree through the Secret Service store, at this version and
+# with its blocking API. Remote files dragged out of the window are saved where the desktop's
+# own folder picker says, which is asked over D-Bus through the XDG desktop
+# portal; see `folder_portal`.
+zbus = "5"
+# Also already in the tree through winit. When the drag comes from a Wayland
+# app through XWayland the X pointer stands still, so the position is read from
+# the drag's own XdndPosition messages, which only winit's Xlib connection
+# receives; `x11_pointer` hooks their decoding there.
+x11-dl = "2.21"
+
+[target.'cfg(windows)'.dependencies]
+# The Windows Credential Manager.
+windows-native-keyring-store = { version = "1", default-features = false }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+# The login keychain.
+apple-native-keyring-store = { version = "1", features = ["keychain"] }
 
 [dev-dependencies]
 ttf-parser = "0.25"

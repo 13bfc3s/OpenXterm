@@ -111,6 +111,7 @@ fn no_runtime_directory_means_no_multiplexing_rather_than_a_shared_tmp() {
     assert_eq!(prepare(None, "0123456789abcdef"), None);
 }
 
+#[cfg(unix)]
 #[test]
 fn preparing_creates_the_directory_owner_only() {
     use std::os::unix::fs::PermissionsExt;
@@ -118,7 +119,13 @@ fn preparing_creates_the_directory_owner_only() {
     // Deliberately short. The budget is real: the usual
     // /tmp/openxterm-tests/<pid>-<name> shape is already too long once %C and
     // the discriminator are appended, and `prepare` correctly refuses it.
-    let runtime = std::env::temp_dir().join(format!("oxt-{}", std::process::id()));
+    // macOS gives every user a longer one than that.
+    let temp = if cfg!(target_os = "macos") {
+        "/private/tmp".into()
+    } else {
+        std::env::temp_dir()
+    };
+    let runtime = temp.join(format!("oxt-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&runtime);
     std::fs::create_dir_all(&runtime).expect("create runtime dir");
 
@@ -435,6 +442,7 @@ fn only_directories_of_gone_processes_are_stale() {
     );
 }
 
+#[cfg(unix)]
 #[test]
 fn a_live_process_is_alive_and_an_absurd_pid_is_not() {
     use openxterm::control_master::process_alive;

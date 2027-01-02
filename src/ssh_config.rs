@@ -182,11 +182,8 @@ fn parse_bool(value: &str) -> bool {
 /// Expand a leading `~/` to `$HOME` for identity-file paths.
 fn expand_home(path: &str) -> String {
     if let Some(rest) = path.strip_prefix("~/") {
-        if let Some(home) = std::env::var_os("HOME") {
-            return std::path::Path::new(&home)
-                .join(rest)
-                .to_string_lossy()
-                .into_owned();
+        if let Some(home) = crate::user_folders::home() {
+            return home.join(rest).to_string_lossy().into_owned();
         }
     }
     path.to_string()

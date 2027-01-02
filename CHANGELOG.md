@@ -31,6 +31,13 @@ for the GitHub release, and refuses to publish if the section is missing.
   it ran on unseen.
 - Quitting without restoring the previous tabs keeps them for the next time.
 
+### Windows and macOS
+
+- OpenXterm can be built on Windows and macOS, and its tests run there for every
+  change. It is not ready to use there: there is no installer, and parts are
+  missing (`docs/architecture/adr/0005-windows-and-macos.md` lists them).
+  Nothing changes on Linux.
+
 ### Newer libraries
 
 - The libraries OpenXterm is built from are up to date: the one that draws the

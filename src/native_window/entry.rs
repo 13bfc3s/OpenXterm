@@ -57,6 +57,7 @@ pub fn run_native_workstation() -> Result<(), eframe::Error> {
     if let Some(runtime_dir) = crate::control_master::runtime_dir_from_env() {
         std::thread::spawn(move || sweep_stale_masters(&runtime_dir));
     }
+    #[cfg_attr(not(target_os = "linux"), expect(unused_mut))]
     let mut options = eframe::NativeOptions {
         viewport: eframe::egui::ViewportBuilder::default()
             .with_inner_size([1100.0, 720.0])
@@ -68,8 +69,10 @@ pub fn run_native_workstation() -> Result<(), eframe::Error> {
     // Wayland: only X11 receives files dropped from a file manager. Asked of
     // winit directly rather than by clearing WAYLAND_DISPLAY, which every
     // shell started here would then have lost.
+    #[cfg(target_os = "linux")]
     let override_value =
         std::env::var(crate::controllers::display_backend::BACKEND_OVERRIDE_VAR).ok();
+    #[cfg(target_os = "linux")]
     if crate::controllers::display_backend::use_x11_backend(
         UiPrefs::load().native_wayland,
         std::env::var_os("WAYLAND_DISPLAY").is_some_and(|value| !value.is_empty()),

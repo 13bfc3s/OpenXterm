@@ -3,7 +3,7 @@ type: object
 cluster: sessions
 universe: live
 status: verified
-verified: 2026-12-17 @ 1c629e5
+verified: 2026-12-17 @ 5b55411
 entity: src/ssh.rs
 description: "Builds the structured `ssh` argv for a session (`SshCommand`, `SshLaunchPlan`)"
 ---

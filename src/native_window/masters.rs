@@ -39,14 +39,24 @@ pub(super) fn stop_control_masters(commands: Vec<CommandLine>) {
     }
 }
 
+/// OpenSSH on Windows has no shared connections, so no sockets either.
+fn is_socket(kind: std::fs::FileType) -> bool {
+    #[cfg(unix)]
+    return std::os::unix::fs::FileTypeExt::is_socket(&kind);
+    #[cfg(not(unix))]
+    {
+        let _ = kind;
+        false
+    }
+}
+
 /// The sockets in `dir`, as `ssh -O exit` commands that end their masters.
 pub(super) fn socket_exit_commands(dir: &std::path::Path) -> Vec<CommandLine> {
-    use std::os::unix::fs::FileTypeExt;
     std::fs::read_dir(dir)
         .into_iter()
         .flatten()
         .flatten()
-        .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_socket()))
+        .filter(|entry| entry.file_type().is_ok_and(is_socket))
         .map(|entry| {
             let socket = entry.path().to_string_lossy().into_owned();
             (SshCommand::exit_socket_argv(&socket), Vec::new())

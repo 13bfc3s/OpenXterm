@@ -1026,6 +1026,13 @@ fn checking_for_updates_on_launch_is_opt_in() {
     assert!(decoded.check_updates_on_launch);
 }
 
+/// An absolute folder, as this system writes one.
+const ABSOLUTE: &str = if cfg!(windows) {
+    r"C:\srv\openxterm-logs"
+} else {
+    "/srv/openxterm-logs"
+};
+
 #[test]
 fn the_output_folder_defaults_to_empty_and_round_trips() {
     // Empty means "each feature keeps its own default", so a fresh install and a
@@ -1036,24 +1043,24 @@ fn the_output_folder_defaults_to_empty_and_round_trips() {
     assert_eq!(legacy.configured_output_dir(), None);
 
     let prefs = UiPrefs {
-        output_dir: "/srv/openxterm-logs".to_string(),
+        output_dir: ABSOLUTE.to_string(),
         ..UiPrefs::default()
     };
     let decoded: UiPrefs =
         serde_json::from_str(&serde_json::to_string(&prefs).expect("encode")).expect("decode");
-    assert_eq!(decoded.output_dir, "/srv/openxterm-logs");
+    assert_eq!(decoded.output_dir, ABSOLUTE);
     assert_eq!(
         decoded.configured_output_dir(),
-        Some(std::path::PathBuf::from("/srv/openxterm-logs"))
+        Some(std::path::PathBuf::from(ABSOLUTE))
     );
     // A set folder governs both kinds of on-disk output.
     assert_eq!(
         decoded.history_dir(),
-        Some(std::path::PathBuf::from("/srv/openxterm-logs"))
+        Some(std::path::PathBuf::from(ABSOLUTE))
     );
     assert_eq!(
         decoded.transcript_dir(),
-        Some(std::path::PathBuf::from("/srv/openxterm-logs"))
+        Some(std::path::PathBuf::from(ABSOLUTE))
     );
 }
 
@@ -1110,11 +1117,11 @@ fn a_tilde_output_folder_expands_against_home() {
 fn an_output_folder_problem_explains_itself() {
     use std::path::Path;
 
-    let home = Some(Path::new("/home/ada"));
+    let home = Some(Path::new(ABSOLUTE));
     // Empty is the default, not a problem.
     assert_eq!(output_dir_problem_with("", home), None);
     assert_eq!(output_dir_problem_with("   ", home), None);
-    assert_eq!(output_dir_problem_with("/srv/logs", home), None);
+    assert_eq!(output_dir_problem_with(ABSOLUTE, home), None);
     assert_eq!(output_dir_problem_with("~/logs", home), None);
 
     // Each rejection says why, since the alternative is a text field that

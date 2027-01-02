@@ -3,7 +3,7 @@ type: object
 cluster: sessions
 universe: live
 status: verified
-verified: 2026-12-17 @ 1c629e5
+verified: 2026-12-17 @ 5b55411
 entity: src/sessions.rs
 description: "A saved session: host, user, auth method, kind, forwards, X11, tags"
 ---

@@ -512,7 +512,14 @@ pub fn editor_argv(editor: &str, path: &std::path::Path) -> Vec<String> {
 /// application for it: the file manager for a folder, a text viewer for a log.
 /// The path is its own argv element, so nothing in it is interpreted.
 pub fn open_with_desktop_argv(path: &std::path::Path) -> Vec<String> {
-    vec!["xdg-open".to_string(), path.to_string_lossy().into_owned()]
+    let opener = if cfg!(windows) {
+        "explorer.exe"
+    } else if cfg!(target_os = "macos") {
+        "open"
+    } else {
+        "xdg-open"
+    };
+    vec![opener.to_string(), path.to_string_lossy().into_owned()]
 }
 
 /// Split a saved local session's command line into argv, honoring single and
@@ -615,8 +622,14 @@ pub fn cargo_release_build_argv() -> Vec<String> {
     ]
 }
 
-/// The argv for a local shell tab (`$SHELL`, defaulting to `/bin/sh`).
+/// The argv for a local shell tab: `$SHELL`, or what every system has.
+///
+/// Windows has no such variable, so one that is set there comes from Git Bash
+/// or the like, with a path only that understands.
 pub fn local_shell_argv() -> Vec<String> {
+    if cfg!(windows) {
+        return vec!["powershell.exe".to_string()];
+    }
     vec![std::env::var("SHELL").unwrap_or_else(|_| "/bin/sh".to_string())]
 }
 

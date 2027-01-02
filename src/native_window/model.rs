@@ -1000,10 +1000,7 @@ impl NativeWorkstationModel {
     pub fn import_ssh_config(&mut self) -> Result<(), String> {
         let path = std::env::var_os("OPENXTERM_SSH_CONFIG")
             .map(std::path::PathBuf::from)
-            .or_else(|| {
-                std::env::var_os("HOME")
-                    .map(|home| std::path::PathBuf::from(home).join(".ssh").join("config"))
-            })
+            .or_else(|| crate::user_folders::home().map(|home| home.join(".ssh").join("config")))
             .ok_or_else(|| "could not locate ~/.ssh/config".to_string())?;
         let contents = std::fs::read_to_string(&path)
             .map_err(|error| format!("could not read {}: {error}", path.display()))?;
@@ -1111,11 +1108,7 @@ impl NativeWorkstationModel {
         let path = std::env::var_os("OPENXTERM_KNOWN_HOSTS")
             .map(std::path::PathBuf::from)
             .or_else(|| {
-                std::env::var_os("HOME").map(|home| {
-                    std::path::PathBuf::from(home)
-                        .join(".ssh")
-                        .join("known_hosts")
-                })
+                crate::user_folders::home().map(|home| home.join(".ssh").join("known_hosts"))
             });
         path.and_then(|path| std::fs::read_to_string(path).ok())
             .map(|contents| crate::host_keys::parse_known_hosts(&contents))
@@ -1162,11 +1155,7 @@ impl NativeWorkstationModel {
         std::env::var_os("OPENXTERM_KNOWN_HOSTS")
             .map(std::path::PathBuf::from)
             .or_else(|| {
-                std::env::var_os("HOME").map(|home| {
-                    std::path::PathBuf::from(home)
-                        .join(".ssh")
-                        .join("known_hosts")
-                })
+                crate::user_folders::home().map(|home| home.join(".ssh").join("known_hosts"))
             })
     }
 

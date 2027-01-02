@@ -1,4 +1,6 @@
 //! Exercise the actual daemon binary, PTY and socket without a display server.
+#![cfg(unix)]
+
 use openxterm::{
     controllers::terminal_workspace::RunningShell,
     embedded_terminal::EmbeddedTerminal,
@@ -122,7 +124,9 @@ fn native_reattach_then_recover_after_daemon_loss() {
     // Output arriving after disconnect must still reach the next checkpoint.
     term.write_input(b"sleep 0.5; echo detached-$x\r");
     term.write_input(b"echo recovered-$PWD-${x:-empty}\r");
-    wait(&mut term, "recovered-/tmp-empty");
+    // On macOS `/tmp` is a link, and the folder is saved as what it leads to.
+    let folder = fs::canonicalize("/tmp").unwrap();
+    wait(&mut term, &format!("recovered-{}-empty", folder.display()));
     term.end_persistent_session();
     for _ in 0..150 {
         if next.try_wait().unwrap().is_some() {
@@ -239,6 +243,20 @@ fn a_shell_is_shown_by_one_window_at_a_time() {
     assert!(!persistent_shell::is_running(0x56));
 }
 
+/// On macOS the first of these ended the shell.
+#[test]
+fn a_window_that_is_gone_at_once_does_not_end_the_shell() {
+    let mut owner = start(0x59, None);
+    for _ in 0..20 {
+        drop(UnixStream::connect(recovery_folder().join("0000000000000059.sock")).unwrap());
+    }
+    let mut term = connect(0x59).unwrap();
+    term.write_input(b"x=here; echo still-$x\r");
+    wait(&mut term, "still-here");
+    term.end_persistent_session();
+    wait_for_end(&mut owner);
+}
+
 /// Up to 0.7.3 the output was saved unencrypted.
 #[test]
 fn what_an_older_version_saved_is_encrypted_and_can_still_be_recovered() {
@@ -263,7 +281,8 @@ fn what_an_older_version_saved_is_encrypted_and_can_still_be_recovered() {
     let mut term = connect(0x57).unwrap();
     wait(&mut term, "from before");
     term.write_input(b"echo in-$PWD\r");
-    wait(&mut term, "in-/tmp");
+    let folder = fs::canonicalize("/tmp").unwrap();
+    wait(&mut term, &format!("in-{}", folder.display()));
     term.end_persistent_session();
     wait_for_end(&mut owner);
 }

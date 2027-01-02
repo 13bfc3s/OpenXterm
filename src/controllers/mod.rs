@@ -52,6 +52,7 @@ pub mod theme_palette;
 pub mod transfer_slots;
 pub mod tunnel_supervisor;
 pub mod update_flow;
+pub mod user_folders;
 pub mod workspace_autosave;
 pub mod workspace_migration;
 pub mod x11_probe;

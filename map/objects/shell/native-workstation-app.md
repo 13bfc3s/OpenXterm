@@ -3,7 +3,7 @@ type: object
 cluster: shell
 universe: live
 status: verified
-verified: 2026-12-17 @ 1c629e5
+verified: 2026-12-17 @ 5b55411
 entity: src/native_window/app_state.rs
 description: "The egui app: core state plus 16 per-concern groups (`state_<concern>.rs`); methods split by area into `src/native_window/app_<area>.rs`"
 ---

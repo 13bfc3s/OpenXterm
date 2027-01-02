@@ -7,6 +7,7 @@
 //! Nothing touches the network: every run passes `--from-dir`. The fake
 //! release binaries are tiny C programs that answer `--version` with whatever
 //! version the test asks for, so two releases can be told apart.
+#![cfg(target_os = "linux")]
 
 use std::fs;
 use std::os::unix::fs::PermissionsExt;

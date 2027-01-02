@@ -3,7 +3,7 @@ type: object
 cluster: files
 universe: live
 status: verified
-verified: 2026-12-17 @ 1c629e5
+verified: 2026-12-17 @ 5b55411
 entity: src/file_browser.rs
 description: "A navigable directory over a `FileSystem` (local or remote listing)"
 ---
@@ -18,8 +18,8 @@ A deferred remote `FileBrowser` has no filesystem, so a blocking remote listing 
 
 ## Shape
 
-- `FileSystem`: `src/file_browser.rs:48`
-- `DirEntryInfo`: `src/file_browser.rs:24`
+- `FileSystem`: `src/file_browser.rs:61`
+- `DirEntryInfo`: `src/file_browser.rs:37`
 
 ## Connected to
 

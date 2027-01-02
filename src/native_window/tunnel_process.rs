@@ -127,11 +127,14 @@ impl TunnelProcess {
         // show or stop it. The kernel ends it with us instead. If OpenXterm
         // died before the request took effect, the child is already orphaned
         // and goes at once.
-        let parent = rustix::process::getpid();
+        //
+        // Only Linux can do this. Elsewhere such a tunnel stays (ADR 0005).
+        #[cfg(target_os = "linux")]
         // SAFETY: the closure runs between fork and exec and only makes two
         // async-signal-safe system calls; it allocates and locks nothing.
         unsafe {
             use std::os::unix::process::CommandExt;
+            let parent = rustix::process::getpid();
             command.pre_exec(move || {
                 rustix::process::set_parent_process_death_signal(Some(
                     rustix::process::Signal::TERM,

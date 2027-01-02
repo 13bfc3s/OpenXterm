@@ -296,8 +296,14 @@ impl NativeWorkstationApp {
         self.remote_edit.staging = None;
         // exec replaces this process, so there is never a moment with two
         // copies running and no window flicker between them.
-        use std::os::unix::process::CommandExt;
-        let error = std::process::Command::new(binary).exec();
+        let mut command = std::process::Command::new(binary);
+        #[cfg(unix)]
+        let error = std::os::unix::process::CommandExt::exec(&mut command);
+        #[cfg(not(unix))]
+        let error = match command.spawn() {
+            Ok(_) => std::process::exit(0),
+            Err(error) => error,
+        };
         self.notices
             .error(format!("could not restart {}: {error}", binary.display()));
     }

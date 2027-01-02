@@ -309,6 +309,7 @@ fn sftp_filesystem_preserves_symlink_targets_for_remote_browser_rows() {
     );
 }
 
+#[cfg(unix)]
 #[test]
 fn a_local_listing_carries_the_columns_the_remote_one_shows() {
     // The local pane draws the same five columns as the remote pane, and it

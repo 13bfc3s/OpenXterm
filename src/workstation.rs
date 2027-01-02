@@ -230,5 +230,5 @@ impl ExternalTerminalPlan {
 }
 
 fn default_shell_command() -> String {
-    std::env::var("SHELL").unwrap_or_else(|_| "/bin/sh".to_string())
+    crate::launchers::local_shell_argv().remove(0)
 }

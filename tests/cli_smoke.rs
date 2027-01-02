@@ -56,7 +56,7 @@ fn binary_prints_help_with_project_summary() {
 
     assert!(output.status.success(), "--help should exit successfully");
     let stdout = String::from_utf8(output.stdout).expect("stdout should be utf-8");
-    assert!(stdout.contains("Linux-native terminal and remote-access suite"));
+    assert!(stdout.contains(openxterm::SUMMARY));
     assert!(stdout.contains("Usage:"));
     assert!(stdout.contains("--version"));
     assert!(stdout.contains("--cli"));

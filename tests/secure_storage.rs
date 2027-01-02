@@ -1,8 +1,8 @@
 use std::path::PathBuf;
 
 use openxterm::secure_storage::{
-    open_private_append, replace_private_atomic_with, restrict_private_file,
-    sweep_stale_private_dirs, write_private_atomic, PrivateTempDir,
+    open_private_append, replace_private_atomic_with, restrict_private_file, write_private_atomic,
+    PrivateTempDir,
 };
 
 fn temp_path(test_name: &str) -> PathBuf {
@@ -293,6 +293,7 @@ fn a_symlink_in_a_world_writable_root_directory_is_still_refused() {
 /// A run that crashed leaves its staging folder; the next start removes it
 /// when it is empty, and keeps one that still holds files (possibly edits
 /// never uploaded) or that belongs to a process still running.
+#[cfg(unix)]
 #[test]
 fn a_start_sweeps_empty_staging_folders_left_by_ended_runs() {
     let base = temp_path("sweep");
@@ -306,11 +307,46 @@ fn a_start_sweeps_empty_staging_folders_left_by_ended_runs() {
     }
     std::fs::write(ended_with_files.join("unsent.txt"), b"mine").expect("file");
 
-    sweep_stale_private_dirs(&base, "edits");
+    openxterm::secure_storage::sweep_stale_private_dirs(&base, "edits");
 
     assert!(!ended.exists());
     assert!(ended_with_files.join("unsent.txt").exists());
     assert!(running.exists(), "pid 1 is always running");
     assert!(unrelated.exists());
     let _ = std::fs::remove_dir_all(&base);
+}
+
+/// On every system: what the callers rely on.
+#[test]
+fn private_files_and_folders_are_made_replaced_and_removed() {
+    use std::io::Write;
+
+    let staging = PrivateTempDir::create_in(&std::env::temp_dir(), "ox test/all").unwrap();
+    let root = staging.path().to_path_buf();
+    let name = root.file_name().unwrap().to_str().unwrap();
+    assert!(name.starts_with("ox_test_all-"), "{name}");
+
+    // The folders on the way are made too.
+    let file = root.join("settings").join("prefs.json");
+    write_private_atomic(&file, b"first").unwrap();
+    write_private_atomic(&file, b"second").unwrap();
+    assert_eq!(std::fs::read(&file).unwrap(), b"second");
+    let failed = replace_private_atomic_with(&file, |new| {
+        new.write_all(b"half")?;
+        Err(std::io::Error::other("disk full"))
+    });
+    assert!(failed.is_err());
+    assert_eq!(std::fs::read(&file).unwrap(), b"second");
+    let left: Vec<_> = std::fs::read_dir(file.parent().unwrap()).unwrap().collect();
+    assert_eq!(left.len(), 1, "no temporary file stays behind: {left:?}");
+
+    let log = root.join("log");
+    for line in [b"one\n", b"two\n"] {
+        open_private_append(&log).unwrap().write_all(line).unwrap();
+    }
+    assert_eq!(std::fs::read(&log).unwrap(), b"one\ntwo\n");
+    restrict_private_file(&log).unwrap();
+    assert!(restrict_private_file(&root).is_err());
+    drop(staging);
+    assert!(!root.exists());
 }
