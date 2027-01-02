@@ -126,6 +126,18 @@ Mitigations:
 
 Not covered: a password while it is in use, the clipboard itself, and `ssh`, which handles its own.
 
+### Disclosure Of Saved Shell Output
+
+Risk: the recent output of persistent local shells, which can hold secrets, is read from the disk, a backup or a synced settings folder.
+
+Mitigations:
+
+- Encrypt every checkpoint with AES-256-GCM and a random nonce, bound to its shell (`recovery`). Without a key nothing is written; there is no unencrypted fallback.
+- Keep the key only in the Secret Service keyring and in the memory of OpenXterm and the shells' owners. It goes to an owner through a pipe, never in arguments or the environment.
+- Delete a checkpoint when its shell is closed or ends by itself, and encrypt the ones older versions left.
+
+Not covered: a process running as the same user while the keyring is unlocked, and the output history of remote sessions, which is off by default and not encrypted.
+
 ### Unsafe Plugins
 
 Risk: plugins access secrets, intercept terminal content, or execute arbitrary code.

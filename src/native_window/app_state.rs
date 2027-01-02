@@ -143,6 +143,7 @@ pub(super) struct NativeWorkstationApp {
     /// autosave timing, the last saved layout, the writer thread's busy flag
     /// and the workspace controller.
     pub(super) persistence: Persistence,
+    pub(super) recovery: Recovery,
     /// File transfer and listing workers: the browser's transfer queue, the
     /// channels workers report on, directory-load state and the job counter.
     pub(super) transfers: Transfers,
@@ -180,6 +181,7 @@ impl Default for NativeWorkstationApp {
             cwd: Default::default(),
             tunnels: Default::default(),
             persistence: Default::default(),
+            recovery: Default::default(),
             transfers: Default::default(),
             host_keys: Default::default(),
             x11_tests: Default::default(),

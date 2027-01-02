@@ -15,6 +15,21 @@ for the GitHub release, and refuses to publish if the section is missing.
 - An FTP password that is in the keyring is no longer held once Remote files
   shows another session.
 - Closing the Secure Credentials window forgets what was typed in it.
+- What persistent shells save on disk is encrypted, with a key in the desktop's
+  keyring. Without a keyring nothing is saved. Files an older version left are
+  encrypted at the first start. A shell an older version started, and that is
+  still running, saves unencrypted until you close it; OpenXterm tells you.
+- Leaving a persistent shell with `exit` deletes what was saved of it.
+
+### Persistent local shells
+
+- New installations have them on: local shells keep running after you quit, and
+  are back the next time. If you have OpenXterm already, your setting stays.
+- A second window no longer takes the shells of the first, nor saves its empty
+  layout over it.
+- A running shell that no saved tab shows gets a tab at the next start. Before,
+  it ran on unseen.
+- Quitting without restoring the previous tabs keeps them for the next time.
 
 ### Newer libraries
 

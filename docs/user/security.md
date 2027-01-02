@@ -16,6 +16,7 @@ OpenSSH. The design notes are in
 | Passwords and passphrases you choose to keep | Your desktop keyring (Secret Service: GNOME Keyring, KWallet) | Never in a file. Without a keyring, OpenXterm refuses to store one rather than fall back to plain text. |
 | Trusted host keys | `~/.ssh/known_hosts` | Shared with `ssh`; OpenXterm writes to it only when you click **Trust key**. |
 | Terminal history | Off by default. When turned on (Settings › Logging), per-host files under `~/.config/openxterm/history/` or a folder you choose | Owner-only. Anything echoed to a terminal, a pasted secret included, can end up here, which is why it is opt-in. |
+| Local shells | Recent output and folder of persistent local shells, encrypted, in `~/.config/openxterm/recovery/`. The key is in the desktop's keyring. |
 | A diagnostic log | `~/.local/state/openxterm/openxterm.log` | Values marked secret are redacted before they are written. |
 
 `OPENXTERM_CONFIG_DIR` moves all of the config files to another folder.
@@ -23,7 +24,9 @@ OpenSSH. The design notes are in
 ## What is never stored
 
 - Passwords typed at a prompt (unless you store one in the keyring).
-- What a terminal shows, unless you turn history on or save a transcript.
+- What a remote terminal shows, unless you turn history on or save a transcript.
+  What a local one shows is saved encrypted; see [Output of local
+  shells](#output-of-local-shells).
 - Your clipboard.
 - Live state: running connections, tunnels and transfers are not restored
   from a file; a session is reconnected, never resumed.
@@ -69,6 +72,18 @@ every block of memory up to 64 KiB is overwritten when it is freed.
   OpenXterm dies.
 - **Host keys**: a key that differs from the one in `known_hosts` blocks the
   connection before it is made (see [SSH sessions](ssh-sessions.md)).
+
+## Output of local shells
+
+Persistent local shells save their recent output and folder, so that they can be
+brought back after a restart of the computer. The files are in `recovery/` in
+the settings folder, readable only by you, and encrypted with a key that is in
+your desktop's keyring. Without a keyring nothing is saved. Closing the terminal
+or leaving the shell with `exit` deletes its file.
+
+This protects a copy of your files: a backup, a stolen disk. It does not protect
+against a program running as you while the keyring is unlocked. Turn the setting
+off, and close the shells you have, if nothing should be saved at all.
 
 ## What a remote program can and cannot do
 

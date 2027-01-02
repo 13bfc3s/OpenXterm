@@ -2561,6 +2561,7 @@ dependencies = [
  "libc",
  "portable-pty",
  "raw-window-handle",
+ "ring",
  "rustix 1.1.7",
  "rustls",
  "rustls-native-certs",
