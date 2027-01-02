@@ -3,7 +3,7 @@ type: object
 cluster: terminal
 universe: live
 status: verified
-verified: 2026-12-17 @ c0ef2e0
+verified: 2026-12-17 @ 4879c74
 entity: src/native_window/panes_model.rs
 description: "The live tabs/panes/splits layout: `TerminalStore` owns terminals by id, `TerminalTab` holds `Pane`s that name them"
 ---
