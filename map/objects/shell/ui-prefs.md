@@ -3,7 +3,7 @@ type: object
 cluster: shell
 universe: live
 status: verified
-verified: 2026-12-17 @ 4879c74
+verified: 2026-12-17 @ 1c629e5
 entity: src/ui_prefs.rs
 description: "Persisted UI preferences (`prefs.json`): theme, scale, bell, reduce motion, OSC 52 policy, fonts"
 ---
@@ -21,7 +21,7 @@ Every field has a default and clamp so an old or hand-edited file still loads.
 - `UiTheme`: `src/ui_prefs.rs:55`
 - `Osc52Policy`: `src/ui_prefs.rs:336`
 - settings catalog: `src/controllers/settings_catalog.rs:83`
-- which look the window wears `look()`: `src/ui_prefs.rs:1204`
+- which look the window wears `look()`: `src/ui_prefs.rs:1205`
 - the modern look's drawing `skin(ctx)`: `src/native_window/skin.rs:62`
 
 ## Connected to

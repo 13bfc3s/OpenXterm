@@ -3,7 +3,7 @@ type: object
 cluster: sessions
 universe: live
 status: verified
-verified: 2026-12-17 @ 4879c74
+verified: 2026-12-17 @ 1c629e5
 entity: src/session_store.rs
 description: "Loads and atomically saves the session profiles file"
 ---
