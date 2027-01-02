@@ -112,3 +112,20 @@ fn binary_can_still_print_cli_status_screen() {
     assert!(stdout.contains("OpenXterm"));
     assert!(stdout.contains("GUI workstation"));
 }
+
+/// The release scripts read the first line and close the pipe.
+#[test]
+fn the_version_is_written_in_one_piece() {
+    use std::io::Read;
+
+    let mut child = Command::new(env!("CARGO_BIN_EXE_openxterm"))
+        .arg("--version")
+        .stdout(std::process::Stdio::piped())
+        .spawn()
+        .expect("failed to run openxterm binary");
+    let mut first = [0; 4096];
+    let read = child.stdout.take().unwrap().read(&mut first).unwrap();
+    let first = String::from_utf8_lossy(&first[..read]);
+    assert_eq!(first.lines().count(), 2, "{first:?}");
+    assert!(child.wait().unwrap().success());
+}
