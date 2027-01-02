@@ -3,7 +3,7 @@ type: object
 cluster: shell
 universe: live
 status: verified
-verified: 2026-12-17 @ fe5a1de
+verified: 2026-12-17 @ 5b55411
 entity: src/ui_prefs.rs
 description: "Persisted UI preferences (`prefs.json`): theme, scale, bell, reduce motion, OSC 52 policy, fonts"
 ---
